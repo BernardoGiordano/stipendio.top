@@ -8974,7 +8974,7 @@ export const ADDIZIONALI_COMUNALI: Record<string, AddizionaleComunale> = {
   E730: { n: 'Lugo', p: 'RA', r: 'ER', a: 0.008, e: 11_500 },
   E731: { n: 'Lugo Di Vicenza', p: 'VI', r: 'VE', a: 0.008 },
   E734: { n: 'Luino', p: 'VA', r: 'LO', a: 0.008, e: 15_000 },
-  E735: { n: 'Luisago', p: 'CO', r: 'LO', a: 0.008 },
+  E735: { n: 'Luisago', p: 'CO', r: 'LO', a: 0.008, e: 3_000 },
   E737: { n: 'Lumarzo', p: 'GE', r: 'LI', a: 0.008 },
   E738: { n: 'Lumezzane', p: 'BS', r: 'LO', a: 0.006 },
   E742: { n: 'Lunamatrona', p: 'SU', r: 'SA', a: 0.005 },
