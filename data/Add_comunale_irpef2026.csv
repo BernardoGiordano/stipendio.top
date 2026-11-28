@@ -3675,7 +3675,7 @@ E808;MAGLIANO ALPI;CN;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 E811;MAGLIANO DE' MARSI;AQ;30;29/12/2025;05/02/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 E807;MAGLIANO DI TENNA;FM;9;20/04/2026;15/09/2026;ATTO OLTRE TERMINE - ALIQUOTE APPLICABILI PER IL 2026 IN QUANTO CONFERMATE;SI;0;Esenzione per redditi imponibili fino a euro 10.000,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;10000
 E810;MAGLIANO IN TOSCANA;GR;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
-E813;MAGLIANO ROMANO;RM;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
+E813;MAGLIANO ROMANO;RM;36;28/11/2025;27/11/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 E812;MAGLIANO SABINA;RI;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 E814;MAGLIANO VETERE;SA;84;11/12/2025;16/10/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 E815;MAGLIE;LE;55;27/11/2025;10/04/2026;MODIFICA;SI;0;Esenzione per redditi imponibili fino a euro 9.530,00;,5;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;9530
@@ -6150,7 +6150,7 @@ H994;SAN MARTINO D'AGRI;PZ;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 I005;SAN MARTINO DALL'ARGINE;MN;39;15/12/2025;13/01/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 10.000,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;10000
 I007;SAN MARTINO DEL LAGO;CR;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 H992;SAN MARTINO DI FINITA;CS;1;16/04/2026;26/11/2026;ATTO OLTRE TERMINE - ALIQUOTE APPLICABILI PER IL 2026 IN QUANTO CONFERMATE;SI;0;Esenzione per redditi imponibili fino a euro 7.500,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;7500
-I008;SAN MARTINO DI LUPARI;PD;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
+I008;SAN MARTINO DI LUPARI;PD;46;22/12/2025;27/11/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 15.000,00;,6;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;15000
 H996;SAN MARTINO DI VENEZZE;RO;35;17/12/2025;27/01/2026;CONFERMA;SI;0,8;Aliquota unica;0;Esenzione per reddito complessivo IRPEF, derivante per almeno il 90 % da pensione, inferiore a Euro 12.000,00;0;Esenzione per reddito complessivo IRPEF, derivante per almeno il 90% da lavoro dipendente, inferiore a Euro 8.000,00;0;Esenzione per reddito complessivo IRPEF, derivante per almeno il 90% da pensione e da lavoro dipendente, inferiore a Euro 12.000,00;;;;;;;;;;;;;;;;;5;0
 H989;SAN MARTINO IN PASSIRIA;BZ;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 H990;SAN MARTINO IN PENSILIS;CB;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
@@ -6268,8 +6268,8 @@ I165;SAN SOSTI;CS;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 I166;SAN SPERATE;SU;64;22/12/2025;20/08/2026;CONFERMA;NO;0,7;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 I373;SAN STINO DI LIVENZA;VE;45;30/12/2025;24/04/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 5.000,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;5000
 I261;SAN TAMMARO;CE;34;29/12/2025;05/11/2026;CONFERMA;NO;0,7;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
-I328;SAN TEODORO;ME;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 I329;SAN TEODORO;SS;32;30/07/2026;18/11/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 15.000,00;,2;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;15000
+I328;SAN TEODORO;ME;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 I347;SAN TOMASO AGORDINO;BL;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 I376;SAN VALENTINO IN ABRUZZO CITERIORE;PE;16;30/12/2025;26/01/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 I377;SAN VALENTINO TORIO;SA;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
