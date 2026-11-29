@@ -36,7 +36,7 @@ interface NodeValue extends NodeStyle {
 const PAGATORI: Record<PagatoreVoce, NodeStyle> = {
   datore: { label: 'Costo Aziendale', color: SERIE.datore },
   ente: { label: 'Borsa di Studio', color: SERIE.ente },
-  stato: { label: 'Bonus Fiscali', color: SERIE.stato },
+  stato: { label: 'Stato', color: SERIE.stato },
 };
 
 // Column 1: what the datore pays for

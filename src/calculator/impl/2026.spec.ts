@@ -1,4 +1,5 @@
 import { Calculator2026, limiteIndennitaTrasferta } from './2026';
+import { VOCE_BONUS_MAMME } from '../lavoratrice-madre';
 import { somma } from '../ripartizione';
 import type {
   CategoriaEntrata,
@@ -38,6 +39,141 @@ const baseInput: InputCalcoloStipendio = {
   regione: 'LO',
   comune: 'F205',
 };
+
+describe('Agevolazioni per le lavoratrici madri', () => {
+  const dueFigli = { numeroFigli: 2, etaFiglioPiuPiccolo: 9 };
+  const treFigli = { numeroFigli: 3, etaFiglioPiuPiccolo: 17 };
+  const bonusMamme = (result: OutputCalcoloStipendio) =>
+    result.ripartizione.entrate.find((voce) => voce.descrizione === VOCE_BONUS_MAMME);
+
+  it.each([2024, 2025, 2026] as const)(
+    'applica il tetto annuo nel %i, aumenta l’imponibile IRPEF e conserva il costo aziendale',
+    (annoFiscale) => {
+      const input = { ...baseInput, annoFiscale, ral: 45_000 };
+      const senza = calc.calcolaStipendioNetto(input);
+      const con = calc.calcolaStipendioNetto({ ...input, lavoratriceMadre: treFigli });
+
+      expect(con.contributiInps.esoneroLavoratriceMadre).toBe(3_000);
+      expect(con.contributiInps.totaleContributi).toBeCloseTo(
+        senza.contributiInps.totaleContributi - 3_000,
+      );
+      expect(con.irpef.imponibileIrpef).toBeCloseTo(senza.irpef.imponibileIrpef + 3_000);
+      expect(con.costoAziendale).toBe(senza.costoAziendale);
+      expect(bonusMamme(con)).toBeUndefined();
+    },
+  );
+
+  it('conserva la CIGS e applica un solo tetto nel mese della tredicesima', () => {
+    const result = calc.calcolaStipendioNetto({
+      ...baseInput,
+      aziendaConCigs: true,
+      lavoratriceMadre: treFigli,
+    });
+    const ivsPerMensilita = (baseInput.ral * 0.0919) / 13;
+    const { ordinaria, aggiuntiva } = result.bustePaga;
+
+    expect(result.contributiInps.esoneroLavoratriceMadre).toBeCloseTo(11 * ivsPerMensilita + 250);
+    expect(ordinaria.contributiInps).toBeCloseTo((baseInput.ral * 0.003) / 13);
+    expect(aggiuntiva!.contributiInps).toBeCloseTo(
+      2 * ivsPerMensilita - 250 + (baseInput.ral * 0.003) / 13,
+    );
+    expect(12 * ordinaria.netto + aggiuntiva!.netto).toBeCloseTo(result.nettoAnnuo, 6);
+  });
+
+  it('applica l’esonero anche all’apprendistato e usa i mesi spettanti', () => {
+    const result = calc.calcolaStipendioNetto({
+      ...baseInput,
+      ral: 75_000,
+      tipoContratto: 'apprendistato',
+      lavoratriceMadre: { ...treFigli, mesiSpettanti: 5 },
+    });
+
+    expect(result.contributiInps.esoneroLavoratriceMadre).toBe(1_250);
+    expect(bonusMamme(result)).toBeUndefined();
+  });
+
+  it('calcola l’imposta sostitutiva sul premio dopo l’esonero IVS', () => {
+    const result = calc.calcolaStipendioNetto({
+      ...baseInput,
+      ral: 15_000,
+      mensilita: 12,
+      premioRisultato: { importo: 1_000 },
+      lavoratriceMadre: treFigli,
+    });
+
+    expect(result.contributiInps.totaleContributi).toBeCloseTo(0);
+    expect(result.premioRisultato?.contributiLavoratore).toBeCloseTo(0);
+    expect(result.premioRisultato?.imponibileSostitutiva).toBeCloseTo(1_000);
+  });
+
+  it.each([
+    [2025, 40],
+    [2026, 60],
+  ] as const)('nel %i aggiunge €%i per mese al percepito', (annoFiscale, importoMensile) => {
+    const input = { ...baseInput, annoFiscale };
+    const senza = calc.calcolaStipendioNetto(input);
+    const con = calc.calcolaStipendioNetto({
+      ...input,
+      lavoratriceMadre: { ...dueFigli, mesiSpettanti: 7 },
+    });
+    const importo = importoMensile * 7;
+
+    expect(bonusMamme(con)).toMatchObject({ importo, pagatore: 'stato', destinazione: 'esente' });
+    expect(con.totalePercepito).toBeCloseTo(senza.totalePercepito + importo);
+    expect(con.nettoMensilePercepito).toBeCloseTo(senza.nettoMensilePercepito + importo / 12);
+    expect(con.bustePaga).toEqual(senza.bustePaga);
+    expect(con.nettoAnnuo).toBe(senza.nettoAnnuo);
+    expect(con.irpef).toEqual(senza.irpef);
+    expect(con.aliquotaEffettiva).toBe(senza.aliquotaEffettiva);
+    expect(con.costoAziendale).toBe(senza.costoAziendale);
+  });
+
+  it('usa il reddito da lavoro al netto dell’INPS e include il premio detassato', () => {
+    const input = {
+      ...baseInput,
+      ral: 44_000,
+      altriRedditi: 2_000,
+      lavoratriceMadre: { ...dueFigli, altriRedditiLavoro: 43.6 },
+    };
+    // 44.000 − 9,19% + 43,60 = 40.000. Gli altri redditi del TUIR non sono redditi da lavoro.
+    expect(bonusMamme(calc.calcolaStipendioNetto(input))?.importo).toBe(720);
+    expect(
+      bonusMamme(calc.calcolaStipendioNetto({ ...input, premioRisultato: { importo: 500 } })),
+    ).toBeUndefined();
+  });
+
+  it('riconosce il bonus con tre figli e un contratto a tempo determinato', () => {
+    const result = calc.calcolaStipendioNetto({
+      ...baseInput,
+      tipoContratto: 'determinato',
+      lavoratriceMadre: treFigli,
+    });
+
+    expect(result.contributiInps.esoneroLavoratriceMadre).toBe(0);
+    expect(bonusMamme(result)?.importo).toBe(720);
+  });
+
+  it.each([
+    { ...dueFigli, etaFiglioPiuPiccolo: 10 },
+    { ...treFigli, etaFiglioPiuPiccolo: 18 },
+    { ...treFigli, numeroFigli: 1 },
+  ])('esclude la configurazione fuori dai limiti %o', (lavoratriceMadre) => {
+    const result = calc.calcolaStipendioNetto({ ...baseInput, lavoratriceMadre });
+
+    expect(result.contributiInps.esoneroLavoratriceMadre).toBe(0);
+    expect(bonusMamme(result)).toBeUndefined();
+  });
+
+  it('esclude il bonus per le borse di studio', () => {
+    const result = calc.calcolaStipendioNetto({
+      ...baseInput,
+      tipoContratto: 'borsaDiStudio',
+      lavoratriceMadre: dueFigli,
+    });
+
+    expect(bonusMamme(result)).toBeUndefined();
+  });
+});
 
 describe('Fringe benefit auto aziendale', () => {
   describe('Scenario utente: RAL 25k, auto pre-2025, CO2 127, trattenuta 2242', () => {

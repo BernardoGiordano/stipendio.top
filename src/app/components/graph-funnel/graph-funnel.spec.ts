@@ -53,6 +53,18 @@ describe('GraphFunnel sankey', () => {
     expectBalanced(calcolaStipendioNetto(baseInput));
   });
 
+  it('takes the maternity bonus directly from the state to the total received', () => {
+    const result = calcolaStipendioNetto({
+      ...baseInput,
+      lavoratriceMadre: { numeroFigli: 2, etaFiglioPiuPiccolo: 5 },
+    });
+
+    expectBalanced(result);
+    expect(layout(result).links).toContainEqual(
+      expect.objectContaining({ from: 'pagatore:stato', to: 'totale', value: 720 }),
+    );
+  });
+
   it('keeps two-line labels apart when several small deductions share a column', () => {
     const result = calcolaStipendioNetto({
       ...baseInput,

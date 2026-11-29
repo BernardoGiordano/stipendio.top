@@ -155,7 +155,7 @@ export interface PremioRisultato {
 }
 
 /** Anno fiscale di riferimento */
-export type AnnoFiscale = 2025 | 2026;
+export type AnnoFiscale = 2024 | 2025 | 2026;
 
 /** Fondi contrattuali selezionabili. Ogni id è anche il flag di input che seleziona il fondo */
 export type FondoContrattualeId =
@@ -307,6 +307,17 @@ export interface FiglioACarico {
   mesiCarico?: number;
 }
 
+/** Dati per esonero IVS e Bonus mamme, indipendenti dal carico fiscale dei figli */
+export interface LavoratriceMadre {
+  numeroFigli: number;
+  /** Età del figlio più piccolo all'inizio del periodo considerato */
+  etaFiglioPiuPiccolo: number;
+  /** Mesi in cui sussistono i requisiti, incluso il mese del compleanno limite (default 12) */
+  mesiSpettanti?: number;
+  /** Altri redditi da lavoro, al netto dei contributi obbligatori, per la soglia del bonus */
+  altriRedditiLavoro?: number;
+}
+
 /** Dati del coniuge a carico */
 export interface ConiugeACarico {
   /** Reddito annuo del coniuge */
@@ -361,6 +372,9 @@ export interface InputCalcoloStipendio extends Partial<Record<FondoContrattualeI
 
   /** Lista figli a carico */
   figli?: FiglioACarico[];
+
+  /** Dati per le agevolazioni delle lavoratrici madri */
+  lavoratriceMadre?: LavoratriceMadre;
 
   /** Lista ascendenti a carico (genitori/nonni conviventi) */
   ascendenti?: AscendenteACarico[];
@@ -431,6 +445,8 @@ export interface DettaglioContributiInps {
   contributiBase: number;
   /** Contributo aggiuntivo 1% (se applicabile) */
   contributoAggiuntivo: number;
+  /** Quota IVS esonerata per le lavoratrici madri */
+  esoneroLavoratriceMadre: number;
   /** Totale contributi a carico del lavoratore */
   totaleContributi: number;
 }
@@ -1035,6 +1051,6 @@ export interface OutputCalcoloStipendio {
   bustePaga: DettaglioBustePaga;
   /** Aliquota effettiva totale ((trattenute esclusa auto - bonus) / RAL) */
   aliquotaEffettiva: number;
-  /** Totale percepito (netto + rimborsi esenti + benefit esenti + affitto neoassunto esente) */
+  /** Totale percepito (netto + entrate esenti, incluso il Bonus mamme INPS) */
   totalePercepito: number;
 }

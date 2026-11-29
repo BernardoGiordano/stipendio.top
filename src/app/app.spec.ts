@@ -59,6 +59,38 @@ describe('App form memory', () => {
     expect(render().app.formModel().ral).toBe(RAL_ESEMPIO);
   });
 
+  it('restores the maternity fields from a shared link and recalculates when toggled', () => {
+    const share = TestBed.inject(FormStateShare);
+    const model = createDefaultFormModel();
+    model.annoFiscale = '2026';
+    model.ral = 30_000;
+    model.lavoratriceMadre = {
+      enabled: true,
+      numeroFigli: 2,
+      etaFiglioPiuPiccolo: 9,
+      mesiSpettanti: 7,
+      altriRedditiLavoro: 0,
+    };
+    window.history.replaceState({}, '', `/?s=${share.serializeFormState(model)}`);
+
+    const { fixture, app } = render();
+    const page: HTMLElement = fixture.nativeElement;
+    const label = [...page.querySelectorAll('label')].find(
+      (element) => element.textContent.trim() === 'Lavoratrici madri',
+    );
+
+    expect(app.formModel().lavoratriceMadre).toEqual(model.lavoratriceMadre);
+    expect(page.querySelector('app-results')?.textContent).toContain(
+      'Bonus mamme (erogato dall’INPS)',
+    );
+
+    label!.control!.click();
+    fixture.detectChanges();
+
+    expect(app.formModel().lavoratriceMadre.enabled).toBe(false);
+    expect(page.querySelector('app-results')?.textContent).not.toContain('Bonus mamme');
+  });
+
   describe('with a shared link', () => {
     beforeEach(() => TestBed.inject(FormMemory).save({ ...createDefaultFormModel(), ral: 42000 }));
 

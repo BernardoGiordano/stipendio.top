@@ -27,6 +27,7 @@ import {
   FondoPersonalizzato,
   FringeBenefit,
   InputCalcoloStipendio,
+  LavoratriceMadre,
   ModalitaRimborso,
   OpzioniDatore,
   OpzioniTfr,
@@ -197,6 +198,10 @@ export interface FiglioACaricoFormModel {
   mesiCarico: number;
 }
 
+interface LavoratriceMadreFormModel extends Required<LavoratriceMadre> {
+  enabled: boolean;
+}
+
 export interface AscendenteACaricoFormModel {
   redditoAnnuo: number;
   convivente: boolean;
@@ -230,6 +235,7 @@ export interface StipendioFormModel extends Record<FondoContrattualeId, boolean>
   premioRisultato: PremioRisultatoFormModel;
   fondoPensioneIntegrativo: FondoPensioneIntegrativoFormModel;
   coniuge: ConiugeACaricoFormModel;
+  lavoratriceMadre: LavoratriceMadreFormModel;
   fringeBenefit: FringeBenefitFormModel;
   rimborsiTrasferta: RimborsiTrasfertaFormModel;
   benefitNonTassati: BenefitNonTassatiFormModel;
@@ -437,6 +443,13 @@ export function createDefaultFormModel(): StipendioFormModel {
     premioRisultato: createDefaultPremioRisultato(),
     fondoPensioneIntegrativo: createDefaultFondoPensioneIntegrativo(),
     coniuge: createDefaultConiuge(),
+    lavoratriceMadre: {
+      enabled: false,
+      numeroFigli: 0,
+      etaFiglioPiuPiccolo: 0,
+      mesiSpettanti: 12,
+      altriRedditiLavoro: 0,
+    },
     fringeBenefit: createDefaultFringeBenefit(),
     rimborsiTrasferta: createDefaultRimborsiTrasferta(),
     benefitNonTassati: createDefaultBenefitNonTassati(),
@@ -634,6 +647,10 @@ const figlioSchema = schema<FiglioACaricoFormModel>((path) => {
   validate(path.mesiCarico, validaMesi);
 });
 
+export function mostraAgevolazioniMadri(annoFiscale: string): boolean {
+  return ['2024', '2025', '2026'].includes(annoFiscale);
+}
+
 const ascendenteSchema = schema<AscendenteACaricoFormModel>((path) => {
   min(path.redditoAnnuo, 0, { message: 'Valore non valido' });
   validate(path.mesiCarico, validaMesi);
@@ -687,6 +704,31 @@ export const stipendioFormSchema = schema<StipendioFormModel>((path) => {
   apply(path.premioRisultato, premioRisultatoSchema);
   apply(path.fondoPensioneIntegrativo, fondoPensioneIntegrativoSchema);
   apply(path.coniuge, coniugeSchema);
+  applyWhen(
+    path.lavoratriceMadre,
+    ({ valueOf }) =>
+      valueOf(path.lavoratriceMadre.enabled) &&
+      valueOf(path.tipoContratto) !== 'borsaDiStudio' &&
+      mostraAgevolazioniMadri(valueOf(path.annoFiscale)),
+    (madre) => {
+      validate(madre.numeroFigli, ({ value }) =>
+        Number.isInteger(value()) && value() >= 0
+          ? null
+          : { kind: 'range', message: 'Inserisci un numero intero di figli' },
+      );
+      validate(madre.etaFiglioPiuPiccolo, ({ value }) =>
+        Number.isInteger(value()) && value() >= 0
+          ? null
+          : { kind: 'range', message: 'Inserisci un’età in anni compiuti' },
+      );
+      validate(madre.mesiSpettanti, ({ value }) =>
+        Number.isInteger(value()) && value() >= 1 && value() <= 12
+          ? null
+          : { kind: 'range', message: 'Valore intero tra 1 e 12' },
+      );
+      min(madre.altriRedditiLavoro, 0, { message: 'Valore non valido' });
+    },
+  );
   apply(path.fringeBenefit, fringeBenefitSchema);
   apply(path.rimborsiTrasferta, rimborsiTrasfertaSchema);
   apply(path.benefitNonTassati, benefitNonTassatiSchema);
@@ -984,6 +1026,11 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
     return null;
   }
 
+  const {
+    enabled: agevolazioniMadriAttive,
+    altriRedditiLavoro,
+    ...datiMadre
+  } = model.lavoratriceMadre;
   return {
     ral: model.ral,
     mensilita: Number(model.mensilita) as 12 | 13 | 14 | 15,
@@ -1005,6 +1052,13 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
       model.contribuenteDisabile && { contribuenteDisabile: true }),
     ...(model.altreDetrazioni > 0 && { altreDetrazioni: model.altreDetrazioni }),
     ...(model.haFigliACarico && { haFigliACarico: true }),
+    ...(agevolazioniMadriAttive &&
+      mostraAgevolazioniMadri(model.annoFiscale) && {
+        lavoratriceMadre: {
+          ...datiMadre,
+          ...(altriRedditiLavoro > 0 && { altriRedditiLavoro }),
+        },
+      }),
     ...Object.fromEntries(
       FONDI_CONTRATTUALI.filter((fondo) => model[fondo.id]).map((fondo) => [fondo.id, true]),
     ),

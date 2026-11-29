@@ -45,6 +45,12 @@ import { calcolaFondi, dettagliFondi } from '../fondi/2026';
 import { calcolaCostiDatore } from '../datore/2026';
 import { calcolaTfr } from '../tfr/2026';
 import { ripartisci, somma, totali } from '../ripartizione';
+import {
+  agevolazioneLavoratriceMadre,
+  calcolaEsoneroMadri,
+  spettaBonusMamme,
+  VOCE_BONUS_MAMME,
+} from '../lavoratrice-madre';
 
 /** Descrizione della trattenuta dei contributi INPS a carico del lavoratore */
 export const VOCE_CONTRIBUTI_INPS = 'Contributi INPS';
@@ -114,7 +120,7 @@ const TRATTAMENTO_INTEGRATIVO = {
 /** Aliquote contributive INPS */
 const ALIQUOTE_INPS = {
   baseWorker: 0.0919,
-  conCigs: 0.0949,
+  quotaCigs: 0.003,
   apprendista: 0.0584,
   aggiuntivo: 0.01,
   // Soglie 2026 (circolare INPS n. 6 del 30 gennaio 2026)
@@ -556,7 +562,7 @@ function calcolaContributiInps(
   if (tipoContratto === 'apprendistato') {
     aliquotaBase = ALIQUOTE_INPS.apprendista;
   } else if (aziendaConCigs) {
-    aliquotaBase = ALIQUOTE_INPS.conCigs;
+    aliquotaBase = ALIQUOTE_INPS.baseWorker + ALIQUOTE_INPS.quotaCigs;
   } else {
     aliquotaBase = ALIQUOTE_INPS.baseWorker;
   }
@@ -576,6 +582,7 @@ function calcolaContributiInps(
     aliquotaApplicata: aliquotaBase,
     contributiBase,
     contributoAggiuntivo,
+    esoneroLavoratriceMadre: 0,
     totaleContributi: contributiBase + contributoAggiuntivo,
   };
 }
@@ -1208,6 +1215,7 @@ function calcolaBorsaDiStudioContratto(input: InputCalcoloStipendio): OutputCalc
     aliquotaApplicata: aliquotaGS * GESTIONE_SEPARATA_BORSE.quotaBorsista,
     contributiBase: contributoGSBorsista,
     contributoAggiuntivo: 0,
+    esoneroLavoratriceMadre: 0,
     totaleContributi: contributoGSBorsista,
   };
 
@@ -1547,6 +1555,8 @@ interface ContestoBustePaga {
   /** Imponibile previdenziale annuo, prima del massimale */
   imponibilePrevidenziale: number;
   contributiInps: number;
+  esoneroMadriAnnuo: number;
+  esoneroMadriPerAggiuntiva: number;
   /** Contributo annuo al fondo pensione a carico del lavoratore, se ripartito per mensilità */
   fondoPensionePerMensilita: { contributoAnnuo: number; quotaDedotta: number } | null;
   /** Trattenute annue per fondi contrattuali e fondo pensione */
@@ -1591,9 +1601,10 @@ function calcolaBustaAggiuntiva(
   lordo: number,
   numeroAggiuntive: number,
 ): BustaPaga {
+  const contributiLordi = ctx.contributiInps + ctx.esoneroMadriAnnuo;
   const aliquotaInps =
-    ctx.imponibilePrevidenziale > 0 ? ctx.contributiInps / ctx.imponibilePrevidenziale : 0;
-  const contributiInps = lordo * aliquotaInps;
+    ctx.imponibilePrevidenziale > 0 ? contributiLordi / ctx.imponibilePrevidenziale : 0;
+  const contributiInps = lordo * aliquotaInps - ctx.esoneroMadriPerAggiuntiva;
 
   // Il contributo al fondo pensione grava sulle mensilità aggiuntive solo se ripartito su tutte
   const fondi = ctx.fondoPensionePerMensilita
@@ -1740,15 +1751,45 @@ export class Calculator2026 implements StipendioCalculator {
 
     // 5. CALCOLO CONTRIBUTI INPS
     // Il lavoratore non versa contributi sulla quota decontribuita del premio (art. 55 D.L. 50/2017)
-    const contributi = (imponibile: number) =>
-      calcolaContributiInps(imponibile, tipoContratto, aziendaConCigs, iscrittoPost1996);
-    const contributiInps = contributi(imponibilePrevidenziale - quotePremio.quotaDecontribuita);
+    const agevolazioneMadre = agevolazioneLavoratriceMadre(input);
+    const contributi = (imponibile: number, quotaDecontribuita = 0) => {
+      const dettaglio = calcolaContributiInps(
+        imponibile - quotaDecontribuita,
+        tipoContratto,
+        aziendaConCigs,
+        iscrittoPost1996,
+      );
+      if (agevolazioneMadre?.tipo !== 'esonero' || imponibile <= 0) {
+        return { dettaglio, esoneroPerAggiuntiva: 0 };
+      }
+
+      // L'esonero vale sulla quota IVS, incluso l'1% aggiuntivo. La quota CIGS resta dovuta.
+      const cigs =
+        aziendaConCigs && tipoContratto !== 'apprendistato'
+          ? dettaglio.imponibilePrevidenziale * ALIQUOTE_INPS.quotaCigs
+          : 0;
+      const ivs = dettaglio.totaleContributi - cigs;
+      const ivsPerAggiuntiva = (ivs / imponibile) * (ral / mensilita);
+      const esonero = calcolaEsoneroMadri(
+        ivs,
+        ivsPerAggiuntiva,
+        Math.max(0, mensilita - 12),
+        agevolazioneMadre.mesiSpettanti,
+      );
+      dettaglio.esoneroLavoratriceMadre = esonero.totale;
+      dettaglio.totaleContributi = Math.max(0, dettaglio.totaleContributi - esonero.totale);
+      return { dettaglio, esoneroPerAggiuntiva: esonero.perAggiuntiva };
+    };
+    const { dettaglio: contributiInps, esoneroPerAggiuntiva } = contributi(
+      imponibilePrevidenziale,
+      quotePremio.quotaDecontribuita,
+    );
 
     // 5b. IMPOSTA SOSTITUTIVA SUL PREMIO DI RISULTATO
     // I contributi sul premio in denaro sono quelli marginali, aggiunti dal premio agli altri redditi
     const contributiPremio =
       contributiInps.totaleContributi -
-      contributi(imponibilePrevidenziale - quotePremio.quotaDenaro).totaleContributi;
+      contributi(imponibilePrevidenziale - quotePremio.quotaDenaro).dettaglio.totaleContributi;
     const premioRisultato = tassaPremioRisultato(quotePremio, contributiPremio);
     const imponibileSostitutiva = premioRisultato?.imponibileSostitutiva ?? 0;
 
@@ -1766,6 +1807,25 @@ export class Calculator2026 implements StipendioCalculator {
       contributiInps.totaleContributi -
       fondi.deduzione -
       imponibileSostitutiva;
+
+    // La soglia del Bonus mamme considera i redditi da lavoro prima di franchigie,
+    // deduzioni facoltative e regimi agevolati, al netto dei contributi obbligatori.
+    const redditoLavoroBonusMamme =
+      imponibilePrevidenziale +
+      fondi.redditoFondoPensione +
+      fondi.redditoAssistenzaSanitaria +
+      fringeBenefit.valoreEsente +
+      rimborsiTrasferta.rimborsoForfettarioEsente +
+      (rimborsiTrasferta.trasfertista?.indennitaEsente ?? 0) +
+      benefitNonTassati.buoniPastoEsenti +
+      quotePremio.quotaWelfare +
+      quotePremio.quotaPrevidenza -
+      contributiInps.totaleContributi +
+      (input.lavoratriceMadre?.altriRedditiLavoro ?? 0);
+    const bonusMamme =
+      agevolazioneMadre?.tipo === 'bonus' && spettaBonusMamme(redditoLavoroBonusMamme)
+        ? agevolazioneMadre.importo
+        : 0;
 
     // 7b-14. REGIME IMPATRIATI, BORSA DI STUDIO, IRPEF, DETRAZIONI, BONUS E ADDIZIONALI
     const contestoImposte: ContestoImposte = {
@@ -1891,6 +1951,13 @@ export class Calculator2026 implements StipendioCalculator {
         pagatore: 'stato',
         destinazione: 'netto',
       },
+      {
+        descrizione: VOCE_BONUS_MAMME,
+        importo: bonusMamme,
+        categoria: 'bonus',
+        pagatore: 'stato',
+        destinazione: 'esente',
+      },
     ];
     const trattenute: VoceTrattenuta[] = [
       {
@@ -1961,6 +2028,8 @@ export class Calculator2026 implements StipendioCalculator {
       mensilita,
       imponibilePrevidenziale,
       contributiInps: contributiInps.totaleContributi,
+      esoneroMadriAnnuo: contributiInps.esoneroLavoratriceMadre,
+      esoneroMadriPerAggiuntiva: esoneroPerAggiuntiva,
       fondoPensionePerMensilita:
         fondoPensione && input.fondoPensioneIntegrativo?.ripartizionePerMensilita
           ? {

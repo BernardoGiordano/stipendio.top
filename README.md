@@ -12,6 +12,7 @@ Nota: questo progetto è stato scritto nel corso di un weekend tramite il parzia
 
 - Calcolo dello stipendio netto a partire dalla RAL (Retribuzione Annua Lorda), situazione familiare e da eventuali benefit, fringe benefit e rimborsi spese.
 - Premi di risultato con imposta sostitutiva dell'1% entro 5.000 euro (L. 199/2025), conversione in welfare o previdenza complementare e decontribuzione per il coinvolgimento paritetico.
+- Esonero IVS e Bonus mamme INPS per le lavoratrici madri.
 - Fondi contrattuali dei principali CCNL (Commercio e Turismo, Dirigenti Terziario, Metalmeccanici, Dirigenti Industria), preset per i fondi pensione negoziali (Cometa, Fon.Te., Previndai) e fondi personalizzati con trattamento fiscale a scelta.
 - Dettaglio di tutte le componenti del calcolo, con formule e spiegazioni.
 - Calcolo differenziato per gli anni fiscali (Attualmente solo 2026, ma aggiornabile nel tempo, preservando la retrocompatibilità).
@@ -32,6 +33,7 @@ Eventuali incongruenze, correzioni, imprecisioni o suggerimenti sono ben accetti
 - [Formula Generale](#formula-generale)
 - [Componenti del Calcolo](#componenti-del-calcolo)
   - [Contributi INPS](#1-contributi-inps)
+    - [Agevolazioni per le lavoratrici madri](#agevolazioni-per-le-lavoratrici-madri)
   - [IRPEF](#2-irpef)
   - [Detrazioni Fiscali](#3-detrazioni-fiscali)
   - [Cuneo Fiscale](#4-cuneo-fiscale)
@@ -72,7 +74,7 @@ Dove:
 Il **Totale percepito** include anche le componenti esenti:
 
 ```
-TOTALE PERCEPITO = Stipendio Netto + Fringe Benefit Esenti + Rimborsi Esenti + Welfare Esente + Rimborso Affitto Neoassunti Esente + Premio convertito in Welfare
+TOTALE PERCEPITO = Stipendio Netto + Fringe Benefit Esenti + Rimborsi Esenti + Welfare Esente + Rimborso Affitto Neoassunti Esente + Premio convertito in Welfare + Bonus mamme INPS
 ```
 
 Il **Netto mensile** è quello della mensilità ordinaria, non la media sulle mensilità: con tredicesima e quattordicesima il mese ordinario è più alto della media e la mensilità aggiuntiva più bassa, perché detrazioni, bonus e addizionali competono alle sole dodici mensilità ordinarie (vedi [sezione 16](#16-mensilità-ordinaria-tredicesima-e-quattordicesima)).
@@ -116,8 +118,13 @@ Contributi Base = Imponibile Previdenziale × Aliquota
 Se Imponibile > Soglia Aggiuntivo:
     Contributo Aggiuntivo = (Imponibile − Soglia) × 1%
 
-Totale Contributi = Contributi Base + Contributo Aggiuntivo
+Totale Contributi = Contributi Base + Contributo Aggiuntivo − Esonero IVS Lavoratrici Madri
 ```
+
+##### Agevolazioni per le lavoratrici madri
+
+- L'esonero IVS per almeno tre figli si applica dal 2024 al 2026 alle dipendenti a tempo indeterminato, incluse le apprendiste, fino al mese in cui il figlio più piccolo compie 18 anni. Riduce i contributi IVS fino a 250 euro al mese e aumenta l'imponibile IRPEF. Per la stima, ogni mensilità aggiuntiva condivide il tetto con una mensilità ordinaria distinta. Nei periodi parziali, il calcolo usa mesi interi e ripartisce proporzionalmente la quota delle mensilità aggiuntive. [Circolare INPS 27/2024](https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2024/01/Circolare_14458/Allegati/14718_Circolare-numero-27-del-31-01-2024.pdf)
+- Il Bonus mamme spetta con redditi da lavoro fino a 40.000 euro. Con due figli spetta fino al mese del decimo compleanno del più piccolo. Con almeno tre figli spetta fino al mese del diciottesimo compleanno del più piccolo, per i mesi senza contratto a tempo indeterminato. L'INPS eroga 40 euro per mese spettante nel 2025 e 60 nel 2026. Il bonus entra nel totale percepito come somma esente. Il percepito mensile ne mostra la media su 12 mesi. [Circolare INPS 139/2025](https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2025/10/Circolare_15059/Allegati/16384_Circolare-numero-139-del-28-10-2025.pdf) · [Circolare INPS 106/2026](https://www.inps.it/it/it/inps-comunica/atti/circolari-messaggi-e-normativa/dettaglio.circolari-e-messaggi.2026.10.circolare-numero-106-del-16-10-2026_16394.html)
 
 ---
 
