@@ -479,6 +479,60 @@
       </button>
     </app-section>
 
+    @if (mostraAgevolazioniMadri(model.annoFiscale)) {
+      <app-section
+        variant="row"
+        heading="Lavoratrici madri"
+        [active]="attive().lavoratriceMadre"
+        [toggle]="form.lavoratriceMadre.enabled"
+        [summary]="riepilogo.lavoratriceMadre"
+        info="L’esonero IVS spetta con almeno tre figli, il più piccolo sotto i 18 anni, e un contratto a tempo indeterminato (compreso l’apprendistato). Il Bonus mamme INPS richiede redditi da lavoro fino a 40.000 euro. Con due figli spetta fino ai 10 anni del più piccolo. Con almeno tre figli spetta fino ai 18 anni del più piccolo, per i mesi senza contratto a tempo indeterminato."
+      >
+        @if (model.lavoratriceMadre.enabled) {
+          <div class="flex flex-wrap items-end gap-3">
+            <app-field
+              label="Numero di figli"
+              info="Conta tutti i figli, anche quelli senza carico fiscale."
+              class="flex-[1_1_135px]"
+            >
+              <input appControl type="number" [formField]="form.lavoratriceMadre.numeroFigli" />
+            </app-field>
+            <app-field
+              label="Età del figlio più piccolo"
+              unit="anni"
+              info="Indica l’età in anni compiuti all’inizio del periodo di spettanza."
+              class="flex-[1_1_135px]"
+            >
+              <input
+                appControl
+                type="number"
+                [formField]="form.lavoratriceMadre.etaFiglioPiuPiccolo"
+              />
+            </app-field>
+            <app-field
+              label="Mesi di spettanza"
+              info="Conta i mesi di lavoro in cui avevi i requisiti. Includi il mese in cui il figlio più piccolo compie 10 anni se hai due figli, o 18 anni se ne hai almeno tre."
+              class="flex-[1_1_135px]"
+            >
+              <input appControl type="number" [formField]="form.lavoratriceMadre.mesiSpettanti" />
+            </app-field>
+            <app-field
+              label="Altri redditi da lavoro"
+              unit="€ / anno"
+              info="Indica i redditi di altri rapporti di lavoro o attività autonome, al netto dei contributi obbligatori. Questo campo serve a verificare la soglia di 40.000 euro del Bonus mamme."
+              class="flex-[1_1_135px]"
+            >
+              <input
+                appControl
+                type="number"
+                [formField]="form.lavoratriceMadre.altriRedditiLavoro"
+              />
+            </app-field>
+          </div>
+        }
+      </app-section>
+    }
+
     <!-- Ascendenti a carico -->
     <app-section
       variant="row"

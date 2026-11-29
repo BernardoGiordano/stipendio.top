@@ -20,6 +20,7 @@ import {
 } from '../../../calculator/types';
 import { REGIONE_LABELS } from '../../../calculator/addizionali/2026.regionali';
 import { QUOTA_IMPONIBILE_TRASFERTISTA } from '../../../calculator/impl/2026';
+import { VOCE_BONUS_MAMME } from '../../../calculator/lavoratrice-madre';
 import { PLAFOND_PREVIDENZA_COMPLEMENTARE } from '../../../calculator/fondi/2026';
 import { VOCE_INPS_DATORE } from '../../../calculator/datore/2026';
 import { ALIQUOTA_FONDO_PENSIONE } from '../../../calculator/tfr/2026';
@@ -119,8 +120,16 @@ export class Results {
     const mensilita = aggiuntive > 0 ? 'mensilità ordinaria' : `su ${r.mensilita} mensilità`;
     const percepitoMensile = { label: 'Percepito mensile', value: r.nettoMensilePercepito };
     const nettoMensile = { label: 'Netto mensile', value: r.nettoMensile };
+    const haBonusMamme = r.ripartizione.entrate.some(
+      (voce) => voce.descrizione === VOCE_BONUS_MAMME,
+    );
     return [
-      { ...percepitoMensile, note: `${mensilita}, welfare e rimborsi compresi` },
+      {
+        ...percepitoMensile,
+        note: haBonusMamme
+          ? `${mensilita}, entrate esenti ripartite su 12 mesi`
+          : `${mensilita}, welfare e rimborsi compresi`,
+      },
       {
         ...nettoMensile,
         note:

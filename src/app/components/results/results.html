@@ -179,6 +179,14 @@
                 flow="out"
               ></div>
             }
+            @if (r.contributiInps.esoneroLavoratriceMadre > 0) {
+              <div
+                appLedgerRow
+                label="Esonero IVS lavoratrici madri"
+                [amount]="r.contributiInps.esoneroLavoratriceMadre"
+                flow="reduce"
+              ></div>
+            }
           </dl>
           @if (inpsDatore() > 0) {
             <p [class]="note">

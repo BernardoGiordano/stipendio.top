@@ -7,6 +7,7 @@ import {
   createDefaultFiglio,
   createDefaultFondoPersonalizzato,
   createDefaultTrasferta,
+  mostraAgevolazioniMadri,
   RimborsiTrasfertaFormModel,
   StipendioFieldTree,
   StipendioFormModel,
@@ -42,6 +43,7 @@ import {
   PRESET_FONDI_PENSIONE,
 } from '../../../calculator/fondi/2026';
 import { ESONERI_CONTRIBUTIVI } from '../../../calculator/datore/2026';
+import { VOCE_BONUS_MAMME } from '../../../calculator/lavoratrice-madre';
 import {
   conIndennitaTrasferta,
   limiteIndennitaTrasferta,
@@ -59,6 +61,7 @@ type Riga =
   | 'previdenza'
   | 'coniuge'
   | 'figli'
+  | 'lavoratriceMadre'
   | 'ascendenti'
   | 'fringeBenefit'
   | 'rimborsi'
@@ -219,6 +222,7 @@ export class FormContainer {
   ];
 
   readonly anniFiscali = ['2026', '2027', '2028', '2029', '2030'];
+  readonly mostraAgevolazioniMadri = mostraAgevolazioniMadri;
 
   readonly mensilita: SegmentedOption<string>[] = ['12', '13', '14', '15'].map((m) => ({
     value: m,
@@ -238,6 +242,7 @@ export class FormContainer {
       previdenza: m.fondoPensioneIntegrativo.enabled,
       coniuge: m.coniuge.enabled,
       figli: m.haFigliACarico || m.figli.length > 0,
+      lavoratriceMadre: m.lavoratriceMadre.enabled && mostraAgevolazioniMadri(m.annoFiscale),
       ascendenti: m.ascendenti.length > 0,
       fringeBenefit: m.fringeBenefit.enabled,
       rimborsi: m.rimborsiTrasferta.enabled,
@@ -276,6 +281,8 @@ export class FormContainer {
     const affitto = r.rimborsoAffittoNeoassunto;
     const famiglia = r.detrazioniFamiliari;
     const datore = r.contributiDatore;
+    const esoneroMadre = r.contributiInps.esoneroLavoratriceMadre;
+    const bonusMamme = r.ripartizione.entrate.find((voce) => voce.descrizione === VOCE_BONUS_MAMME);
     return {
       altriRedditi: [
         m.altriRedditi > 0 ? `+ ${eur(m.altriRedditi)} redditi` : '',
@@ -288,6 +295,12 @@ export class FormContainer {
       figli: m.figli.length
         ? `${conta(m.figli.length, 'figlio', 'figli')} · detrazione ${eur(famiglia.detrazioneFigli)}`
         : undefined,
+      lavoratriceMadre:
+        esoneroMadre > 0
+          ? `${eur(esoneroMadre)} di esonero IVS`
+          : bonusMamme
+            ? `${eur(bonusMamme.importo)} dall’INPS`
+            : 'Nessuna agevolazione',
       ascendenti: m.ascendenti.length
         ? `${conta(m.ascendenti.length, 'ascendente', 'ascendenti')} · detrazione ${eur(famiglia.detrazioneAscendenti)}`
         : undefined,

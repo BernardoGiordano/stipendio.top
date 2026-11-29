@@ -21,7 +21,9 @@ export function totali({ entrate, trattenute }: Ripartizione): TotaliRipartizion
   return {
     costoAziendale: somma(entrate.filter((voce) => voce.pagatore === 'datore')),
     totaleTrattenute,
-    totaleBonus: somma(entrate.filter((voce) => voce.categoria === 'bonus')),
+    totaleBonus: somma(
+      entrate.filter((voce) => voce.categoria === 'bonus' && voce.destinazione === 'netto'),
+    ),
     nettoAnnuo,
     totalePercepito: nettoAnnuo + somma(entrate.filter((voce) => voce.destinazione === 'esente')),
   };
