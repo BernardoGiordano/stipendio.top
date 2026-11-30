@@ -183,6 +183,8 @@ export interface ComponentiSostitutive {
 export interface DettaglioComponenteSostitutiva {
   descrizione: string;
   lordo: number;
+  /** Quota al netto dei contributi esente per il regime di rientro */
+  importoEsente: number;
   imponibileSostitutiva: number;
   imponibileOrdinario: number;
   aliquota: number;

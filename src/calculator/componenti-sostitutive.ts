@@ -65,14 +65,20 @@ export function dettaglioComponenteSostitutiva(
   contributi: number,
   aliquota: number,
   limite = Infinity,
+  quotaEsenteRegime = 0,
 ): DettaglioComponenteSostitutiva {
   const nettoContributi = Math.max(0, lordo - contributi);
-  const imponibileSostitutiva = aliquota > 0 ? Math.min(nettoContributi, limite) : 0;
+
+  // Con un regime per il rientro la sostitutiva colpisce la sola quota imponibile (circ. AdE 2/E/2026)
+  const importoEsente = nettoContributi * quotaEsenteRegime;
+  const imponibile = nettoContributi - importoEsente;
+  const imponibileSostitutiva = aliquota > 0 ? Math.min(imponibile, limite) : 0;
   return {
     descrizione,
     lordo,
+    importoEsente,
     imponibileSostitutiva,
-    imponibileOrdinario: nettoContributi - imponibileSostitutiva,
+    imponibileOrdinario: imponibile - imponibileSostitutiva,
     aliquota,
     impostaSostitutiva: imponibileSostitutiva * aliquota,
   };

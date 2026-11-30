@@ -1327,7 +1327,10 @@ function calcolaBorsaDiStudioContratto(input: InputCalcoloStipendio): OutputCalc
 /** Parametri del calcolo di IRPEF, detrazioni, bonus e addizionali */
 interface ContestoImposte {
   annoFiscale: InputCalcoloStipendio['annoFiscale'];
-  /** Reddito di lavoro dipendente al netto di contributi e deduzioni, prima dell'esenzione per il rientro */
+  /**
+   * Reddito di lavoro dipendente al netto di contributi e deduzioni, prima dell'esenzione per il
+   * rientro. Comprende la quota a imposta sostitutiva di incrementi CCNL e maggiorazioni.
+   */
   redditoLavoroDipendenteLordo: number;
   regimeImpatriati: RegimeImpatriati;
   regimeImpatriatiMinorenni: boolean;
@@ -1344,6 +1347,7 @@ interface ContestoImposte {
   comune: string;
   altriRedditiSogliaAddizionale: number;
   manceAgevolate: number;
+  /** Quota di incrementi CCNL e maggiorazioni tassata con imposta sostitutiva, dopo l'esenzione */
   imponibileSostitutivaRetribuzione: number;
   contribuenteDisabile: boolean;
 }
@@ -1390,7 +1394,8 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     regimeImpatriatiMinorenni,
   );
   const importoEsenteRegime = dettaglioRegimeImpatriati?.importoEsente ?? 0;
-  const redditoLavoroDipendente = redditoLavoroDipendenteLordo - importoEsenteRegime;
+  const redditoLavoroDipendente =
+    redditoLavoroDipendenteLordo - importoEsenteRegime - imponibileSostitutivaRetribuzione;
 
   // 7c. CALCOLO BORSA DI STUDIO (dottorato/post-laurea tassata)
   // INPS Gestione Separata 35,03%, 1/3 a carico borsista, cumulo IRPEF
@@ -1595,12 +1600,11 @@ function calcolaBustaAggiuntiva(
     : 0;
   const deduzione = fondi * (ctx.fondoPensionePerMensilita?.quotaDedotta ?? 0);
 
-  const imponibileIrpef =
-    Math.max(
-      0,
-      lordo - contributiInps - deduzione - ctx.imponibileSostitutivaCcnl / ctx.mensilita,
-    ) *
-    (1 - ctx.quotaEsenteRegime);
+  const imponibileIrpef = Math.max(
+    0,
+    (lordo - contributiInps - deduzione) * (1 - ctx.quotaEsenteRegime) -
+      ctx.imponibileSostitutivaCcnl / ctx.mensilita,
+  );
   const altreTrattenute = ctx.impostaSostitutivaCcnl / ctx.mensilita;
   const irpefLorda = calcolaIrpefLorda(imponibileIrpef * 12).irpefLorda / 12;
 
@@ -1801,6 +1805,35 @@ export class Calculator2026 implements StipendioCalculator {
     const premioRisultato = tassaPremioRisultato(quotePremio, contributiPremio);
     const imponibileSostitutivaPremio = premioRisultato?.imponibileSostitutiva ?? 0;
 
+    // 7. CALCOLO IMPONIBILE IRPEF
+    // I contributi datore, EBITEMP e welfare al fondo pensione sono reddito per il dipendente (Art. 51 TUIR)
+    // ma è deducibile entro il plafond (Art. 10 TUIR): effetto netto zero se entro il limite.
+    // I contributi sanitari del datore oltre €3.615,20 sono reddito imponibile IRPEF, non INPS.
+    // La quota esente del rimborso affitto ai neoassunti è nell'imponibile INPS ma non IRPEF
+    // Le mance agevolate sono già fuori dall'imponibile previdenziale; l'eccedenza è inclusa.
+    // Incrementi CCNL e maggiorazioni restano inclusi: la quota a imposta sostitutiva si separa
+    // dopo l'esenzione per il rientro.
+    const redditoLavoroDipendenteLordo =
+      imponibilePrevidenziale +
+      fondi.redditoFondoPensione +
+      fondi.redditoAssistenzaSanitaria -
+      (rimborsoAffittoNeoassunto?.importoEsente ?? 0) -
+      contributiInps.totaleContributi -
+      fondi.deduzione -
+      imponibileSostitutivaPremio;
+
+    // 7a. COMPONENTI CON IMPOSTA SOSTITUTIVA
+    const regimeRientro = normalizzaRegimeImpatriati(regimeImpatriati);
+    const esenzioneRientro = calcolaRegimeImpatriati(
+      regimeRientro,
+      redditoLavoroDipendenteLordo,
+      regimeImpatriatiMinorenni,
+    );
+    const quotaEsenteRegime =
+      esenzioneRientro && redditoLavoroDipendenteLordo > 0
+        ? esenzioneRientro.importoEsente / redditoLavoroDipendenteLordo
+        : 0;
+
     // Attribuisce i contributi marginali una sola volta, tenendo conto di soglie e massimale.
     const baseSenzaTurni = baseSenzaPremio - componenti.maggiorazioniTurni;
     const contributiSenzaTurni =
@@ -1822,6 +1855,8 @@ export class Calculator2026 implements StipendioCalculator {
       componenti.incrementiCcnl,
       contributiSenzaTurni - contributiSenzaIncrementi,
       componenti.aliquotaCcnl,
+      Infinity,
+      quotaEsenteRegime,
     );
     const maggiorazioniTurni = dettaglioComponenteSostitutiva(
       'Lavoro notturno, festivo e a turni',
@@ -1829,6 +1864,7 @@ export class Calculator2026 implements StipendioCalculator {
       contributiSenzaPremio - contributiSenzaTurni,
       componenti.aliquotaTurni,
       componenti.limiteTurni,
+      quotaEsenteRegime,
     );
     const mance = dettaglioComponenteSostitutiva(
       'Mance',
@@ -1843,28 +1879,11 @@ export class Calculator2026 implements StipendioCalculator {
     const imponibileSostitutivaRetribuzione =
       incrementiCcnl.imponibileSostitutiva + maggiorazioniTurni.imponibileSostitutiva;
 
-    // 7. CALCOLO IMPONIBILE IRPEF
-    // I contributi datore, EBITEMP e welfare al fondo pensione sono reddito per il dipendente (Art. 51 TUIR)
-    // ma è deducibile entro il plafond (Art. 10 TUIR): effetto netto zero se entro il limite.
-    // I contributi sanitari del datore oltre €3.615,20 sono reddito imponibile IRPEF, non INPS.
-    // La quota esente del rimborso affitto ai neoassunti è nell'imponibile INPS ma non IRPEF
-    // Le mance agevolate sono già fuori dall'imponibile previdenziale; l'eccedenza è inclusa.
-    const redditoLavoroDipendenteLordo =
-      imponibilePrevidenziale +
-      fondi.redditoFondoPensione +
-      fondi.redditoAssistenzaSanitaria -
-      (rimborsoAffittoNeoassunto?.importoEsente ?? 0) -
-      contributiInps.totaleContributi -
-      fondi.deduzione -
-      imponibileSostitutivaPremio -
-      imponibileSostitutivaRetribuzione;
-
     // La soglia del Bonus mamme somma i redditi da lavoro rilevanti per le imposte
     // (circ. INPS 139/2025). Conta il premio a imposta sostitutiva, non le somme esenti.
     const redditoLavoroBonusMamme =
       redditoLavoroDipendenteLordo +
       imponibileSostitutivaPremio +
-      imponibileSostitutivaRetribuzione +
       componenti.manceAgevolate +
       (input.lavoratriceMadre?.altriRedditiLavoro ?? 0);
     const bonusMamme =
@@ -1876,7 +1895,7 @@ export class Calculator2026 implements StipendioCalculator {
     const contestoImposte: ContestoImposte = {
       annoFiscale: input.annoFiscale,
       redditoLavoroDipendenteLordo,
-      regimeImpatriati: normalizzaRegimeImpatriati(regimeImpatriati),
+      regimeImpatriati: regimeRientro,
       regimeImpatriatiMinorenni,
       borsaDiStudio: borsaDiStudioInput,
       altriRedditi,
@@ -2140,10 +2159,7 @@ export class Calculator2026 implements StipendioCalculator {
               }
             : null,
         fondi: somma(ripartizione.trattenute.filter((voce) => voce.categoria === 'fondi')),
-        quotaEsenteRegime:
-          dettaglioRegimeImpatriati && redditoLavoroDipendenteLordo > 0
-            ? dettaglioRegimeImpatriati.importoEsente / redditoLavoroDipendenteLordo
-            : 0,
+        quotaEsenteRegime,
         imponibileIrpef: irpef.imponibileIrpef,
         irpefLorda: irpef.irpefLorda,
         irpefFinale,

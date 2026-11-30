@@ -533,6 +533,13 @@
           <app-ledger-card [heading]="componente.descrizione" [total]="componente.lordo">
             <dl>
               <div appLedgerRow label="Importo lordo" [amount]="componente.lordo"></div>
+              @if (componente.importoEsente > 0) {
+                <div
+                  appLedgerRow
+                  label="Quota esente per il rientro in Italia"
+                  [amount]="componente.importoEsente"
+                ></div>
+              }
               @if (componente.imponibileSostitutiva > 0) {
                 <div
                   appLedgerRow

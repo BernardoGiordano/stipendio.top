@@ -165,6 +165,43 @@ describe('Componenti con imposta sostitutiva', () => {
       result.ripartizione.trattenute.some((voce) => voce.categoria === 'impostaSostitutiva'),
     ).toBe(false);
   });
+
+  it('con un regime di rientro tassa al 5% la sola quota imponibile degli incrementi', () => {
+    const input = { ...baseInput, ral: 30_000, regimeImpatriati: 'precedente70' as const };
+    const senzaIncrementi = calc.calcolaStipendioNetto(input);
+    const result = calc.calcolaStipendioNetto({
+      ...input,
+      componentiSostitutive: { incrementiCcnl: 1_000, redditoAnnoPrecedente: 20_000 },
+    });
+
+    // €908,10 al netto dei contributi: il 70% è esente, il 30% paga il 5%
+    const [incrementi] = result.componentiSostitutive;
+    expect(incrementi.importoEsente).toBeCloseTo(635.67);
+    expect(incrementi.imponibileSostitutiva).toBeCloseTo(272.43);
+    expect(incrementi.impostaSostitutiva).toBeCloseTo(13.6215);
+    expect(result.regimeImpatriati).toEqual(senzaIncrementi.regimeImpatriati);
+    expect(result.irpef.imponibileIrpef).toBeCloseTo(
+      senzaIncrementi.irpef.imponibileIrpef - 272.43,
+    );
+    expect(result.bustePaga.aggiuntiva?.altreTrattenute).toBeCloseTo(13.6215 / 13);
+    expect(result.bustePaga.ordinaria.netto * 12 + result.nettoMensilitaAggiuntiva).toBeCloseTo(
+      result.nettoAnnuo,
+    );
+  });
+
+  it('con un regime di rientro applica il limite di 1.500 euro dopo l’esenzione', () => {
+    const result = calc.calcolaStipendioNetto({
+      ...baseInput,
+      regimeImpatriati: 'proroga50',
+      componentiSostitutive: { maggiorazioniTurni: 4_000, redditoAnnoPrecedente: 40_000 },
+    });
+
+    // €3.632,40 al netto dei contributi: metà esente, €1.500 a sostitutiva, il resto ordinario
+    const [turni] = result.componentiSostitutive;
+    expect(turni.importoEsente).toBeCloseTo(1_816.2);
+    expect(turni).toMatchObject({ imponibileSostitutiva: 1_500, impostaSostitutiva: 225 });
+    expect(turni.imponibileOrdinario).toBeCloseTo(316.2);
+  });
 });
 
 describe('Agevolazioni per le lavoratrici madri', () => {
