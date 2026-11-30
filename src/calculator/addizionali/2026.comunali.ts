@@ -5505,11 +5505,12 @@ export const ADDIZIONALI_COMUNALI: Record<string, AddizionaleComunale> = {
     p: 'AQ',
     r: 'AB',
     s: [
-      { l: 15_000, a: 0.0065 },
+      { l: 15_000, a: 0.0066 },
       { l: 28_000, a: 0.0067 },
       { l: 50_000, a: 0.0068 },
       { l: Infinity, a: 0.0069 },
     ],
+    e: 10_000,
   },
   C867: {
     n: 'Colleretto Castelnuovo',
@@ -12570,9 +12571,8 @@ export const ADDIZIONALI_COMUNALI: Record<string, AddizionaleComunale> = {
     p: 'ME',
     r: 'SI',
     s: [
-      { l: 15_000, a: 0.005 },
-      { l: 28_000, a: 0.0078 },
-      { l: 50_000, a: 0.0079 },
+      { l: 28_000, a: 0.005 },
+      { l: 50_000, a: 0.0078 },
       { l: Infinity, a: 0.008 },
     ],
   },
