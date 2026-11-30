@@ -21,6 +21,7 @@ import {
 import { REGIONE_LABELS } from '../../../calculator/addizionali/2026.regionali';
 import { QUOTA_IMPONIBILE_TRASFERTISTA } from '../../../calculator/impl/2026';
 import { VOCE_BONUS_MAMME } from '../../../calculator/lavoratrice-madre';
+import { VOCE_TURISMO } from '../../../calculator/componenti-sostitutive';
 import { REGIMI_IMPATRIATI } from '../../../calculator/regime-impatriati';
 import { PLAFOND_PREVIDENZA_COMPLEMENTARE } from '../../../calculator/fondi/2026';
 import { VOCE_INPS_DATORE } from '../../../calculator/datore/2026';
@@ -75,6 +76,9 @@ const TABS: readonly { id: TabId; label: string }[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Results {
+  readonly haCompensiOltreRal = computed(() =>
+    this.result()?.ripartizione.entrate.some((voce) => voce.categoria === 'componentiSostitutive'),
+  );
   readonly formatPercent = formatPercent;
   readonly formatCurrency = formatCurrency;
   readonly regimiImpatriati = REGIMI_IMPATRIATI;
@@ -276,8 +280,11 @@ export class Results {
       .filter((voce) => voce.destinazione === 'esente')
       .map((voce) => ({ label: voce.descrizione, amount: voce.importo, flow: 'in' }));
 
-    const bonus: LedgerVoce[] =
-      r.totaleBonus > 0 ? [{ label: 'Bonus fiscali', amount: r.totaleBonus, flow: 'in' }] : [];
+    const turismo = r.ripartizione.entrate.find((voce) => voce.descrizione === VOCE_TURISMO);
+    const altriBonus = r.totaleBonus - (turismo?.importo ?? 0);
+    const bonus: LedgerVoce[] = [];
+    if (altriBonus > 0) bonus.push({ label: 'Bonus fiscali', amount: altriBonus, flow: 'in' });
+    if (turismo) bonus.push({ label: turismo.descrizione, amount: turismo.importo, flow: 'in' });
 
     return [
       ...entrate,

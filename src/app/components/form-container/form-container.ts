@@ -44,6 +44,10 @@ import {
   PRESET_FONDI_PENSIONE,
 } from '../../../calculator/fondi/2026';
 import { ESONERI_CONTRIBUTIVI } from '../../../calculator/datore/2026';
+import {
+  regoleComponentiSostitutive,
+  VOCE_TURISMO,
+} from '../../../calculator/componenti-sostitutive';
 import { VOCE_BONUS_MAMME } from '../../../calculator/lavoratrice-madre';
 import { REGIMI_IMPATRIATI } from '../../../calculator/regime-impatriati';
 import {
@@ -70,6 +74,7 @@ type Riga =
   | 'benefit'
   | 'affittoNeoassunto'
   | 'premio'
+  | 'componentiSostitutive'
   | 'borsa'
   | GruppoFondiId
   | 'fondiPersonalizzati'
@@ -246,6 +251,11 @@ export class FormContainer {
     }),
   );
   readonly mostraAgevolazioniMadri = mostraAgevolazioniMadri;
+  readonly regoleComponenti = computed(() =>
+    regoleComponentiSostitutive(Number(this.formModel()().annoFiscale)),
+  );
+  readonly formatCurrency = formatCurrency;
+  readonly formatPercent = formatPercent;
 
   readonly mensilita: SegmentedOption<string>[] = ['12', '13', '14', '15'].map((m) => ({
     value: m,
@@ -272,6 +282,7 @@ export class FormContainer {
       benefit: m.benefitNonTassati.enabled,
       affittoNeoassunto: m.rimborsoAffittoNeoassunto.enabled,
       premio: m.premioRisultato.enabled,
+      componentiSostitutive: m.componentiSostitutive.enabled,
       borsa: m.borsaDiStudio.enabled,
       ...(Object.fromEntries(
         this.gruppiFondi.map((gruppo) => [gruppo.id, gruppo.fondi.some((fondo) => m[fondo.id])]),
@@ -306,6 +317,11 @@ export class FormContainer {
     const datore = r.contributiDatore;
     const esoneroMadre = r.contributiInps.esoneroLavoratriceMadre;
     const bonusMamme = r.ripartizione.entrate.find((voce) => voce.descrizione === VOCE_BONUS_MAMME);
+    const bonusTurismo = r.ripartizione.entrate.find((voce) => voce.descrizione === VOCE_TURISMO);
+    const impostaComponenti = r.componentiSostitutive.reduce(
+      (totale, voce) => totale + voce.impostaSostitutiva,
+      0,
+    );
     return {
       altriRedditi: [
         m.altriRedditi > 0 ? `+ ${eur(m.altriRedditi)} redditi` : '',
@@ -368,6 +384,13 @@ export class FormContainer {
             ? `+ ${eur(r.premioRisultato.importo)} lordi`
             : 'tassato ordinariamente'
         : undefined,
+      componentiSostitutive:
+        [
+          impostaComponenti > 0 ? `${eur(impostaComponenti)} di imposta` : '',
+          bonusTurismo ? `+ ${eur(bonusTurismo.importo)} turismo` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ') || (r.componentiSostitutive.length ? 'Tassazione ordinaria' : undefined),
       borsa: r.borsaDiStudio ? `+ ${eur(r.borsaDiStudio.nettoAnnuo)} netti` : undefined,
       ...(Object.fromEntries(
         this.gruppiFondi.map((gruppo) => [

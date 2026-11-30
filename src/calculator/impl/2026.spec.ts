@@ -1,5 +1,6 @@
 import { Calculator2026, limiteIndennitaTrasferta } from './2026';
 import { VOCE_BONUS_MAMME } from '../lavoratrice-madre';
+import { VOCE_TURISMO } from '../componenti-sostitutive';
 import { somma } from '../ripartizione';
 import type {
   CategoriaEntrata,
@@ -39,6 +40,132 @@ const baseInput: InputCalcoloStipendio = {
   regione: 'LO',
   comune: 'F205',
 };
+
+describe('Componenti con imposta sostitutiva', () => {
+  it('scorpora gli aumenti già nella RAL e applica il 5% fino alla soglia del reddito precedente', () => {
+    const input = { ...baseInput, ral: 50_000 };
+    const ordinario = calc.calcolaStipendioNetto(input);
+    const result = calc.calcolaStipendioNetto({
+      ...input,
+      componentiSostitutive: { incrementiCcnl: 1_000, redditoAnnoPrecedente: 33_000 },
+    });
+
+    expect(result.componentiSostitutive[0].imponibileSostitutiva).toBeCloseTo(908.1);
+    expect(result.componentiSostitutive[0].impostaSostitutiva).toBeCloseTo(45.405);
+    expect(result.contributiInps).toEqual(ordinario.contributiInps);
+    expect(result.costoAziendale).toBeCloseTo(ordinario.costoAziendale);
+    expect(entrateDi(result, 'retribuzione')).toBe(input.ral);
+    expect(result.irpef.imponibileIrpef).toBeCloseTo(ordinario.irpef.imponibileIrpef - 908.1);
+    expect(result.bustePaga.aggiuntiva?.altreTrattenute).toBeCloseTo(45.405 / 13);
+    expect(result.bustePaga.ordinaria.netto * 12 + result.nettoMensilitaAggiuntiva).toBeCloseTo(
+      result.nettoAnnuo,
+    );
+
+    const sopraSoglia = calc.calcolaStipendioNetto({
+      ...input,
+      componentiSostitutive: { incrementiCcnl: 1_000, redditoAnnoPrecedente: 33_000.01 },
+    });
+    expect(sopraSoglia.componentiSostitutive[0].impostaSostitutiva).toBe(0);
+    expect(sopraSoglia.nettoAnnuo).toBeCloseTo(ordinario.nettoAnnuo);
+  });
+
+  it('applica il limite di 1.500 euro al netto dei contributi, indipendentemente dal premio', () => {
+    const input = {
+      ...baseInput,
+      premioRisultato: { importo: 5_000 },
+      componentiSostitutive: { maggiorazioniTurni: 2_000, redditoAnnoPrecedente: 40_000 },
+    };
+    const result = calc.calcolaStipendioNetto(input);
+    expect(result.contributiInps.imponibilePrevidenziale).toBe(32_000);
+    expect(result.componentiSostitutive[0]).toMatchObject({
+      imponibileSostitutiva: 1_500,
+      impostaSostitutiva: 225,
+    });
+    expect(result.componentiSostitutive[0].imponibileOrdinario).toBeCloseTo(316.2);
+    expect(result.premioRisultato?.imponibileSostitutiva).toBeCloseTo(4_540.5);
+    expect(
+      somma(
+        result.ripartizione.trattenute.filter((voce) => voce.categoria === 'impostaSostitutiva'),
+      ),
+    ).toBeCloseTo(225 + 45.405);
+
+    const annoPrecedente = calc.calcolaStipendioNetto({ ...input, annoFiscale: 2025 });
+    expect(annoPrecedente.componentiSostitutive[0].impostaSostitutiva).toBe(0);
+    expect(annoPrecedente.componentiSostitutive[0].imponibileOrdinario).toBeCloseTo(1_816.2);
+  });
+
+  it('esclude solo la quota agevolata delle mance da IRPEF, INPS e INAIL e la include nelle detrazioni', () => {
+    const result = calc.calcolaStipendioNetto({
+      ...baseInput,
+      opzioniDatore: { tassoInail: 4 },
+      componentiSostitutive: {
+        mance: 12_000,
+        redditoCompartoMance: 35_000,
+        redditoAnnoPrecedente: 75_000,
+      },
+    });
+    const confronto = calc.calcolaStipendioNetto({
+      ...baseInput,
+      retribuzioneVariabile: 1_500,
+      altriRedditi: 10_500,
+      opzioniDatore: { tassoInail: 4 },
+    });
+
+    expect(result.componentiSostitutive[0]).toMatchObject({
+      lordo: 12_000,
+      imponibileSostitutiva: 10_500,
+      impostaSostitutiva: 525,
+    });
+    expect(result.componentiSostitutive[0].imponibileOrdinario).toBeCloseTo(1_362.15);
+    expect(result.contributiInps.imponibilePrevidenziale).toBe(26_500);
+    expect(result.contributiDatore.premioInail).toBeCloseTo(106);
+    expect(result.irpef.imponibileIrpef).toBeCloseTo(confronto.irpef.imponibileIrpef - 10_500);
+    expect(result.detrazioniLavoro).toEqual(confronto.detrazioniLavoro);
+    expect(result.ripartizione.entrate).toContainEqual(
+      expect.objectContaining({ descrizione: 'Mance', importo: 12_000, pagatore: 'clienti' }),
+    );
+    expect(result.costoAziendale).toBeCloseTo(confronto.costoAziendale - 1_500);
+  });
+
+  it.each([{ redditoAnnoPrecedente: 75_000.01 }, { rinunciaMance: true }])(
+    'assoggetta tutte le mance a contributi e IRPEF senza accesso al regime (%j)',
+    (opzione) => {
+      const result = calc.calcolaStipendioNetto({
+        ...baseInput,
+        componentiSostitutive: {
+          mance: 2_000,
+          redditoCompartoMance: 27_000,
+          redditoAnnoPrecedente: 75_000,
+          ...opzione,
+        },
+      });
+      expect(result.contributiInps.imponibilePrevidenziale).toBe(27_000);
+      expect(result.componentiSostitutive[0].impostaSostitutiva).toBe(0);
+      expect(result.componentiSostitutive[0].imponibileOrdinario).toBeCloseTo(1_816.2);
+    },
+  );
+
+  it('versa il 15% della retribuzione agevolabile nel turismo come trattamento integrativo speciale', () => {
+    const input = { ...baseInput, retribuzioneVariabile: 3_000 };
+    const ordinario = calc.calcolaStipendioNetto(input);
+    const result = calc.calcolaStipendioNetto({
+      ...input,
+      componentiSostitutive: {
+        retribuzioneAgevolabileTurismo: 3_000,
+        redditoAnnoPrecedente: 40_000,
+      },
+    });
+    expect(result.ripartizione.entrate).toContainEqual(
+      expect.objectContaining({ descrizione: VOCE_TURISMO, importo: 450, pagatore: 'stato' }),
+    );
+    expect(result.nettoAnnuo - ordinario.nettoAnnuo).toBeCloseTo(450);
+    expect(result.irpef).toEqual(ordinario.irpef);
+    expect(result.costoAziendale).toBeCloseTo(ordinario.costoAziendale);
+    expect(
+      result.ripartizione.trattenute.some((voce) => voce.categoria === 'impostaSostitutiva'),
+    ).toBe(false);
+  });
+});
 
 describe('Agevolazioni per le lavoratrici madri', () => {
   const dueFigli = { numeroFigli: 2, etaFiglioPiuPiccolo: 9 };

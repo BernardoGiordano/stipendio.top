@@ -131,6 +131,52 @@ describe('App form memory', () => {
     expect(page.querySelector('app-results')?.textContent).not.toContain('Bonus mamme');
   });
 
+  it('edits, validates and shares the substitute-tax components', () => {
+    const share = TestBed.inject(FormStateShare);
+    const encoded = share.serializeFormState({
+      ...createDefaultFormModel(),
+      annoFiscale: '2026',
+      ral: 30_000,
+    });
+    window.history.replaceState({}, '', `/?s=${encoded}`);
+    const { fixture, app } = render();
+    const page: HTMLElement = fixture.nativeElement;
+    const control = (label: string) =>
+      [...page.querySelectorAll('label')].find((element) =>
+        element.textContent.trim().startsWith(label),
+      )!.control as HTMLInputElement;
+    const enter = (label: string, value: string) => {
+      const input = control(label);
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    control('Componenti con imposta sostitutiva').click();
+    fixture.detectChanges();
+    enter('Incrementi da rinnovi CCNL', '30001');
+    expect(app.calculationResult()).toBeNull();
+    enter('Incrementi da rinnovi CCNL', '1000');
+    enter('Reddito da lavoro dipendente 2025', '0');
+    enter('Mance', '1000');
+    expect(app.calculationResult()).toBeNull();
+    enter('Reddito nel comparto, mance incluse', '31000');
+
+    const result = app.calculationResult()!;
+    expect(result.componentiSostitutive).toHaveLength(2);
+    expect(result.componentiSostitutive[1].impostaSostitutiva).toBe(50);
+    expect(page.querySelector('app-results')?.textContent).toContain('Imposta sostitutiva (5%)');
+    const partial = share.deserializeFormState(share.serializeFormState(app.formModel()));
+    expect(share.mergeWithDefaults(partial!).componentiSostitutive).toEqual(
+      app.formModel().componentiSostitutive,
+    );
+    expect(share.serializeFormState(createDefaultFormModel())).toBe('');
+
+    control('Componenti con imposta sostitutiva').click();
+    fixture.detectChanges();
+    expect(app.calculationResult()?.componentiSostitutive).toEqual([]);
+  });
+
   it('restores legacy impatriati links and shares the selected return regime', async () => {
     const legacy = { ral: 50_000, regimeImpatriati: true, regimeImpatriatiMinorenni: true };
     const params = new URLSearchParams({ s: btoa(JSON.stringify(legacy)) });

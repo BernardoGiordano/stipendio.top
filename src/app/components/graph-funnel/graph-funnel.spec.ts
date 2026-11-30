@@ -62,6 +62,26 @@ describe('GraphFunnel sankey', () => {
     expectBalanced(result);
   });
 
+  it('balances when clients pay tips and the employer pays shift premiums', () => {
+    const result = calcolaStipendioNetto({
+      ...baseInput,
+      componentiSostitutive: {
+        redditoAnnoPrecedente: 30_000,
+        incrementiCcnl: 1_000,
+        maggiorazioniTurni: 2_000,
+        mance: 1_000,
+        redditoCompartoMance: 10_000,
+      },
+    });
+    const data = layout(result);
+
+    expect(nodeValue(data, 'pagatore:clienti')).toBe(1_000);
+    expect(nodeValue(data, 'entrata:retribuzione')).toBe(baseInput.ral);
+    expect(nodeValue(data, 'entrata:componentiSostitutive')).toBe(2_000);
+    expect(nodeValue(data, 'trattenuta:impostaSostitutiva')).toBeCloseTo(320.405);
+    expectBalanced(result);
+  });
+
   it('takes the maternity bonus directly from the state to the total received', () => {
     const result = calcolaStipendioNetto({
       ...baseInput,

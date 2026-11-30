@@ -12,6 +12,7 @@ export const SERIE = {
   datore: '#8f8984',
   ente: '#b05f8f',
   stato: '#5b7fa6',
+  mance: '#a3772f',
 
   // what the datore pays for
   retribuzione: '#78716c',
@@ -25,6 +26,7 @@ export const SERIE = {
   welfare: '#3f7f8c',
   affittoNeoassunto: '#4a6fa5',
   premioRisultato: '#a3772f',
+  componentiSostitutive: '#6b819a',
 
   // where the busta goes
   contributi: '#d9774f',

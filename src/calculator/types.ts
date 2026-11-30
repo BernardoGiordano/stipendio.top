@@ -164,6 +164,31 @@ export interface PremioRisultato {
   redditoAnnoPrecedenteEntroLimite?: boolean;
 }
 
+export interface ComponentiSostitutive {
+  /** Redditi di lavoro dipendente di tutti i rapporti nell'anno precedente */
+  redditoAnnoPrecedente?: number;
+  /** Quota lorda degli incrementi da rinnovi CCNL del privato già inclusa nella RAL */
+  incrementiCcnl?: number;
+  /** Maggiorazioni e indennità lorde oltre la RAL, nel privato fuori dal comparto turismo */
+  maggiorazioniTurni?: number;
+  /** Mance annue dei clienti di strutture ricettive ed esercizi di somministrazione */
+  mance?: number;
+  /** Reddito di lavoro dell'anno nel comparto ricettivo e della ristorazione, mance incluse */
+  redditoCompartoMance?: number;
+  rinunciaMance?: boolean;
+  /** Retribuzione lorda per notturno e straordinario festivo nel turismo, già inserita nel lordo */
+  retribuzioneAgevolabileTurismo?: number;
+}
+
+export interface DettaglioComponenteSostitutiva {
+  descrizione: string;
+  lordo: number;
+  imponibileSostitutiva: number;
+  imponibileOrdinario: number;
+  aliquota: number;
+  impostaSostitutiva: number;
+}
+
 /** Anno fiscale di riferimento */
 export type AnnoFiscale = 2025 | 2026;
 
@@ -444,6 +469,7 @@ export interface InputCalcoloStipendio extends Partial<Record<FondoContrattualeI
   rimborsoAffittoNeoassunto?: RimborsoAffittoNeoassunto;
   /** Premio di risultato con imposta sostitutiva - L. 208/2015, art. 1, c. 182-190 */
   premioRisultato?: PremioRisultato;
+  componentiSostitutive?: ComponentiSostitutive;
 
   /** Regime fiscale per il rientro in Italia. Gli input precedenti usano true per il regime 2024+ e false per nessuno. */
   regimeImpatriati?: RegimeImpatriati | boolean;
@@ -861,7 +887,7 @@ export interface DettaglioBorsaDiStudio {
  * - ente: ente che eroga una borsa di studio in aggiunta al lavoro dipendente
  * - stato: indennità e bonus fiscali pagati in busta
  */
-export type PagatoreVoce = 'datore' | 'ente' | 'stato';
+export type PagatoreVoce = 'datore' | 'ente' | 'stato' | 'clienti';
 
 /**
  * Dove arriva una voce di entrata.
@@ -884,6 +910,7 @@ export type CategoriaEntrata =
   | 'welfare'
   | 'affittoNeoassunto'
   | 'premioRisultato'
+  | 'componentiSostitutive'
   | 'borsaDiStudio'
   | 'bonus';
 
@@ -1048,6 +1075,7 @@ export interface OutputCalcoloStipendio {
 
   /** Premio di risultato (se presente) */
   premioRisultato: DettaglioPremioRisultato | null;
+  componentiSostitutive: DettaglioComponenteSostitutiva[];
 
   /** Voci di entrata e di trattenuta da cui derivano i totali */
   ripartizione: Ripartizione;

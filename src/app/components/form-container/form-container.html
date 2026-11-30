@@ -85,7 +85,7 @@
         <app-field
           label="Retribuzione variabile"
           unit="€ / anno"
-          info="Importo lordo annuo oltre la RAL per straordinari, bonus, una tantum e indennità soggetti a tassazione ordinaria. Per i premi con imposta sostitutiva usa la sezione Premio di risultato."
+          info="Importo lordo annuo oltre la RAL per straordinari, bonus, una tantum e indennità a tassazione ordinaria. Inserisci una sola volta gli importi dichiarati in Premio di risultato o Componenti con imposta sostitutiva."
         >
           <input
             appControl
@@ -1240,6 +1240,143 @@
             [formField]="form.premioRisultato.coinvolgimentoParitetico"
           />
         </app-check>
+      }
+    </app-section>
+
+    <app-section
+      variant="row"
+      heading="Componenti con imposta sostitutiva"
+      [active]="attive().componentiSostitutive"
+      [toggle]="form.componentiSostitutive.enabled"
+      [summary]="riepilogo.componentiSostitutive"
+      description="Incrementi da rinnovi CCNL, indennità per notturni, festivi e turni, e mance."
+    >
+      @if (model.componentiSostitutive.enabled) {
+        @let campi = form.componentiSostitutive;
+        @let dati = model.componentiSostitutive;
+        @let regole = regoleComponenti();
+        <div class="@container">
+          <div class="grid grid-cols-1 gap-4 @min-[26rem]:grid-cols-2">
+            <app-field
+              label="Reddito da lavoro dipendente {{ +model.annoFiscale - 1 }}"
+              unit="€ / anno"
+              info="Somma i redditi di lavoro dipendente dell'anno precedente dei diversi datori. Inserisci 0 se non ne avevi. Lascia vuoto per calcolare senza le agevolazioni di questa sezione."
+            >
+              <input
+                appControl
+                type="number"
+                step="0.01"
+                [formField]="campi.redditoAnnoPrecedente"
+              />
+            </app-field>
+            @if (regole.incrementiCcnl; as ccnl) {
+              <app-field
+                label="Incrementi da rinnovi CCNL inclusi nella RAL"
+                unit="€ / anno"
+                info="Indica la quota lorda degli aumenti del privato da rinnovi nazionali sottoscritti dal {{
+                  ccnl.rinnoviDal
+                }} al {{
+                  ccnl.rinnoviAl
+                }}, percepita nell'anno fiscale e già compresa nella RAL. Sostitutiva al {{
+                  formatPercent(ccnl.aliquota, 0)
+                }} con reddito dell'anno precedente fino a {{
+                  formatCurrency(ccnl.sogliaReddito, 0)
+                }}. Le una tantum restano a tassazione ordinaria."
+              >
+                <input
+                  appControl
+                  type="number"
+                  step="0.01"
+                  [formField]="campi.incrementiCcnl"
+                  placeholder="0"
+                />
+              </app-field>
+            }
+            <app-field
+              label="Lavoro notturno, festivo e a turni"
+              unit="€ / anno"
+              [info]="
+                regole.maggiorazioniTurni
+                  ? 'Indica il lordo oltre la RAL per maggiorazioni e indennità da CCNL nel privato, fuori dal turismo, dal termale e dalla somministrazione di alimenti e bevande. Includi il compenso dello straordinario notturno o festivo. Sostitutiva al ' +
+                    formatPercent(regole.maggiorazioniTurni.aliquota, 0) +
+                    ' su un imponibile fino a ' +
+                    formatCurrency(regole.maggiorazioniTurni.limite, 0) +
+                    ', con reddito dell’anno precedente fino a ' +
+                    formatCurrency(regole.maggiorazioniTurni.sogliaReddito, 0) +
+                    '.'
+                  : 'Indica il lordo oltre la RAL. Per questo anno il calcolo applica la tassazione ordinaria.'
+              "
+            >
+              <input
+                appControl
+                type="number"
+                step="0.01"
+                [formField]="campi.maggiorazioniTurni"
+                placeholder="0"
+              />
+            </app-field>
+            @if (regole.mance; as mance) {
+              <app-field
+                label="Mance"
+                unit="€ / anno"
+                info="Importo lordo delle mance dei clienti di strutture ricettive o di esercizi di somministrazione di alimenti e bevande. Con reddito dell'anno precedente fino a {{
+                  formatCurrency(mance.sogliaReddito, 0)
+                }}, la sostitutiva è del {{ formatPercent(mance.aliquota, 0) }} entro il {{
+                  formatPercent(mance.quotaReddito, 0)
+                }} del reddito del comparto. La stessa quota è esente da contributi."
+              >
+                <input
+                  appControl
+                  type="number"
+                  step="0.01"
+                  [formField]="campi.mance"
+                  placeholder="0"
+                />
+              </app-field>
+              @if (dati.mance > 0 && dati.redditoAnnoPrecedente <= mance.sogliaReddito) {
+                @if (!dati.rinunciaMance) {
+                  <app-field
+                    label="Reddito nel comparto, mance incluse"
+                    unit="€ / anno"
+                    required
+                    info="Somma il reddito di lavoro dipendente dell'anno fiscale nel settore ricettivo e della ristorazione, incluse le mance, anche da datori diversi. Il calcolo lo usa soltanto per il limite delle mance agevolabili."
+                  >
+                    <input
+                      appControl
+                      type="number"
+                      step="0.01"
+                      [formField]="campi.redditoCompartoMance"
+                    />
+                  </app-field>
+                }
+                <app-check label="Rinuncia all’imposta sostitutiva sulle mance">
+                  <input appControl type="checkbox" [formField]="campi.rinunciaMance" />
+                </app-check>
+              }
+            }
+            @if (regole.turismo; as turismo) {
+              <app-field
+                label="Notturno e straordinario festivo nel turismo"
+                unit="€"
+                info="Per turismo, strutture termali e somministrazione di alimenti e bevande. Indica, per il periodo {{
+                  turismo.periodo
+                }}, la retribuzione lorda per lavoro notturno e straordinario festivo già conteggiata nella RAL o nella retribuzione variabile. Il trattamento integrativo speciale è pari al {{
+                  formatPercent(turismo.aliquota, 0)
+                }} del lordo, con reddito dell'anno precedente fino a {{
+                  formatCurrency(turismo.sogliaReddito, 0)
+                }}. Si applica su richiesta del lavoratore."
+              >
+                <input
+                  appControl
+                  type="number"
+                  step="0.01"
+                  [formField]="campi.retribuzioneAgevolabileTurismo"
+                  placeholder="0"
+                />
+              </app-field>
+            }
+          </div>
+        </div>
       }
     </app-section>
 

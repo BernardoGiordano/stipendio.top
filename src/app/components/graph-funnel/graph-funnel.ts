@@ -37,6 +37,7 @@ const PAGATORI: Record<PagatoreVoce, NodeStyle> = {
   datore: { label: 'Costo Aziendale', color: SERIE.datore },
   ente: { label: 'Borsa di Studio', color: SERIE.ente },
   stato: { label: 'Stato', color: SERIE.stato },
+  clienti: { label: 'Mance', color: SERIE.mance },
 };
 
 // Column 1: what the datore pays for
@@ -55,6 +56,7 @@ const ENTRATE: Record<CategoriaEntrata, NodeStyle> = {
   welfare: { label: 'Welfare', color: SERIE.welfare },
   affittoNeoassunto: { label: 'Affitto Neoassunto', color: SERIE.affittoNeoassunto },
   premioRisultato: { label: 'Premio di Risultato', color: SERIE.premioRisultato },
+  componentiSostitutive: { label: 'Notturno, festivo e turni', color: SERIE.componentiSostitutive },
   borsaDiStudio: { label: 'Borsa di Studio', color: SERIE.ente },
   bonus: { label: 'Bonus Fiscali', color: SERIE.stato },
 };

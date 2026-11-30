@@ -46,6 +46,7 @@ import {
 } from '../../../calculator/types';
 import { haAgevolazioneContribuenteDisabile } from '../../../calculator/addizionali/2026';
 import { conIndennitaTrasferta, regimeTrasfertista } from '../../../calculator/impl/2026';
+import { regoleComponentiSostitutive } from '../../../calculator/componenti-sostitutive';
 import {
   FONDI_CONTRATTUALI,
   FondoPensionePresetId,
@@ -183,6 +184,17 @@ export interface PremioRisultatoFormModel {
   redditoAnnoPrecedenteEntroLimite: boolean;
 }
 
+interface ComponentiSostitutiveFormModel {
+  enabled: boolean;
+  redditoAnnoPrecedente: number;
+  incrementiCcnl: number;
+  maggiorazioniTurni: number;
+  mance: number;
+  redditoCompartoMance: number;
+  rinunciaMance: boolean;
+  retribuzioneAgevolabileTurismo: number;
+}
+
 export interface ConiugeACaricoFormModel {
   enabled: boolean;
   redditoAnnuo: number;
@@ -236,6 +248,7 @@ export interface StipendioFormModel extends Record<FondoContrattualeId, boolean>
   // Optional nested objects
   borsaDiStudio: BorsaDiStudioFormModel;
   premioRisultato: PremioRisultatoFormModel;
+  componentiSostitutive: ComponentiSostitutiveFormModel;
   fondoPensioneIntegrativo: FondoPensioneIntegrativoFormModel;
   coniuge: ConiugeACaricoFormModel;
   lavoratriceMadre: LavoratriceMadreFormModel;
@@ -452,6 +465,16 @@ export function createDefaultFormModel(): StipendioFormModel {
     altraCoperturaPensionistica: false,
     borsaDiStudio: createDefaultBorsaDiStudio(),
     premioRisultato: createDefaultPremioRisultato(),
+    componentiSostitutive: {
+      enabled: false,
+      redditoAnnoPrecedente: NaN,
+      incrementiCcnl: 0,
+      maggiorazioniTurni: 0,
+      mance: 0,
+      redditoCompartoMance: NaN,
+      rinunciaMance: false,
+      retribuzioneAgevolabileTurismo: 0,
+    },
     fondoPensioneIntegrativo: createDefaultFondoPensioneIntegrativo(),
     coniuge: createDefaultConiuge(),
     lavoratriceMadre: {
@@ -737,6 +760,59 @@ export const stipendioFormSchema = schema<StipendioFormModel>((path) => {
   // Nested objects
   apply(path.borsaDiStudio, borsaDiStudioSchema);
   apply(path.premioRisultato, premioRisultatoSchema);
+  applyWhen(
+    path.componentiSostitutive,
+    ({ valueOf }) =>
+      valueOf(path.componentiSostitutive.enabled) &&
+      valueOf(path.tipoContratto) !== 'borsaDiStudio',
+    (componenti) => {
+      const messaggio = { message: "L'importo non può essere negativo" };
+      min(componenti.redditoAnnoPrecedente, 0, messaggio);
+      min(componenti.maggiorazioniTurni, 0, messaggio);
+      min(componenti.mance, 0, messaggio);
+      applyWhen(
+        componenti.incrementiCcnl,
+        ({ valueOf }) =>
+          Boolean(regoleComponentiSostitutive(Number(valueOf(path.annoFiscale))).incrementiCcnl),
+        (incrementi) => {
+          min(incrementi, 0, messaggio);
+          max(incrementi, ({ valueOf }) => valueOf(path.ral), {
+            message: 'Gli incrementi sono già compresi nella RAL',
+          });
+        },
+      );
+      applyWhen(
+        componenti.retribuzioneAgevolabileTurismo,
+        ({ valueOf }) =>
+          Boolean(regoleComponentiSostitutive(Number(valueOf(path.annoFiscale))).turismo),
+        (turismo) => {
+          min(turismo, 0, messaggio);
+          max(
+            turismo,
+            ({ valueOf }) => valueOf(path.ral) + (valueOf(path.retribuzioneVariabile) || 0),
+            {
+              message: 'La retribuzione agevolabile è già compresa nel lordo',
+            },
+          );
+        },
+      );
+      applyWhen(
+        componenti.redditoCompartoMance,
+        ({ valueOf }) =>
+          valueOf(componenti.mance) > 0 &&
+          !valueOf(componenti.rinunciaMance) &&
+          valueOf(componenti.redditoAnnoPrecedente) <=
+            (regoleComponentiSostitutive(Number(valueOf(path.annoFiscale))).mance?.sogliaReddito ??
+              -1),
+        (reddito) => {
+          required(reddito, { message: 'Inserisci il reddito nel comparto, mance incluse' });
+          min(reddito, ({ valueOf }) => valueOf(componenti.mance), {
+            message: 'Il reddito deve comprendere le mance',
+          });
+        },
+      );
+    },
+  );
   apply(path.fondoPensioneIntegrativo, fondoPensioneIntegrativoSchema);
   apply(path.coniuge, coniugeSchema);
   applyWhen(
@@ -1068,6 +1144,8 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
     ...datiMadre
   } = model.lavoratriceMadre;
   const oneriDetraibili = model.oneriDetraibili.filter((onere) => onere.spesa > 0);
+  const { enabled: componentiAttive, ...componenti } = model.componentiSostitutive;
+  const regole = regoleComponentiSostitutive(Number(model.annoFiscale));
   return {
     ral: model.ral,
     mensilita: Number(model.mensilita) as 12 | 13 | 14 | 15,
@@ -1094,6 +1172,15 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
       model.contribuenteDisabile && { contribuenteDisabile: true }),
     ...(model.altreDetrazioni > 0 && { altreDetrazioni: model.altreDetrazioni }),
     ...(oneriDetraibili.length > 0 && { oneriDetraibili }),
+    ...(componentiAttive && {
+      componentiSostitutive: {
+        ...componenti,
+        incrementiCcnl: regole.incrementiCcnl ? componenti.incrementiCcnl : 0,
+        retribuzioneAgevolabileTurismo: regole.turismo
+          ? componenti.retribuzioneAgevolabileTurismo
+          : 0,
+      },
+    }),
     ...(model.haFigliACarico && { haFigliACarico: true }),
     ...(agevolazioniMadriAttive &&
       mostraAgevolazioniMadri(model.annoFiscale) && {

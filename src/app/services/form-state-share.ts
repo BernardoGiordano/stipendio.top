@@ -217,7 +217,7 @@ export class FormStateShare {
         ) {
           result[key] = currentVal;
         }
-      } else if (currentVal !== defaultVal) {
+      } else if (!Object.is(currentVal, defaultVal)) {
         result[key] = currentVal;
       }
     }
