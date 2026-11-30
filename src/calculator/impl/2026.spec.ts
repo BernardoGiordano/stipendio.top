@@ -3111,6 +3111,27 @@ describe('Cuneo fiscale', () => {
     );
   });
 
+  it.each([
+    { giorniLavorati: 365, altriRedditi: 0, percentuale: 0.053, indennita: 636 },
+    { giorniLavorati: 180, altriRedditi: 0, percentuale: 0.048, indennita: 576 },
+    { giorniLavorati: 180, altriRedditi: 8_000, percentuale: 0.048, indennita: 576 },
+    { giorniLavorati: 180, altriRedditi: 8_000.01, percentuale: undefined, indennita: 0 },
+  ])(
+    'indennità su €12.000 di lavoro in $giorniLavorati giorni con €$altriRedditi di altri redditi',
+    ({ giorniLavorati, altriRedditi, percentuale, indennita }) => {
+      const result = calc.calcolaStipendioNetto({
+        ...baseInput,
+        ral: 12_000 / 0.9081, // €12.000 al netto dei contributi del 9,19%
+        giorniLavorati,
+        altriRedditi,
+      });
+
+      expect(result.cuneoFiscale.spettaIndennita).toBe(percentuale !== undefined);
+      expect(result.cuneoFiscale.percentualeIndennita).toBe(percentuale);
+      expect(result.cuneoFiscale.indennitaEsente).toBeCloseTo(indennita, 2);
+    },
+  );
+
   it('detrazione rapportata al periodo di lavoro', () => {
     const result = calc.calcolaStipendioNetto({
       ...baseInput,

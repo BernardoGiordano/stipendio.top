@@ -111,7 +111,7 @@ const CUNEO_FISCALE = {
   percentualiIndennita: [
     { limite: 8_500, percentuale: 0.071 },
     { limite: 15_000, percentuale: 0.053 },
-    { limite: 20_000, percentuale: 0.048 },
+    { limite: Infinity, percentuale: 0.048 },
   ],
   detrazioneBase: 1_000,
   sogliaDecalage: 32_000,
@@ -785,7 +785,7 @@ function calcolaCuneoFiscale(
 
   if (redditoComplessivo <= params.sogliaIndennita) {
     // La fascia percentuale si individua sul reddito di lavoro dipendente rapportato all'intero
-    // anno (L. 207/2024, art. 1, c. 4)
+    // anno (L. 207/2024, art. 1, c. 5)
     const redditoAnnualizzato =
       coefficienteGiorni > 0 ? redditoLavoroDipendente / coefficienteGiorni : 0;
     let percentuale = 0;

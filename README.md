@@ -254,17 +254,19 @@ Il cuneo fiscale 2025 sostituisce l'esonero contributivo 6-7% con un sistema dua
 
 ##### Per Redditi ≤ €20.000: Indennità Esente
 
-| Fascia di Reddito | Percentuale |
-| ----------------- | ----------- |
-| ≤ €8.500          | 7,1%        |
-| €8.501 − €15.000  | 5,3%        |
-| €15.001 − €20.000 | 4,8%        |
+L'indennità spetta se il reddito complessivo effettivo non supera €20.000.
+
+| Reddito di lavoro dipendente annualizzato | Percentuale |
+| ----------------------------------------- | ----------- |
+| ≤ €8.500                                  | 7,1%        |
+| > €8.500 e ≤ €15.000                      | 5,3%        |
+| > €15.000                                 | 4,8%        |
 
 ```
 Indennità = Reddito Lavoro Dipendente × Percentuale
 ```
 
-> L'indennità è **esente** da IRPEF e contributi. La fascia percentuale si individua sul reddito di lavoro dipendente rapportato all'intero anno (`Reddito × 365 / Giorni Lavorati`, art. 1, c. 4, L. 207/2024), mentre la percentuale si applica al reddito effettivo.
+> L'indennità è **esente** da IRPEF e contributi. La fascia percentuale si individua sul reddito di lavoro dipendente rapportato all'intero anno (`Reddito × 365 / Giorni Lavorati`). La percentuale si applica al reddito di lavoro dipendente effettivo. [L. 207/2024, art. 1, commi 4–5](https://www.normattiva.it/eli/id/2024/12/31/24G00229/ORIGINAL)
 
 ##### Per Redditi €20.001 − €40.000: Detrazione Fiscale
 
