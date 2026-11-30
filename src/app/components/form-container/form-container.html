@@ -6,14 +6,13 @@
 
   <!-- Dati contrattuali -->
   <app-section heading="Dati contrattuali" class="rounded-t-2xl rounded-b-md">
-    <!-- One grid for the three rows, so the columns line up and the gaps match -->
     <div class="@container">
       <div class="grid grid-cols-1 gap-4 @min-[26rem]:grid-cols-2">
         <app-field
           label="RAL"
           required
           unit="€ / anno"
-          info="Retribuzione Annua Lorda: il compenso totale annuo lordo previsto dal contratto, prima di contributi e imposte."
+          info="Retribuzione Annua Lorda: il compenso fisso annuo previsto dal contratto, prima di contributi e imposte."
         >
           <input appControl="lg" type="number" [formField]="form.ral" placeholder="Es. 24000" />
         </app-field>
@@ -82,6 +81,36 @@
             labelForId="comune"
           ></ng-select>
         </app-field>
+
+        <app-field
+          label="Retribuzione variabile"
+          unit="€ / anno"
+          info="Importo lordo annuo oltre la RAL per straordinari, bonus, una tantum e indennità soggetti a tassazione ordinaria. Per i premi con imposta sostitutiva usa la sezione Premio di risultato."
+        >
+          <input
+            appControl
+            type="number"
+            step="0.01"
+            [formField]="form.retribuzioneVariabile"
+            placeholder="0"
+          />
+        </app-field>
+
+        @if (model.retribuzioneVariabile > 0) {
+          <app-field
+            label="Quota utile al TFR"
+            unit="€ / anno"
+            info="Indica la parte della retribuzione variabile che concorre al TFR secondo le regole del tuo CCNL (art. 2120 c.c.)."
+          >
+            <input
+              appControl
+              type="number"
+              step="0.01"
+              [formField]="form.retribuzioneVariabileUtileTfr"
+              placeholder="0"
+            />
+          </app-field>
+        }
 
         @if (mostraContribuenteDisabile()) {
           <app-check

@@ -15,6 +15,7 @@ export const SERIE = {
 
   // what the datore pays for
   retribuzione: '#78716c',
+  retribuzioneVariabile: '#6b819a',
   contributiDatore: '#c4643e',
   inail: '#6f8a6a',
   tfr: '#9c7a45',

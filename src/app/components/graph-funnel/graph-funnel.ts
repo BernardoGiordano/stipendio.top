@@ -42,6 +42,10 @@ const PAGATORI: Record<PagatoreVoce, NodeStyle> = {
 // Column 1: what the datore pays for
 const ENTRATE: Record<CategoriaEntrata, NodeStyle> = {
   retribuzione: { label: 'RAL (Lordo)', color: SERIE.retribuzione },
+  retribuzioneVariabile: {
+    label: 'Retribuzione variabile',
+    color: SERIE.retribuzioneVariabile,
+  },
   contributiDatore: { label: 'INPS Datore', color: SERIE.contributiDatore },
   inail: { label: 'INAIL', color: SERIE.inail },
   tfr: { label: 'TFR', color: SERIE.tfr },

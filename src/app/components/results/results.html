@@ -5,6 +5,7 @@
       [kpi]="kpi()"
       [ripartizione]="ripartizione()!"
       [aliquota]="r.aliquotaEffettiva"
+      [oggetto]="r.retribuzioneVariabile ? 'lordi in busta' : 'di RAL'"
       [stats]="stats()"
     />
 
@@ -120,7 +121,12 @@
                     ></div>
                   }
                 </dl>
-                <p [class]="note">Con detrazioni, bonus fiscali e addizionali a rate</p>
+                <p [class]="note">
+                  Con detrazioni, bonus fiscali e addizionali a rate.
+                  @if (r.retribuzioneVariabile) {
+                    La retribuzione variabile è conteggiata nel netto annuo.
+                  }
+                </p>
               </app-ledger-card>
               @if (buste.aggiuntiva; as aggiuntiva) {
                 <app-ledger-card

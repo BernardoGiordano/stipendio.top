@@ -53,6 +53,15 @@ describe('GraphFunnel sankey', () => {
     expectBalanced(calcolaStipendioNetto(baseInput));
   });
 
+  it('balances with a separate variable pay flow', () => {
+    const result = calcolaStipendioNetto({ ...baseInput, retribuzioneVariabile: 5_000 });
+    const data = layout(result);
+
+    expect(nodeValue(data, 'entrata:retribuzione')).toBe(baseInput.ral);
+    expect(nodeValue(data, 'entrata:retribuzioneVariabile')).toBe(5_000);
+    expectBalanced(result);
+  });
+
   it('takes the maternity bonus directly from the state to the total received', () => {
     const result = calcolaStipendioNetto({
       ...baseInput,
