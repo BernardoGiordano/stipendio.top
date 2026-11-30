@@ -360,6 +360,42 @@ describe('App form memory', () => {
     expect(results()).not.toContain('Riduzione per massimale');
   });
 
+  it('applies eligible installments from the form and preserves ordinary deductions from a legacy link', () => {
+    const share = TestBed.inject(FormStateShare);
+    const legacy = {
+      ...createDefaultFormModel(),
+      annoFiscale: '2026',
+      ral: 20_000 / 0.9081,
+      altreDetrazioni: 3_000,
+    };
+    window.history.replaceState({}, '', `/?s=${share.serializeFormState(legacy)}`);
+    const { fixture, app } = render();
+    const page: HTMLElement = fixture.nativeElement;
+    const editDeduction = (label: string, value: string) => {
+      const field = [...page.querySelectorAll('label')].find(
+        (element) => element.textContent.trim() === label,
+      )!.control as HTMLInputElement;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    expect(app.formModel().rateDetrazioniFinoAl2021).toBe(0);
+    expect(app.calculationResult()?.riepilogoDetrazioni.altre).toBe(3_000);
+    expect(app.calculationResult()?.trattamentoIntegrativo.importo).toBe(0);
+
+    editDeduction('Detrazioni escluse dai limiti o già calcolate', '500');
+    editDeduction('Rate di detrazioni per spese fino al 2021', '2500');
+
+    expect(app.calculationResult()?.riepilogoDetrazioni.altre).toBe(3_000);
+    expect(app.calculationResult()?.trattamentoIntegrativo.importo).toBeCloseTo(542.31);
+    const encoded = share.serializeFormState(app.formModel());
+    expect(share.mergeWithDefaults(share.deserializeFormState(encoded)!)).toMatchObject({
+      altreDetrazioni: 500,
+      rateDetrazioniFinoAl2021: 2_500,
+    });
+  });
+
   describe('with a shared link', () => {
     beforeEach(() => TestBed.inject(FormMemory).save({ ...createDefaultFormModel(), ral: 42000 }));
 

@@ -1694,7 +1694,7 @@ describe('Regime Impatriati (Rientro Cervelli)', () => {
     const input = {
       ...baseImpatriati,
       ral: 25_000,
-      altreDetrazioni: 10_000,
+      rateDetrazioniFinoAl2021: 3_000,
       regimeImpatriati: regime,
     };
     const alLimite = calc.calcolaStipendioNetto({ ...input, altriRedditi: 5_297.5 });
@@ -3420,7 +3420,7 @@ describe('Trattamento integrativo con regime impatriati', () => {
         regimeImpatriati: true,
         regimeImpatriatiMinorenni,
         altriRedditi: 5_297.5,
-        altreDetrazioni: 5_000,
+        rateDetrazioniFinoAl2021: 3_000,
       };
 
       // Reddito prima dell'esenzione: €22.702,50, più €5.297,50 = €28.000.
@@ -3524,20 +3524,38 @@ describe('Trattamento integrativo', () => {
     expect(result.trattamentoIntegrativo.importo).toBe(0);
   });
 
-  it('reddito 15k-28k con detrazioni > IRPEF: spetta parziale', () => {
-    // Per avere detrazioni > IRPEF in questa fascia servono altreDetrazioni
+  it('con €20.000 di imponibile le spese sanitarie ordinarie abbattono l’IRPEF senza dare diritto al trattamento', () => {
     const result = calc.calcolaStipendioNetto({
       ...baseInput,
-      ral: 20_000,
-      altreDetrazioni: 5_000,
+      ral: 20_000 / 0.9081,
+      altreDetrazioni: 3_000,
     });
-    const reddito = result.irpef.imponibileIrpef;
-    if (reddito > 15_000 && reddito <= 28_000) {
-      if (result.trattamentoIntegrativo.spetta) {
-        expect(result.trattamentoIntegrativo.importo).toBeLessThanOrEqual(1_200);
-      }
-    }
+
+    expect(result.irpef.imponibileIrpef).toBeCloseTo(20_000);
+    expect(result.riepilogoDetrazioni.altre).toBe(3_000);
+    expect(result.irpefNetta).toBe(0);
+    expect(result.trattamentoIntegrativo).toMatchObject({ spetta: false, importo: 0 });
   });
+
+  it.each([
+    [3_000, 0, 1_042.31],
+    [2_500, 500, 542.31],
+  ])(
+    'con €20.000 di imponibile e €%i di rate ammesse riconosce il trattamento sull’eccedenza',
+    (rateDetrazioniFinoAl2021, altreDetrazioni, importo) => {
+      const result = calc.calcolaStipendioNetto({
+        ...baseInput,
+        ral: 20_000 / 0.9081,
+        rateDetrazioniFinoAl2021,
+        altreDetrazioni,
+      });
+
+      expect(result.riepilogoDetrazioni.altre).toBe(3_000);
+      expect(result.irpefNetta).toBe(0);
+      expect(result.trattamentoIntegrativo).toMatchObject({ spetta: true, importoPieno: false });
+      expect(result.trattamentoIntegrativo.importo).toBeCloseTo(importo);
+    },
+  );
 });
 
 // ============================================================================
@@ -5441,7 +5459,7 @@ describe('Limiti alle detrazioni per oneri', () => {
   });
 
   it('conteggia nel trattamento integrativo solo i mutui stipulati entro il 2021', () => {
-    const input = { ...baseInput, ral: 20_000, altreDetrazioni: 1_000 };
+    const input = { ...baseInput, ral: 20_000 / 0.9081, rateDetrazioniFinoAl2021: 1_250 };
     const mutuo2021 = calc.calcolaStipendioNetto({
       ...input,
       oneriDetraibili: [{ tipo: 'mutuiFinoAl2021', spesa: 4_000 }],
@@ -5451,8 +5469,9 @@ describe('Limiti alle detrazioni per oneri', () => {
       oneriDetraibili: [{ tipo: 'mutuiDal2022Al2024', spesa: 4_000 }],
     });
 
-    expect(mutuo2021.irpefFinale).toBe(mutuo2022.irpefFinale);
-    expect(mutuo2021.trattamentoIntegrativo.importo).toBeGreaterThan(0);
+    expect(mutuo2021.riepilogoDetrazioni.altre).toBe(2_010);
+    expect(mutuo2022.riepilogoDetrazioni.altre).toBe(2_010);
+    expect(mutuo2021.trattamentoIntegrativo.importo).toBeCloseTo(52.31);
     expect(mutuo2022.trattamentoIntegrativo.importo).toBe(0);
   });
 });

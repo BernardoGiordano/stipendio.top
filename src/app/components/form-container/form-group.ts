@@ -241,6 +241,7 @@ export interface StipendioFormModel extends Record<FondoContrattualeId, boolean>
   altriRedditiSogliaAddizionale: number | undefined;
   contribuenteDisabile: boolean;
   altreDetrazioni: number;
+  rateDetrazioniFinoAl2021: number;
   haFigliACarico: boolean;
   regimeImpatriati: RegimeImpatriati;
   regimeImpatriatiMinorenni: boolean;
@@ -460,6 +461,7 @@ export function createDefaultFormModel(): StipendioFormModel {
     redditiSostitutivi: { cedolareSecca: 0, regimeForfettario: 0, mance: 0 },
     contribuenteDisabile: false,
     altreDetrazioni: 0,
+    rateDetrazioniFinoAl2021: 0,
     oneriDetraibili: [],
     haFigliACarico: false,
     ...(Object.fromEntries(FONDI_CONTRATTUALI.map((fondo) => [fondo.id, false])) as Record<
@@ -789,6 +791,7 @@ export const stipendioFormSchema = schema<StipendioFormModel>((path) => {
   min(path.redditiSostitutivi.regimeForfettario, 0, { message: 'Valore non valido' });
   min(path.redditiSostitutivi.mance, 0, { message: 'Valore non valido' });
   min(path.altreDetrazioni, 0, { message: 'Valore non valido' });
+  min(path.rateDetrazioniFinoAl2021, 0, { message: 'Valore non valido' });
 
   // Nested objects
   apply(path.borsaDiStudio, borsaDiStudioSchema);
@@ -1214,6 +1217,9 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
     ...(haAgevolazioneContribuenteDisabile(model.regione) &&
       model.contribuenteDisabile && { contribuenteDisabile: true }),
     ...(model.altreDetrazioni > 0 && { altreDetrazioni: model.altreDetrazioni }),
+    ...(model.rateDetrazioniFinoAl2021 > 0 && {
+      rateDetrazioniFinoAl2021: model.rateDetrazioniFinoAl2021,
+    }),
     ...(oneriDetraibili.length > 0 && { oneriDetraibili }),
     ...(componentiAttive && {
       componentiSostitutive: {

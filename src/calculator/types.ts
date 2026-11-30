@@ -465,6 +465,8 @@ export interface InputCalcoloStipendio extends Partial<Record<FondoContrattualeI
 
   /** Detrazioni dall'imposta escluse dai limiti o già calcolate, come nei salvataggi precedenti */
   altreDetrazioni?: number;
+  /** Rate annue di detrazione già calcolate per spese sostenute e rateizzate entro il 2021, ammesse al trattamento integrativo */
+  rateDetrazioniFinoAl2021?: number;
   /** Oneri da sottoporre ai limiti degli artt. 15 e 16-ter TUIR */
   oneriDetraibili?: OnereDetraibile[];
 

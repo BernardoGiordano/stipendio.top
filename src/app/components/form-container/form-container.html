@@ -222,10 +222,25 @@
         <app-field
           label="Detrazioni escluse dai limiti o già calcolate"
           unit="€ / anno"
-          info="Inserisci l’importo da sottrarre all’IRPEF, ad esempio per le spese sanitarie, gli investimenti agevolati in start-up o le rate per spese di ristrutturazione fino al 2024. Per applicare i limiti a importi inseriti in precedenza, spostali nelle spese detraibili come importi di spesa."
+          info="Inserisci l’importo da sottrarre all’IRPEF, ad esempio per le spese sanitarie ordinarie, gli investimenti agevolati in start-up o le rate per ristrutturazioni dal 2022 al 2024. Se hai già inserito rate ammesse per spese fino al 2021, spostale nel campo dedicato. Per applicare i limiti, inserisci gli importi di spesa nelle spese detraibili."
           class="flex-[1_1_150px]"
         >
           <input appControl type="number" [formField]="form.altreDetrazioni" placeholder="0" />
+        </app-field>
+
+        <app-field
+          label="Rate di detrazioni per spese fino al 2021"
+          unit="€ / anno"
+          info="Indica la detrazione spettante per l’anno simulato per spese sostenute e rateizzate entro il 31 dicembre 2021, ad esempio per ristrutturazioni o riqualificazione energetica. L’importo riduce l’IRPEF e, oltre 15.000 € di reddito e fino a 28.000 €, concorre al trattamento integrativo. Inseriscilo una sola volta, in questo campo."
+          class="flex-[1_1_150px]"
+        >
+          <input
+            appControl
+            type="number"
+            step="0.01"
+            [formField]="form.rateDetrazioniFinoAl2021"
+            placeholder="0"
+          />
         </app-field>
       </div>
 

@@ -847,7 +847,7 @@ function calcolaTrattamentoIntegrativo(
   irpefLorda: number,
   irpefLordaRedditiLavoro: number,
   detrazioniLavoro: DettaglioDetrazioniLavoro,
-  totaleDetrazioni: number,
+  detrazioniAmmesse: number,
   quotaEsenteRegime = 0,
 ): DettaglioTrattamentoIntegrativo {
   const params = TRATTAMENTO_INTEGRATIVO;
@@ -893,7 +893,7 @@ function calcolaTrattamentoIntegrativo(
     }
   }
 
-  const eccedenzaDetrazioni = totaleDetrazioni - irpefLorda;
+  const eccedenzaDetrazioni = detrazioniAmmesse - irpefLorda;
 
   if (eccedenzaDetrazioni > 0) {
     const importo = Math.min(params.importoMassimo, eccedenzaDetrazioni);
@@ -906,7 +906,7 @@ function calcolaTrattamentoIntegrativo(
 
   return {
     spetta: false,
-    motivoNonSpettanza: 'Detrazioni non eccedono IRPEF lorda',
+    motivoNonSpettanza: 'Le detrazioni ammesse non superano l’IRPEF lorda',
     importo: 0,
     importoPieno: false,
   };
@@ -1346,6 +1346,7 @@ interface ContestoImposte {
   altriRedditi: number;
   altriRapporti: InputCalcoloStipendio['altriRapporti'];
   altreDetrazioni: number;
+  rateDetrazioniFinoAl2021: number;
   oneriDetraibili: NonNullable<InputCalcoloStipendio['oneriDetraibili']>;
   giorniLavorati: number;
   tipoContratto: TipoContratto;
@@ -1467,13 +1468,20 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     figliACarico,
     ctx.annoFiscale,
   );
-  const altreDetrazioni = ctx.altreDetrazioni + (oneri?.dettaglio.detrazioneSpettante ?? 0);
+  const altreDetrazioni =
+    ctx.altreDetrazioni +
+    ctx.rateDetrazioniFinoAl2021 +
+    (oneri?.dettaglio.detrazioneSpettante ?? 0);
   const detrazioniLavoroEFamiglia =
     detrazioniLavoro.detrazioneEffettiva + detrazioniFamiliari.totaleDetrazioniFamiliari;
 
   // 13. CALCOLO TRATTAMENTO INTEGRATIVO
   // Le soglie includono la quota esente del regime. IRPEF e detrazioni usano il reddito ridotto.
-  // Tra le spese classificate rilevano solo gli interessi sui mutui contratti entro il 2021.
+  // Art. 1, c. 1, D.L. 3/2020: rilevano gli interessi ammessi e le rate di detrazioni fino al 2021.
+  const detrazioniAmmesse =
+    detrazioniLavoroEFamiglia +
+    ctx.rateDetrazioniFinoAl2021 +
+    (oneri?.detrazioneMutuiFinoAl2021 ?? 0);
   // La capienza usa l'imposta lorda sui soli redditi di lavoro dipendente e assimilati
   // (artt. 49 e 50 TUIR, inclusa la borsa di studio, art. 50, c. 1, lett. c).
   // Incrementi CCNL e maggiorazioni a sostitutiva rilevano per questa verifica (circ. AdE 2/E/2026).
@@ -1488,7 +1496,7 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     irpef.irpefLorda,
     irpefLordaRedditiLavoro,
     detrazioniLavoro,
-    detrazioniLavoroEFamiglia + ctx.altreDetrazioni + (oneri?.detrazioneMutuiFinoAl2021 ?? 0),
+    detrazioniAmmesse,
     importoEsenteRegime,
   );
 
@@ -1931,6 +1939,7 @@ export class Calculator2026 implements StipendioCalculator {
       altriRapporti:
         altriRapporti && altriRapporti.redditoImponibile > 0 ? altriRapporti : undefined,
       altreDetrazioni,
+      rateDetrazioniFinoAl2021: importoPositivo(input.rateDetrazioniFinoAl2021),
       oneriDetraibili,
       giorniLavorati,
       tipoContratto,

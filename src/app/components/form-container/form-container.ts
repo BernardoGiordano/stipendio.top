@@ -185,6 +185,7 @@ export class FormContainer {
       m.altriRedditi > 0 ||
       m.altriRapporti.redditoImponibile > 0 ||
       m.altreDetrazioni > 0 ||
+      m.rateDetrazioniFinoAl2021 > 0 ||
       this.totaleRedditiSostitutivi() > 0 ||
       m.oneriDetraibili.some((onere) => onere.spesa > 0)
     );
@@ -194,7 +195,7 @@ export class FormContainer {
     art15: 'Oneri al 19% (es. istruzione)',
     mutuiDal2025: 'Interessi su mutui dal 2025',
     mutuiDal2022Al2024: 'Interessi su mutui dal 2022 al 2024',
-    mutuiFinoAl2021: 'Interessi su mutui fino al 2021',
+    mutuiFinoAl2021: 'Interessi ammessi su prestiti e mutui fino al 2021',
     assicurazioniFinoAl2024: 'Premi assicurativi al 19% su contratti fino al 2024',
     partiti: 'Donazioni a partiti politici',
     assicurazioniSuperbonus: 'Premi calamità con cessione del Superbonus (90%)',
