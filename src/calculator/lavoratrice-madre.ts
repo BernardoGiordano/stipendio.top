@@ -31,7 +31,7 @@ export function agevolazioneLavoratriceMadre({
 
   // L'INPS include l'apprendistato tra i contratti a tempo indeterminato.
   const tempoIndeterminato = tipoContratto === 'indeterminato' || tipoContratto === 'apprendistato';
-  if (almenoTreFigli && tempoIndeterminato && annoFiscale >= 2024 && annoFiscale <= 2026) {
+  if (almenoTreFigli && tempoIndeterminato && annoFiscale <= 2026) {
     return { tipo: 'esonero', mesiSpettanti } as const;
   }
 

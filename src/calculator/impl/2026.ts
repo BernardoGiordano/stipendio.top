@@ -1806,19 +1806,11 @@ export class Calculator2026 implements StipendioCalculator {
       fondi.deduzione -
       imponibileSostitutiva;
 
-    // La soglia del Bonus mamme considera i redditi da lavoro prima di franchigie,
-    // deduzioni facoltative e regimi agevolati, al netto dei contributi obbligatori.
+    // La soglia del Bonus mamme somma i redditi da lavoro rilevanti per le imposte
+    // (circ. INPS 139/2025). Conta il premio a imposta sostitutiva, non le somme esenti.
     const redditoLavoroBonusMamme =
-      imponibilePrevidenziale +
-      fondi.redditoFondoPensione +
-      fondi.redditoAssistenzaSanitaria +
-      fringeBenefit.valoreEsente +
-      rimborsiTrasferta.rimborsoForfettarioEsente +
-      (rimborsiTrasferta.trasfertista?.indennitaEsente ?? 0) +
-      benefitNonTassati.buoniPastoEsenti +
-      quotePremio.quotaWelfare +
-      quotePremio.quotaPrevidenza -
-      contributiInps.totaleContributi +
+      redditoLavoroDipendenteLordo +
+      imponibileSostitutiva +
       (input.lavoratriceMadre?.altriRedditiLavoro ?? 0);
     const bonusMamme =
       agevolazioneMadre?.tipo === 'bonus' && spettaBonusMamme(redditoLavoroBonusMamme)

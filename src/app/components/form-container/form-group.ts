@@ -671,7 +671,7 @@ const onereSchema = schema<OnereDetraibileFormModel>((path) => {
 });
 
 export function mostraAgevolazioniMadri(annoFiscale: string): boolean {
-  return ['2024', '2025', '2026'].includes(annoFiscale);
+  return ['2025', '2026'].includes(annoFiscale);
 }
 
 const ascendenteSchema = schema<AscendenteACaricoFormModel>((path) => {

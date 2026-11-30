@@ -137,11 +137,6 @@ export function haAgevolazioneContribuenteDisabile(regione: string): boolean {
   );
 }
 
-/** La regione include i redditi con imposta sostitutiva nei limiti delle detrazioni */
-export function haRedditiSostitutiviInSoglia(regione: string): boolean {
-  return ADDIZIONALI_REGIONALI[regione.toUpperCase()]?.redditiSostitutiviInSoglia === true;
-}
-
 function calcolaAddizionaleRegionale({
   redditoComplessivo: imponibile,
   regione,
