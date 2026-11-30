@@ -170,36 +170,86 @@
         <app-field
           label="Altri redditi"
           unit="€ / anno"
-          info="Redditi non da lavoro dipendente (es. affitti, rendite). Concorrono al reddito complessivo per IRPEF e detrazioni."
+          info="Redditi ordinari non da lavoro dipendente (es. affitti, rendite). Escludi la rendita dell’abitazione principale e delle relative pertinenze."
           class="flex-[1_1_150px]"
         >
           <input appControl type="number" [formField]="form.altriRedditi" placeholder="0" />
         </app-field>
 
         <app-field
-          label="Altre detrazioni"
+          label="Detrazioni escluse dai limiti o già calcolate"
           unit="€ / anno"
-          info="Detrazioni extra non calcolate automaticamente (es. 19% interessi mutuo prima casa, spese mediche, ristrutturazioni)."
+          info="Inserisci l’importo da sottrarre all’IRPEF, ad esempio per le spese sanitarie, gli investimenti agevolati in start-up o le rate per spese di ristrutturazione fino al 2024. Per applicare i limiti a importi inseriti in precedenza, spostali nelle spese detraibili come importi di spesa."
           class="flex-[1_1_150px]"
         >
           <input appControl type="number" [formField]="form.altreDetrazioni" placeholder="0" />
         </app-field>
 
-        @if (mostraRedditiSostitutivi()) {
-          <app-field
-            label="Redditi con imposta sostitutiva"
-            unit="€ / anno"
-            info="Redditi da cedolare secca, mance con imposta sostitutiva e regime forfettario. Rilevano per i limiti di reddito delle agevolazioni regionali di Bolzano, Campania e Marche. Non inserirli anche in Altri Redditi."
-            class="flex-[1_1_100%]"
-          >
-            <input
-              appControl
-              type="number"
-              [formField]="form.altriRedditiSogliaAddizionale"
-              placeholder="0"
-            />
-          </app-field>
+        <app-field
+          label="Redditi con imposta sostitutiva"
+          unit="€ / anno"
+          info="Redditi da cedolare secca, mance con imposta sostitutiva e regime forfettario. Rilevano per i limiti delle detrazioni per oneri e per le agevolazioni regionali di Bolzano, Campania e Marche. Non inserirli anche in Altri redditi."
+          class="flex-[1_1_150px]"
+        >
+          <input
+            appControl
+            type="number"
+            [formField]="form.altriRedditiSogliaAddizionale"
+            placeholder="0"
+          />
+        </app-field>
+      </div>
+
+      <div class="mt-3 space-y-2">
+        @for (onere of form.oneriDetraibili; track onere) {
+          <fieldset class="flex flex-wrap items-end gap-2.5 rounded-lg border border-hair p-2.5">
+            <legend class="sr-only">Spesa detraibile {{ $index + 1 }}</legend>
+            <app-field label="Tipo di spesa" class="flex-[2_1_210px]">
+              <select appControl [formField]="onere.tipo">
+                @for (opzione of opzioniOneri; track opzione[0]) {
+                  <option [value]="opzione[0]">{{ opzione[1] }}</option>
+                }
+              </select>
+            </app-field>
+            <app-field
+              label="Spesa ammissibile"
+              unit="€ / anno"
+              info="Inserisci la spesa annua o la rata annua di spesa dopo franchigie e limiti della singola agevolazione, prima di applicare la percentuale di detrazione."
+              class="flex-[1_1_130px]"
+            >
+              <input
+                appControl
+                type="number"
+                step="0.01"
+                [formField]="onere.spesa"
+                placeholder="0"
+              />
+            </app-field>
+            @if (model.oneriDetraibili[$index].tipo === 'altri') {
+              <app-field label="Aliquota" unit="%" class="flex-[1_1_85px]">
+                <input
+                  appControl
+                  type="number"
+                  step="0.01"
+                  [formField]="onere.aliquota"
+                  placeholder="0"
+                />
+              </app-field>
+            }
+            <button
+              type="button"
+              (click)="removeOnere($index); aggiungiOnere.focus()"
+              [class]="removeButton"
+              [attr.aria-label]="'Rimuovi spesa detraibile ' + ($index + 1)"
+            >
+              <app-icon name="x" class="size-4" />
+            </button>
+          </fieldset>
         }
+        <button #aggiungiOnere type="button" (click)="addOnere()" [class]="addButton">
+          <app-icon name="add" class="size-3.5" />
+          Aggiungi spesa detraibile
+        </button>
       </div>
     </app-section>
 

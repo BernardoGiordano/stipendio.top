@@ -335,13 +335,64 @@
               ></div>
             }
 
-            @if (r.riepilogoDetrazioni.altre > 0) {
+            @if (r.riepilogoDetrazioni.altre > 0 || r.riepilogoDetrazioni.oneri) {
               <div
                 appLedgerRow
                 label="Altre detrazioni"
                 [amount]="r.riepilogoDetrazioni.altre"
                 flow="in"
               ></div>
+              @if (r.riepilogoDetrazioni.oneri; as oneri) {
+                <div
+                  appLedgerRow
+                  label="Detrazione per oneri prima dei limiti"
+                  [amount]="oneri.detrazioneIniziale"
+                  level="detail"
+                ></div>
+                @if (oneri.massimale; as massimale) {
+                  <div
+                    appLedgerRow
+                    label="Massimale spese (coefficiente familiare {{
+                      formatPercent(massimale.coefficienteFamiliare, 0)
+                    }})"
+                    [amount]="massimale.spesa"
+                    level="detail"
+                  ></div>
+                }
+                @if (oneri.riduzioneMassimale > 0) {
+                  <div
+                    appLedgerRow
+                    label="Riduzione per massimale (art. 16-ter)"
+                    [amount]="oneri.riduzioneMassimale"
+                    flow="out"
+                    level="detail"
+                  ></div>
+                }
+                @if (oneri.riduzioneReddito > 0) {
+                  <div
+                    appLedgerRow
+                    label="Riduzione oltre 120.000 € (art. 15)"
+                    [amount]="oneri.riduzioneReddito"
+                    flow="out"
+                    level="detail"
+                  ></div>
+                }
+                @if (oneri.riduzioneFissa > 0) {
+                  <div
+                    appLedgerRow
+                    label="Riduzione oltre 200.000 € (art. 16-ter, c. 5-bis)"
+                    [amount]="oneri.riduzioneFissa"
+                    flow="out"
+                    level="detail"
+                  ></div>
+                }
+                <div
+                  appLedgerRow
+                  label="Detrazione per oneri dopo i limiti"
+                  [amount]="oneri.detrazioneSpettante"
+                  level="detail"
+                ></div>
+              }
             }
 
             @if (r.trattamentoIntegrativo.spetta) {

@@ -91,6 +91,49 @@ describe('App form memory', () => {
     expect(page.querySelector('app-results')?.textContent).not.toContain('Bonus mamme');
   });
 
+  it('classifies deductible expenses and shows their reductions while preserving a legacy amount', () => {
+    const share = TestBed.inject(FormStateShare);
+    const legacy = {
+      ...createDefaultFormModel(),
+      annoFiscale: '2026',
+      ral: 230_000,
+      altreDetrazioni: 200,
+    };
+    window.history.replaceState({}, '', `/?s=${share.serializeFormState(legacy)}`);
+    const { fixture, app } = render();
+    const page: HTMLElement = fixture.nativeElement;
+    const clickButton = (label: string) => {
+      [...page.querySelectorAll('button')]
+        .find((button) => button.textContent.trim() === label)!
+        .click();
+      fixture.detectChanges();
+    };
+    const control = (label: string) =>
+      [...page.querySelectorAll('label')].find((element) => element.textContent.trim() === label)!
+        .control!;
+    const results = () => page.querySelector('app-results')?.textContent;
+
+    expect(app.formModel().altreDetrazioni).toBe(200);
+    expect(app.formModel().oneriDetraibili).toEqual([]);
+    clickButton('Aggiungi spesa detraibile');
+    const spesa = control('Spesa ammissibile') as HTMLInputElement;
+    spesa.value = '10000';
+    spesa.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(results()).toContain('Riduzione per massimale');
+    expect(results()).toContain('Riduzione oltre 120.000 €');
+    expect(results()).toContain('Riduzione oltre 200.000 €');
+    const encoded = share.serializeFormState(app.formModel());
+    const restored = share.mergeWithDefaults(share.deserializeFormState(encoded)!);
+    expect(restored.oneriDetraibili).toEqual([{ tipo: 'art15', spesa: 10_000, aliquota: 0 }]);
+    expect(restored.altreDetrazioni).toBe(200);
+
+    page.querySelector<HTMLButtonElement>('[aria-label="Rimuovi spesa detraibile 1"]')!.click();
+    fixture.detectChanges();
+    expect(results()).not.toContain('Riduzione per massimale');
+  });
+
   describe('with a shared link', () => {
     beforeEach(() => TestBed.inject(FormMemory).save({ ...createDefaultFormModel(), ral: 42000 }));
 

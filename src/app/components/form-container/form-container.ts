@@ -6,6 +6,7 @@ import {
   createDefaultAscendente,
   createDefaultFiglio,
   createDefaultFondoPersonalizzato,
+  createDefaultOnere,
   createDefaultTrasferta,
   mostraAgevolazioniMadri,
   RimborsiTrasfertaFormModel,
@@ -15,6 +16,7 @@ import {
 import {
   DestinazioneTfr,
   DestinazioneTrasferta,
+  TipoOnereDetraibile,
   OutputCalcoloStipendio,
   TipoAlimentazioneAuto,
   TipoContratto,
@@ -30,7 +32,6 @@ import {
   elencoComuni,
   elencoRegioni,
   haAgevolazioneContribuenteDisabile,
-  haRedditiSostitutiviInSoglia,
 } from '../../../calculator/addizionali/2026';
 import {
   FONDI_CONTRATTUALI,
@@ -167,12 +168,24 @@ export class FormContainer {
 
   readonly altriRedditiAttivi = computed(() => {
     const m = this.formModel()();
-    return m.altriRedditi > 0 || m.altreDetrazioni > 0 || m.altriRedditiSogliaAddizionale > 0;
+    return (
+      m.altriRedditi > 0 ||
+      m.altreDetrazioni > 0 ||
+      m.altriRedditiSogliaAddizionale > 0 ||
+      m.oneriDetraibili.some((onere) => onere.spesa > 0)
+    );
   });
 
-  readonly mostraRedditiSostitutivi = computed(() =>
-    haRedditiSostitutiviInSoglia(this.selectedRegione()),
-  );
+  readonly opzioniOneri = Object.entries({
+    art15: 'Oneri al 19% (es. istruzione)',
+    mutuiDal2025: 'Interessi su mutui dal 2025',
+    mutuiDal2022Al2024: 'Interessi su mutui dal 2022 al 2024',
+    mutuiFinoAl2021: 'Interessi su mutui fino al 2021',
+    assicurazioniFinoAl2024: 'Premi assicurativi al 19% su contratti fino al 2024',
+    partiti: 'Donazioni a partiti politici',
+    assicurazioniSuperbonus: 'Premi calamità con cessione del Superbonus (90%)',
+    altri: 'Altri oneri soggetti al massimale (es. ristrutturazioni)',
+  } satisfies Record<TipoOnereDetraibile, string>);
 
   readonly mostraContribuenteDisabile = computed(() =>
     haAgevolazioneContribuenteDisabile(this.selectedRegione()),
@@ -286,7 +299,12 @@ export class FormContainer {
     return {
       altriRedditi: [
         m.altriRedditi > 0 ? `+ ${eur(m.altriRedditi)} redditi` : '',
-        m.altreDetrazioni > 0 ? `${eur(m.altreDetrazioni)} detrazioni` : '',
+        m.altriRedditiSogliaAddizionale > 0
+          ? `${eur(m.altriRedditiSogliaAddizionale)} a imposta sostitutiva`
+          : '',
+        r.riepilogoDetrazioni.altre > 0 || r.riepilogoDetrazioni.oneri
+          ? `${eur(r.riepilogoDetrazioni.altre)} detrazioni`
+          : '',
       ]
         .filter(Boolean)
         .join(' · '),
@@ -511,6 +529,20 @@ export class FormContainer {
 
   onComuneChange(value: string): void {
     this.formModel().update((m) => ({ ...m, comune: value }));
+  }
+
+  addOnere(): void {
+    this.formModel().update((model) => ({
+      ...model,
+      oneriDetraibili: [...model.oneriDetraibili, createDefaultOnere()],
+    }));
+  }
+
+  removeOnere(index: number): void {
+    this.formModel().update((model) => ({
+      ...model,
+      oneriDetraibili: model.oneriDetraibili.filter((_, i) => i !== index),
+    }));
   }
 
   addFiglio(): void {

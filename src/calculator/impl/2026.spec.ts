@@ -4815,6 +4815,135 @@ describe('14 mensilità, altriRedditi, altreDetrazioni', () => {
   });
 });
 
+describe('Limiti alle detrazioni per oneri', () => {
+  const imponibileDipendente = calc.calcolaStipendioNetto(baseInput).irpef.imponibileIrpef;
+  const conReddito = (reddito: number): InputCalcoloStipendio => ({
+    ...baseInput,
+    altriRedditi: reddito - imponibileDipendente,
+    oneriDetraibili: [{ tipo: 'art15', spesa: 10_000 }],
+  });
+
+  it.each([
+    [75_000, 1_900],
+    [75_000.01, 1_330],
+    [100_000, 1_330],
+    [100_000.01, 760],
+    [120_000, 760],
+    [150_000, 570],
+    [200_000, 760 / 3],
+    [200_000.01, 0],
+    [240_000, 0],
+    [245_000, 0],
+  ])('calcola la detrazione con reddito di %d €', (reddito, attesa) => {
+    const input = conReddito(reddito);
+    const result = calc.calcolaStipendioNetto(input);
+    const senzaOneri = calc.calcolaStipendioNetto({ ...input, oneriDetraibili: [] });
+
+    expect(result.riepilogoDetrazioni.altre).toBeCloseTo(attesa, 6);
+    expect(senzaOneri.irpefFinale - result.irpefFinale).toBeCloseTo(attesa, 6);
+    expect(result.nettoAnnuo - senzaOneri.nettoAnnuo).toBeCloseTo(attesa, 6);
+  });
+
+  it.each([
+    [2024, 1_900 * (35 / 120)],
+    [2025, 760 * (35 / 120)],
+    [2026, 0],
+  ] as const)('rispetta la decorrenza delle riduzioni nel %d', (annoFiscale, attesa) => {
+    const result = calc.calcolaStipendioNetto({ ...conReddito(205_000), annoFiscale });
+    expect(result.riepilogoDetrazioni.altre).toBeCloseTo(attesa, 6);
+  });
+
+  it('usa i redditi a imposta sostitutiva ai fini del massimale anche fuori dalle regioni agevolate', () => {
+    const input = conReddito(74_000);
+    const result = calc.calcolaStipendioNetto({ ...input, altriRedditiSogliaAddizionale: 2_000 });
+
+    expect(result.irpef.imponibileIrpef).toBe(74_000);
+    expect(result.riepilogoDetrazioni.oneri?.massimale?.spesa).toBe(7_000);
+  });
+
+  it('conta i figli fiscalmente a carico di ogni età, senza ripartire il coefficiente', () => {
+    const figlioMinore = { eta: 8, disabile: false, mesiCarico: 1, percentualeCarico: 50 };
+    const figlioAdulto = { eta: 31, disabile: false, redditoAnnuo: 2_840.51 };
+    const figlioNonACarico = { eta: 25, disabile: true, redditoAnnuo: 2_840.52 };
+    const input = conReddito(110_000);
+    const massimale = (figli: InputCalcoloStipendio['figli']) =>
+      calc.calcolaStipendioNetto({ ...input, figli }).riepilogoDetrazioni.oneri?.massimale;
+
+    expect(massimale([figlioMinore])).toEqual({ spesa: 5_600, coefficienteFamiliare: 0.7 });
+    expect(massimale([figlioMinore, figlioAdulto, figlioNonACarico])).toEqual({
+      spesa: 6_800,
+      coefficienteFamiliare: 0.85,
+    });
+    expect(massimale([{ ...figlioAdulto, disabile: true }])).toEqual({
+      spesa: 8_000,
+      coefficienteFamiliare: 1,
+    });
+    expect(massimale([figlioMinore, figlioAdulto, { ...figlioMinore, eta: 3 }])?.spesa).toBe(8_000);
+    expect(massimale([{ ...figlioMinore, mesiCarico: 0 }])?.spesa).toBe(4_000);
+  });
+
+  it('applica in successione le tre riduzioni con oneri soggetti a limiti diversi', () => {
+    const result = calc.calcolaStipendioNetto({
+      ...conReddito(205_000),
+      altreDetrazioni: 200,
+      oneriDetraibili: [
+        { tipo: 'art15', spesa: 10_000 },
+        { tipo: 'mutuiDal2022Al2024', spesa: 4_000 },
+        { tipo: 'assicurazioniFinoAl2024', spesa: 1_000 },
+        { tipo: 'altri', spesa: 1_000, aliquota: 50 },
+      ],
+    });
+    const detrazioni = result.riepilogoDetrazioni;
+    expect(detrazioni.oneri?.detrazioneIniziale).toBe(3_350);
+    expect(detrazioni.oneri?.riduzioneMassimale).toBe(1_330);
+    expect(detrazioni.oneri?.riduzioneReddito).toBeCloseTo(760 * (85 / 120), 6);
+    expect(detrazioni.oneri?.riduzioneFissa).toBe(440);
+    expect(detrazioni.altre).toBeCloseTo(760 * (35 / 120) + 760 + 500 - 440 + 200, 6);
+  });
+
+  it('imputa prima il mutuo dal 2025 e applica i 440 € anche a donazioni e premi calamità ammessi', () => {
+    const oneriDetraibili: NonNullable<InputCalcoloStipendio['oneriDetraibili']> = [
+      { tipo: 'art15', spesa: 4_000 },
+      { tipo: 'mutuiDal2025', spesa: 4_000 },
+      { tipo: 'partiti', spesa: 500 },
+      { tipo: 'assicurazioniSuperbonus', spesa: 500 },
+    ];
+    const result = calc.calcolaStipendioNetto({ ...conReddito(240_000), oneriDetraibili });
+    expect(result.riepilogoDetrazioni.oneri?.riduzioneFissa).toBe(440);
+    expect(result.riepilogoDetrazioni.altre).toBe(3_000 * 0.19 + 500 * 0.26 + 500 * 0.9 - 440);
+  });
+
+  it('limita i 440 € alle sole detrazioni interessate e conserva le altre detrazioni', () => {
+    const result = calc.calcolaStipendioNetto({
+      ...conReddito(250_000),
+      altreDetrazioni: 300,
+      oneriDetraibili: [
+        { tipo: 'partiti', spesa: 500 },
+        { tipo: 'assicurazioniSuperbonus', spesa: 100 },
+        { tipo: 'altri', spesa: 100, aliquota: 50 },
+      ],
+    });
+    expect(result.riepilogoDetrazioni.oneri?.riduzioneFissa).toBe(220);
+    expect(result.riepilogoDetrazioni.altre).toBe(350);
+  });
+
+  it('conteggia nel trattamento integrativo solo i mutui stipulati entro il 2021', () => {
+    const input = { ...baseInput, ral: 20_000, altreDetrazioni: 1_000 };
+    const mutuo2021 = calc.calcolaStipendioNetto({
+      ...input,
+      oneriDetraibili: [{ tipo: 'mutuiFinoAl2021', spesa: 4_000 }],
+    });
+    const mutuo2022 = calc.calcolaStipendioNetto({
+      ...input,
+      oneriDetraibili: [{ tipo: 'mutuiDal2022Al2024', spesa: 4_000 }],
+    });
+
+    expect(mutuo2021.irpefFinale).toBe(mutuo2022.irpefFinale);
+    expect(mutuo2021.trattamentoIntegrativo.importo).toBeGreaterThan(0);
+    expect(mutuo2022.trattamentoIntegrativo.importo).toBe(0);
+  });
+});
+
 // ============================================================================
 // MENSILITÀ ORDINARIA, TREDICESIMA E QUATTORDICESIMA
 // ============================================================================
