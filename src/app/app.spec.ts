@@ -220,6 +220,81 @@ describe('App form memory', () => {
     expect(app.calculationResult()?.componentiSostitutive).toEqual([]);
   });
 
+  it.each(['shared link', 'saved form'])(
+    'restores an old company car from a %s and shares the corrected calculation',
+    async (source) => {
+      const encoded = btoa(
+        JSON.stringify({
+          annoFiscale: '2026',
+          ral: 25_000,
+          fringeBenefit: {
+            enabled: true,
+            autoAziendaleEnabled: true,
+            autoAziendale: { costoKmAci: 0.5, assegnatoPre2025: true, emissioniCO2: 100 },
+          },
+        }),
+      );
+      if (source === 'shared link') {
+        const params = new URLSearchParams({ s: encoded });
+        window.history.replaceState({}, '', `/?${params}`);
+      } else {
+        sessionStorage.setItem(KEY, `v1:${encoded}`);
+      }
+
+      const { fixture, app } = render();
+      await fixture.whenStable();
+      const page: HTMLElement = fixture.nativeElement;
+      const control = (label: string) =>
+        [...page.querySelectorAll('label')].find((element) => element.textContent.trim() === label)!
+          .control as HTMLInputElement | HTMLSelectElement;
+      const enter = (label: string, value: string) => {
+        const input = control(label);
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+      };
+
+      expect(control('Assegnazione in uso promiscuo').value).toBe('daLuglio2020Al2024');
+      expect(control('Anno prima immatricolazione').value).toBe('');
+      expect(app.calculationResult()?.fringeBenefit.autoAziendale?.valore).toBe(2_250);
+
+      enter('Anno prima immatricolazione', '2025');
+      expect(app.calculationResult()).toBeNull();
+      enter('Anno prima immatricolazione', '2020');
+      expect(app.calculationResult()?.fringeBenefit.autoAziendale?.valore).toBe(3_375);
+      control('Accessori o allestimenti fuori tabella ACI').click();
+      fixture.detectChanges();
+
+      expect(app.calculationResult()?.fringeBenefit.autoAziendale?.valore).toBeCloseTo(3_543.75);
+      expect(page.querySelector('app-results')?.textContent).toContain(
+        'maggiorazione per anzianità',
+      );
+      expect(page.querySelector('app-results')?.textContent).toContain(
+        'maggiorazione per accessori',
+      );
+
+      enter('Assegnazione in uso promiscuo', 'nel2025ConOrdineEntro2024');
+      enter('Anno prima immatricolazione', '2025');
+      enter('Emissioni CO₂', '');
+      expect(app.calculationResult()).toBeNull();
+      enter('Emissioni CO₂', '0');
+      expect(app.calculationResult()?.fringeBenefit.autoAziendale?.valore).toBeCloseTo(1_968.75);
+
+      const share = TestBed.inject(FormStateShare);
+      const partial = share.deserializeFormState(share.serializeFormState(app.formModel()));
+      expect(partial?.fringeBenefit?.autoAziendale).toEqual({
+        costoKmAci: 0.5,
+        assegnazione: 'nel2025ConOrdineEntro2024',
+        annoPrimaImmatricolazione: 2025,
+        emissioniCO2: 0,
+        accessoriNonInclusi: true,
+      });
+      expect(share.mergeWithDefaults(partial!).fringeBenefit).toEqual(
+        app.formModel().fringeBenefit,
+      );
+    },
+  );
+
   it('applies cedolare secca from the form and includes it in shared links', () => {
     const { fixture, app } = render();
     app.formModel.update((model) => ({ ...model, annoFiscale: '2026', ral: 30_000 / 0.9081 }));

@@ -842,15 +842,28 @@
 
         <app-check
           label="Ho auto aziendale"
-          info="Il valore si calcola: (costo ACI x 15.000 km x percentuale) x mesi/12. Non rientra nella soglia fringe benefit."
+          info="Il valore convenzionale dell’auto, al netto delle trattenute, concorre alla soglia complessiva dei fringe benefit."
           class="mt-2"
         >
           <input appControl type="checkbox" [formField]="form.fringeBenefit.autoAziendaleEnabled" />
         </app-check>
 
         @if (model.fringeBenefit.autoAziendaleEnabled) {
+          @let assegnazione = model.fringeBenefit.autoAziendale.assegnazione;
           <fieldset class="mt-2 rounded-lg bg-sunken p-3 ring-1 ring-hair ring-inset">
             <legend class="sr-only">Auto aziendale</legend>
+            <app-field
+              label="Assegnazione in uso promiscuo"
+              info="Se l’auto è stata riassegnata, indica l’assegnazione originaria che ha dato accesso al regime CO₂, anche se era a un altro dipendente."
+              class="mb-3"
+            >
+              <select appControl [formField]="form.fringeBenefit.autoAziendale.assegnazione">
+                @for (opzione of assegnazioniAuto; track opzione.value) {
+                  <option [value]="opzione.value">{{ opzione.label }}</option>
+                }
+              </select>
+            </app-field>
+
             <div class="flex flex-wrap items-end gap-3">
               <app-field
                 label="Costo km ACI"
@@ -864,17 +877,50 @@
                   [formField]="form.fringeBenefit.autoAziendale.costoKmAci"
                 />
               </app-field>
-              <app-field
-                label="Tipo alimentazione"
-                info="Dal 2025: elettrico 10%, ibrido plug-in 20%, altri 50%. Per auto assegnate prima del 2025 si usa il regime CO2."
-                class="flex-[2_1_200px]"
-              >
-                <select appControl [formField]="form.fringeBenefit.autoAziendale.tipoAlimentazione">
-                  @for (tipo of tipiAlimentazione; track tipo.value) {
-                    <option [value]="tipo.value">{{ tipo.label }}</option>
-                  }
-                </select>
-              </app-field>
+              @if (autoInRegimeCO2(assegnazione)) {
+                <app-field
+                  label="Emissioni CO₂"
+                  unit="g / km"
+                  info="Percentuale base del 25% fino a 60 g/km, 30% oltre 60 e fino a 160, 50% oltre 160 e fino a 190, 60% oltre 190."
+                  class="flex-[1_1_130px]"
+                >
+                  <input
+                    appControl
+                    type="number"
+                    [formField]="form.fringeBenefit.autoAziendale.emissioniCO2"
+                  />
+                </app-field>
+              } @else if (assegnazione === 'ordinaria') {
+                <app-field
+                  label="Tipo alimentazione"
+                  info="Percentuale base del 10% per l’elettrico, 20% per l’ibrido plug-in, 50% per le altre alimentazioni."
+                  class="flex-[2_1_200px]"
+                >
+                  <select
+                    appControl
+                    [formField]="form.fringeBenefit.autoAziendale.tipoAlimentazione"
+                  >
+                    @for (tipo of tipiAlimentazione; track tipo.value) {
+                      <option [value]="tipo.value">{{ tipo.label }}</option>
+                    }
+                  </select>
+                </app-field>
+              }
+              @if (assegnazione !== 'contrattoEntroGiugno2020') {
+                <app-field
+                  label="Anno prima immatricolazione"
+                  info="Dal 1° gennaio del sesto anno successivo alla prima immatricolazione il valore aumenta del 50%. Se l’anno è ignoto, la maggiorazione per anzianità resta a zero."
+                  class="flex-[1_1_165px]"
+                >
+                  <input
+                    appControl
+                    type="number"
+                    inputmode="numeric"
+                    placeholder="Anno, se noto"
+                    [formField]="form.fringeBenefit.autoAziendale.annoPrimaImmatricolazione"
+                  />
+                </app-field>
+              }
               <app-field label="Mesi di utilizzo" class="flex-[1_1_110px]">
                 <input
                   appControl
@@ -885,7 +931,7 @@
               <app-field
                 label="Trattenuta dipendente"
                 unit="€ / anno"
-                info="Importo eventualmente trattenuto in busta paga per l'uso personale dell'auto. Riduce il fringe benefit imponibile."
+                info="Totale trattenuto nell’anno per l’uso dell’auto, inclusi gli importi addebitati per accessori e allestimenti."
                 class="flex-[1_1_150px]"
               >
                 <input
@@ -896,28 +942,19 @@
               </app-field>
             </div>
 
-            <div class="mt-2 flex flex-wrap items-end gap-x-4 gap-y-2">
+            @if (assegnazione !== 'contrattoEntroGiugno2020') {
               <app-check
-                label="Assegnato prima del 2025 (regime CO2)"
-                info="Le auto assegnate prima del 2025 usano il vecchio regime basato su emissioni CO2: fino a 60 g/km 25%, 61-160 g/km 30%, 161-190 g/km 50%, oltre 60%."
-                class="h-[34px]"
+                label="Accessori o allestimenti fuori tabella ACI"
+                info="Seleziona se l’auto ha accessori o allestimenti fuori tabella ACI che il dipendente non ha acquistato direttamente. Il valore aumenta del 5%."
+                class="mt-3"
               >
                 <input
                   appControl
                   type="checkbox"
-                  [formField]="form.fringeBenefit.autoAziendale.assegnatoPre2025"
+                  [formField]="form.fringeBenefit.autoAziendale.accessoriNonInclusi"
                 />
               </app-check>
-              @if (model.fringeBenefit.autoAziendale.assegnatoPre2025) {
-                <app-field label="Emissioni CO2" unit="g / km" class="w-[140px]">
-                  <input
-                    appControl
-                    type="number"
-                    [formField]="form.fringeBenefit.autoAziendale.emissioniCO2"
-                  />
-                </app-field>
-              }
-            </div>
+            }
           </fieldset>
         }
       }

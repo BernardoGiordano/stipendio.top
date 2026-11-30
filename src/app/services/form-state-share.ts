@@ -1,5 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import {
+  AutoAziendaleFormModel,
   createDefaultAscendente,
   createDefaultFiglio,
   createDefaultFondoPersonalizzato,
@@ -88,6 +89,15 @@ export class FormStateShare {
   mergeWithDefaults(partial: DeepPartial<StipendioFormModel>): StipendioFormModel {
     const defaults = createDefaultFormModel();
     const model = this.deepMerge(defaults, partial) as StipendioFormModel;
+    // Old links and saved forms only recorded the CO₂ flag, without a registration year.
+    const { assegnatoPre2025, ...auto } = model.fringeBenefit
+      .autoAziendale as AutoAziendaleFormModel & {
+      assegnatoPre2025?: boolean;
+    };
+    if (assegnatoPre2025 && partial.fringeBenefit?.autoAziendale?.assegnazione === undefined) {
+      auto.assegnazione = 'daLuglio2020Al2024';
+    }
+    model.fringeBenefit.autoAziendale = auto;
     model.regimeImpatriati = normalizzaRegimeImpatriati(model.regimeImpatriati);
     model.figli = model.figli.map((figlio) => ({ ...createDefaultFiglio(), ...figlio }));
     model.ascendenti = model.ascendenti.map((ascendente) => ({

@@ -14,6 +14,7 @@ import {
 } from '@angular/forms/signals';
 import {
   AnnoFiscale,
+  AssegnazioneAutoAziendale,
   AscendenteACarico,
   AutoAziendale,
   BenefitNonTassati,
@@ -45,7 +46,11 @@ import {
   VittoAlloggioACarico,
 } from '../../../calculator/types';
 import { haAgevolazioneContribuenteDisabile } from '../../../calculator/addizionali/2026';
-import { conIndennitaTrasferta, regimeTrasfertista } from '../../../calculator/impl/2026';
+import {
+  autoInRegimeCO2,
+  conIndennitaTrasferta,
+  regimeTrasfertista,
+} from '../../../calculator/impl/2026';
 import { regoleComponentiSostitutive } from '../../../calculator/componenti-sostitutive';
 import {
   FONDI_CONTRATTUALI,
@@ -59,7 +64,9 @@ export interface AutoAziendaleFormModel {
   tipoAlimentazione: TipoAlimentazioneAuto;
   mesiUtilizzo: number;
   trattenutaDipendente: number;
-  assegnatoPre2025: boolean;
+  assegnazione: AssegnazioneAutoAziendale;
+  annoPrimaImmatricolazione: number;
+  accessoriNonInclusi: boolean;
   emissioniCO2: number;
 }
 
@@ -276,8 +283,10 @@ function createDefaultAutoAziendale(): AutoAziendaleFormModel {
     tipoAlimentazione: 'altro',
     mesiUtilizzo: 12,
     trattenutaDipendente: 0,
-    assegnatoPre2025: false,
-    emissioniCO2: 0,
+    assegnazione: 'ordinaria',
+    annoPrimaImmatricolazione: NaN,
+    accessoriNonInclusi: false,
+    emissioniCO2: NaN,
   };
 }
 
@@ -509,30 +518,19 @@ export function createDefaultFormModel(): StipendioFormModel {
 // ============================================================================
 
 const autoAziendaleSchema = schema<AutoAziendaleFormModel>((path) => {
-  validate(path.costoKmAci, ({ value, valueOf }) => {
-    const parentEnabled = valueOf(path).costoKmAci > 0;
-    if (parentEnabled && value() <= 0) {
-      return { kind: 'required', message: 'Costo km ACI obbligatorio' };
-    }
-    return null;
-  });
-
+  min(path.costoKmAci, 0, { message: 'Valore non valido' });
   min(path.mesiUtilizzo, 1, { message: 'Minimo 1 mese' });
   max(path.mesiUtilizzo, 12, { message: 'Massimo 12 mesi' });
+  min(path.trattenutaDipendente, 0, { message: 'Valore non valido' });
 
-  validate(path.trattenutaDipendente, ({ value }) => {
-    if (value() < 0) {
-      return { kind: 'min', message: 'Valore non valido' };
-    }
-    return null;
-  });
-
-  validate(path.emissioniCO2, ({ value, valueOf }) => {
-    if (valueOf(path).assegnatoPre2025 && value() <= 0) {
-      return { kind: 'required', message: 'Emissioni CO2 obbligatorie per veicoli pre-2025' };
-    }
-    return null;
-  });
+  applyWhen(
+    path.emissioniCO2,
+    ({ valueOf }) => autoInRegimeCO2(valueOf(path.assegnazione)),
+    (co2) => {
+      required(co2, { message: 'Inserisci le emissioni di CO₂' });
+      min(co2, 0, { message: 'Valore non valido' });
+    },
+  );
 });
 
 const fringeBenefitSchema = schema<FringeBenefitFormModel>((path) => {
@@ -543,7 +541,11 @@ const fringeBenefitSchema = schema<FringeBenefitFormModel>((path) => {
   min(path.rimborsoInteressiMutuo, 0, { message: 'Valore non valido' });
   min(path.altri, 0, { message: 'Valore non valido' });
 
-  apply(path.autoAziendale, autoAziendaleSchema);
+  applyWhen(
+    path.autoAziendale,
+    ({ valueOf }) => valueOf(path.enabled) && valueOf(path.autoAziendaleEnabled),
+    autoAziendaleSchema,
+  );
 });
 
 const trasfertaSchema = schema<TrasfertaFormModel>((path) => {
@@ -877,6 +879,28 @@ export const stipendioFormSchema = schema<StipendioFormModel>((path) => {
     },
   );
   apply(path.fringeBenefit, fringeBenefitSchema);
+  validate(path.fringeBenefit.autoAziendale.annoPrimaImmatricolazione, ({ value, valueOf }) => {
+    const { enabled, autoAziendaleEnabled, autoAziendale } = valueOf(path.fringeBenefit);
+    const { assegnazione } = autoAziendale;
+    const anno = value();
+    if (
+      !enabled ||
+      !autoAziendaleEnabled ||
+      assegnazione === 'contrattoEntroGiugno2020' ||
+      Number.isNaN(anno)
+    ) {
+      return null;
+    }
+    const ultimoAnno = {
+      daLuglio2020Al2024: 2024,
+      nel2025ConOrdineEntro2024: 2025,
+      ordinaria: Number(valueOf(path.annoFiscale)),
+    }[assegnazione];
+    if (!Number.isInteger(anno) || anno < 1 || anno > ultimoAnno) {
+      return { kind: 'range', message: `Inserisci un anno intero fino al ${ultimoAnno}` };
+    }
+    return null;
+  });
   apply(path.rimborsiTrasferta, rimborsiTrasfertaSchema);
   apply(path.benefitNonTassati, benefitNonTassatiSchema);
   apply(path.rimborsoAffittoNeoassunto, rimborsoAffittoNeoassuntoSchema);
@@ -907,17 +931,29 @@ export function createStipendioForm(
 // ============================================================================
 
 function toAutoAziendale(model: AutoAziendaleFormModel): AutoAziendale | undefined {
-  if (model.costoKmAci === 0) return undefined;
+  if (!(model.costoKmAci > 0)) return undefined;
 
+  const applicaCorrettivo = model.assegnazione !== 'contrattoEntroGiugno2020';
   return {
     costoKmAci: model.costoKmAci,
     tipoAlimentazione: model.tipoAlimentazione,
-    ...(model.mesiUtilizzo !== 12 && { mesiUtilizzo: model.mesiUtilizzo }),
+    assegnazione: model.assegnazione,
+    ...(Number.isFinite(model.mesiUtilizzo) &&
+      model.mesiUtilizzo !== 12 && {
+        mesiUtilizzo: model.mesiUtilizzo,
+      }),
     ...(model.trattenutaDipendente > 0 && {
       trattenutaDipendente: model.trattenutaDipendente,
     }),
-    ...(model.assegnatoPre2025 && { assegnatoPre2025: true }),
-    ...(model.emissioniCO2 > 0 && { emissioniCO2: model.emissioniCO2 }),
+    ...(applicaCorrettivo &&
+      Number.isFinite(model.annoPrimaImmatricolazione) && {
+        annoPrimaImmatricolazione: model.annoPrimaImmatricolazione,
+      }),
+    ...(applicaCorrettivo && model.accessoriNonInclusi && { accessoriNonInclusi: true }),
+    ...(autoInRegimeCO2(model.assegnazione) &&
+      Number.isFinite(model.emissioniCO2) && {
+        emissioniCO2: model.emissioniCO2,
+      }),
   };
 }
 

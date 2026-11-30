@@ -14,6 +14,13 @@ export type RegimeImpatriati =
 /** Tipologia alimentazione auto aziendale */
 export type TipoAlimentazioneAuto = 'elettrico' | 'ibrido_plugin' | 'altro';
 
+/** Assegnazione in uso promiscuo che determina il regime del veicolo */
+export type AssegnazioneAutoAziendale =
+  | 'ordinaria'
+  | 'contrattoEntroGiugno2020'
+  | 'daLuglio2020Al2024'
+  | 'nel2025ConOrdineEntro2024';
+
 /** Dettaglio auto aziendale in uso promiscuo */
 export interface AutoAziendale {
   /** Costo chilometrico ACI (€/km) - da tabelle ACI annuali */
@@ -22,11 +29,17 @@ export interface AutoAziendale {
   tipoAlimentazione: TipoAlimentazioneAuto;
   /** Mesi di utilizzo nell'anno (default 12) */
   mesiUtilizzo?: number;
-  /** Importo eventualmente trattenuto al dipendente */
+  /** Totale trattenuto al dipendente nell'anno per veicolo, accessori e allestimenti */
   trattenutaDipendente?: number;
-  /** Indica se il veicolo è stato assegnato prima del 2025 (regime CO2) */
+  /** Per le riassegnazioni in salvaguardia vale l'assegnazione che ha dato accesso al regime */
+  assegnazione?: AssegnazioneAutoAziendale;
+  /** Anno della prima immatricolazione del veicolo */
+  annoPrimaImmatricolazione?: number;
+  /** Accessori o allestimenti fuori tabella ACI e non acquistati direttamente dal lavoratore */
+  accessoriNonInclusi?: boolean;
+  /** @deprecated Usa assegnazione. Mantenuto per gli input precedenti al correttivo 2026. */
   assegnatoPre2025?: boolean;
-  /** Emissioni CO2 g/km (richiesto solo se assegnatoPre2025 = true) */
+  /** Emissioni CO₂ in g/km per le assegnazioni in salvaguardia */
   emissioniCO2?: number;
 }
 
@@ -697,8 +710,11 @@ export interface DettaglioFringeBenefit {
   autoAziendale: {
     /** Valore calcolato fringe benefit auto */
     valore: number;
-    /** Percentuale applicata */
+    /** Percentuale base, prima delle maggiorazioni */
     percentualeApplicata: number;
+    /** Maggiorazioni espresse come frazioni del valore convenzionale */
+    maggiorazioneVetusta: number;
+    maggiorazioneAccessori: number;
     /** Mesi di utilizzo */
     mesiUtilizzo: number;
   } | null;

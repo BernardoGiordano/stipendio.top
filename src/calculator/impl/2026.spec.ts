@@ -468,6 +468,133 @@ describe('Agevolazioni per le lavoratrici madri', () => {
 });
 
 describe('Fringe benefit auto aziendale', () => {
+  describe('Correttivo 2026', () => {
+    const auto = { costoKmAci: 0.5, tipoAlimentazione: 'altro' } as const;
+
+    it.each([
+      ['daLuglio2020Al2024', 2021, 2_250, 0],
+      ['daLuglio2020Al2024', 2020, 3_375, 0.5],
+      ['ordinaria', 2021, 3_750, 0],
+      ['ordinaria', 2020, 5_625, 0.5],
+    ] as const)(
+      'applica la maggiorazione dal sesto anno (%s, immatricolazione %i)',
+      (assegnazione, annoPrimaImmatricolazione, valore, maggiorazioneVetusta) => {
+        const result = calc.calcolaStipendioNetto({
+          ...baseInput,
+          fringeBenefit: {
+            autoAziendale: { ...auto, assegnazione, annoPrimaImmatricolazione, emissioniCO2: 100 },
+          },
+        });
+        const base = calc.calcolaStipendioNetto(baseInput);
+
+        expect(result.fringeBenefit.autoAziendale).toMatchObject({ valore, maggiorazioneVetusta });
+        expect(result.fringeBenefit.valoreAutoImponibile).toBe(valore);
+        expect(result.contributiInps.imponibilePrevidenziale).toBe(baseInput.ral + valore);
+        expect(result.irpef.imponibileIrpef - base.irpef.imponibileIrpef).toBeCloseTo(
+          valore * (1 - 0.0919),
+          2,
+        );
+      },
+    );
+
+    it.each([
+      ['daLuglio2020Al2024', 2020, 1_687.5, 0.3],
+      ['nel2025ConOrdineEntro2024', 2025, 1_125, 0.3],
+      ['ordinaria', 2025, 1_875, 0.5],
+    ] as const)(
+      'usa l’assegnazione originaria (%s) anche per sei mesi al nuovo dipendente nel 2026',
+      (assegnazione, annoPrimaImmatricolazione, valore, percentualeApplicata) => {
+        const result = calc.calcolaStipendioNetto({
+          ...baseInput,
+          fringeBenefit: {
+            autoAziendale: {
+              ...auto,
+              assegnazione,
+              annoPrimaImmatricolazione,
+              emissioniCO2: 100,
+              mesiUtilizzo: 6,
+            },
+          },
+        });
+
+        expect(result.fringeBenefit.autoAziendale).toMatchObject({ valore, percentualeApplicata });
+      },
+    );
+
+    it.each([
+      [false, 1_457.5, 0],
+      [true, 1_541.875, 0.05],
+    ] as const)(
+      'calcola gli accessori fuori tabella (%s) sul valore maggiorato e poi sottrae la trattenuta',
+      (accessoriNonInclusi, valore, maggiorazioneAccessori) => {
+        const result = calc.calcolaStipendioNetto({
+          ...baseInput,
+          fringeBenefit: {
+            autoAziendale: {
+              ...auto,
+              assegnazione: 'daLuglio2020Al2024',
+              annoPrimaImmatricolazione: 2020,
+              emissioniCO2: 100,
+              mesiUtilizzo: 6,
+              accessoriNonInclusi,
+              trattenutaDipendente: 230,
+            },
+          },
+        });
+
+        expect(result.fringeBenefit.autoAziendale?.valore).toBeCloseTo(valore);
+        expect(result.fringeBenefit.autoAziendale?.maggiorazioneAccessori).toBe(
+          maggiorazioneAccessori,
+        );
+        expect(result.fringeBenefit.trattenutaAutoDipendente).toBe(230);
+      },
+    );
+
+    it('include il valore intero negli imponibili se gli accessori fanno superare la soglia', () => {
+      const elettrica = { ...auto, costoKmAci: 0.65, tipoAlimentazione: 'elettrico' } as const;
+      const esente = calc.calcolaStipendioNetto({
+        ...baseInput,
+        fringeBenefit: { autoAziendale: elettrica },
+      });
+      const imponibile = calc.calcolaStipendioNetto({
+        ...baseInput,
+        fringeBenefit: { autoAziendale: { ...elettrica, accessoriNonInclusi: true } },
+      });
+
+      expect(esente.fringeBenefit.valoreEsente).toBe(975);
+      expect(esente.fringeBenefit.valoreAutoImponibile).toBe(0);
+      expect(imponibile.fringeBenefit.valoreAutoImponibile).toBeCloseTo(1_023.75);
+      expect(imponibile.contributiInps.imponibilePrevidenziale).toBeCloseTo(
+        baseInput.ral + 1_023.75,
+      );
+      expect(imponibile.irpef.imponibileIrpef - esente.irpef.imponibileIrpef).toBeCloseTo(
+        1_023.75 * (1 - 0.0919),
+      );
+    });
+
+    it('mantiene il 30% per un contratto ancora in corso stipulato entro giugno 2020', () => {
+      const result = calc.calcolaStipendioNetto({
+        ...baseInput,
+        fringeBenefit: {
+          autoAziendale: {
+            ...auto,
+            assegnazione: 'contrattoEntroGiugno2020',
+            annoPrimaImmatricolazione: 2019,
+            emissioniCO2: 190,
+            accessoriNonInclusi: true,
+          },
+        },
+      });
+
+      expect(result.fringeBenefit.autoAziendale).toMatchObject({
+        valore: 2_250,
+        percentualeApplicata: 0.3,
+        maggiorazioneVetusta: 0,
+        maggiorazioneAccessori: 0,
+      });
+    });
+  });
+
   describe('Scenario utente: RAL 25k, auto pre-2025, CO2 127, trattenuta 2242', () => {
     // Calcolo atteso:
     // CO2 127 → fascia 61-160 → percentuale 30%

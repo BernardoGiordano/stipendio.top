@@ -752,10 +752,26 @@
                 <div appLedgerRow label="Auto aziendale" [amount]="auto.valore"></div>
                 <div
                   appLedgerRow
-                  label="percentuale applicata"
+                  label="percentuale base"
                   [percent]="auto.percentualeApplicata"
                   level="detail"
                 ></div>
+                @if (auto.maggiorazioneVetusta > 0) {
+                  <div
+                    appLedgerRow
+                    label="maggiorazione per anzianità"
+                    [percent]="auto.maggiorazioneVetusta"
+                    level="detail"
+                  ></div>
+                }
+                @if (auto.maggiorazioneAccessori > 0) {
+                  <div
+                    appLedgerRow
+                    label="maggiorazione per accessori"
+                    [percent]="auto.maggiorazioneAccessori"
+                    level="detail"
+                  ></div>
+                }
                 <div
                   appLedgerRow
                   label="mesi di utilizzo"

@@ -14,6 +14,7 @@ import {
   StipendioFormModel,
 } from './form-group';
 import {
+  AssegnazioneAutoAziendale,
   DestinazioneTfr,
   DestinazioneTrasferta,
   TipoOnereDetraibile,
@@ -51,6 +52,7 @@ import {
 import { VOCE_BONUS_MAMME } from '../../../calculator/lavoratrice-madre';
 import { REGIMI_IMPATRIATI } from '../../../calculator/regime-impatriati';
 import {
+  autoInRegimeCO2,
   conIndennitaTrasferta,
   limiteIndennitaTrasferta,
   QUOTA_IMPONIBILE_TRASFERTISTA,
@@ -560,6 +562,18 @@ export class FormContainer {
     }
     return null;
   });
+
+  readonly autoInRegimeCO2 = autoInRegimeCO2;
+
+  readonly assegnazioniAuto: { value: AssegnazioneAutoAziendale; label: string }[] = [
+    { value: 'ordinaria', label: 'Altri casi (in base all’alimentazione)' },
+    { value: 'daLuglio2020Al2024', label: 'Dal 1° luglio 2020 al 31 dicembre 2024' },
+    { value: 'nel2025ConOrdineEntro2024', label: 'Nel 2025, con ordine entro il 31 dicembre 2024' },
+    {
+      value: 'contrattoEntroGiugno2020',
+      label: 'Contratto ancora in corso stipulato entro il 30 giugno 2020',
+    },
+  ];
 
   readonly tipiAlimentazione: { value: TipoAlimentazioneAuto; label: string }[] = [
     { value: 'elettrico', label: 'Elettrico' },

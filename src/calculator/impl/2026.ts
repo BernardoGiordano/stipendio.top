@@ -1,4 +1,5 @@
 import {
+  AssegnazioneAutoAziendale,
   AscendenteACarico,
   AutoAziendale,
   BenefitNonTassati,
@@ -88,20 +89,14 @@ const RIMBORSO_AFFITTO_NEOASSUNTO = {
 /** Soglia buoni pasto elettronici 2026 (aumentata) */
 const BUONI_PASTO_ELETTRONICI = 10.0;
 
-/** Percentuali calcolo fringe benefit auto aziendale uso promiscuo (2026) */
+/** Art. 51, c. 4, lett. a), TUIR, come modificato dal D.Lgs. 148/2026, art. 2 */
 const AUTO_AZIENDALE = {
   percorrenzaConvenzionale: 15_000,
   percentualeElettrico: 0.1,
   percentualeIbridoPlugIn: 0.2,
   percentualeAltri: 0.5,
-} as const;
-
-/** Percentuali calcolo fringe benefit auto (regime pre-2025, basato su CO2) */
-const AUTO_AZIENDALE_PRE_2025 = {
-  percentualeBassaEmissione: 0.25,
-  percentualeMediaEmissione: 0.3,
-  percentualeAltaEmissione: 0.5,
-  percentualeMoltoAltaEmissione: 0.6,
+  maggiorazioneVetusta: 0.5,
+  maggiorazioneAccessori: 0.05,
 } as const;
 
 /** Parametri cuneo fiscale 2026 */
@@ -224,46 +219,63 @@ const GESTIONE_SEPARATA_BORSE = {
   quotaEnte: 2 / 3,
 } as const;
 
-function calcolaFringeBenefitAuto(auto: AutoAziendale): {
-  valore: number;
-  percentualeApplicata: number;
-  mesiUtilizzo: number;
-} {
-  const mesi = auto.mesiUtilizzo ?? 12;
-  const trattenuta = auto.trattenutaDipendente ?? 0;
+/** Assegnazioni in salvaguardia ai sensi dell'art. 1, c. 48-bis, L. 207/2024 */
+export function autoInRegimeCO2(assegnazione: AssegnazioneAutoAziendale): boolean {
+  return assegnazione === 'daLuglio2020Al2024' || assegnazione === 'nel2025ConOrdineEntro2024';
+}
 
-  let percentuale: number;
+function percentualeBaseAuto(auto: AutoAziendale, assegnazione: AssegnazioneAutoAziendale): number {
+  // L. 160/2019, art. 1, c. 633: per i contratti ancora in essere vale il testo del 2019.
+  if (assegnazione === 'contrattoEntroGiugno2020') return 0.3;
 
-  if (auto.assegnatoPre2025 && auto.emissioniCO2 !== undefined) {
-    if (auto.emissioniCO2 <= 60) {
-      percentuale = AUTO_AZIENDALE_PRE_2025.percentualeBassaEmissione;
-    } else if (auto.emissioniCO2 <= 160) {
-      percentuale = AUTO_AZIENDALE_PRE_2025.percentualeMediaEmissione;
-    } else if (auto.emissioniCO2 <= 190) {
-      percentuale = AUTO_AZIENDALE_PRE_2025.percentualeAltaEmissione;
-    } else {
-      percentuale = AUTO_AZIENDALE_PRE_2025.percentualeMoltoAltaEmissione;
-    }
-  } else {
-    switch (auto.tipoAlimentazione) {
-      case 'elettrico':
-        percentuale = AUTO_AZIENDALE.percentualeElettrico;
-        break;
-      case 'ibrido_plugin':
-        percentuale = AUTO_AZIENDALE.percentualeIbridoPlugIn;
-        break;
-      default:
-        percentuale = AUTO_AZIENDALE.percentualeAltri;
-    }
+  const co2 = auto.emissioniCO2;
+  if (autoInRegimeCO2(assegnazione) && co2 !== undefined) {
+    if (co2 <= 60) return 0.25;
+    if (co2 <= 160) return 0.3;
+    if (co2 <= 190) return 0.5;
+    return 0.6;
   }
 
+  switch (auto.tipoAlimentazione) {
+    case 'elettrico':
+      return AUTO_AZIENDALE.percentualeElettrico;
+    case 'ibrido_plugin':
+      return AUTO_AZIENDALE.percentualeIbridoPlugIn;
+    default:
+      return AUTO_AZIENDALE.percentualeAltri;
+  }
+}
+
+function calcolaFringeBenefitAuto(
+  auto: AutoAziendale,
+  annoFiscale: number,
+): NonNullable<DettaglioFringeBenefit['autoAziendale']> {
+  const mesi = auto.mesiUtilizzo ?? 12;
+  const trattenuta = auto.trattenutaDipendente ?? 0;
+  const assegnazione =
+    auto.assegnazione ?? (auto.assegnatoPre2025 ? 'daLuglio2020Al2024' : 'ordinaria');
+
+  const percentuale = percentualeBaseAuto(auto, assegnazione);
+  const applicaCorrettivo = assegnazione !== 'contrattoEntroGiugno2020';
+  const annoImmatricolazione = auto.annoPrimaImmatricolazione;
+  const maggiorazioneVetusta =
+    applicaCorrettivo &&
+    annoImmatricolazione !== undefined &&
+    annoFiscale > annoImmatricolazione + 5
+      ? AUTO_AZIENDALE.maggiorazioneVetusta
+      : 0;
+  const maggiorazioneAccessori =
+    applicaCorrettivo && auto.accessoriNonInclusi ? AUTO_AZIENDALE.maggiorazioneAccessori : 0;
   const valoreAnnuo = auto.costoKmAci * AUTO_AZIENDALE.percorrenzaConvenzionale * percentuale;
-  const valoreRapportato = (valoreAnnuo * mesi) / 12;
+  const valoreMaggiorato = valoreAnnuo * (1 + maggiorazioneVetusta) * (1 + maggiorazioneAccessori);
+  const valoreRapportato = (valoreMaggiorato * mesi) / 12;
   const valoreNetto = Math.max(0, valoreRapportato - trattenuta);
 
   return {
     valore: valoreNetto,
     percentualeApplicata: percentuale,
+    maggiorazioneVetusta,
+    maggiorazioneAccessori,
     mesiUtilizzo: mesi,
   };
 }
@@ -271,6 +283,7 @@ function calcolaFringeBenefitAuto(auto: AutoAziendale): {
 function calcolaFringeBenefit(
   fringeBenefit: FringeBenefit | undefined,
   haFigliACarico: boolean,
+  annoFiscale: number,
 ): DettaglioFringeBenefit {
   const sogliaEsenzione = haFigliACarico
     ? FRINGE_BENEFIT.sogliaConFigli
@@ -295,7 +308,7 @@ function calcolaFringeBenefit(
   let trattenutaAutoDipendente = 0;
 
   if (fringeBenefit.autoAziendale) {
-    const calcolo = calcolaFringeBenefitAuto(fringeBenefit.autoAziendale);
+    const calcolo = calcolaFringeBenefitAuto(fringeBenefit.autoAziendale, annoFiscale);
     autoAziendaleDettaglio = calcolo;
     valoreAuto = calcolo.valore;
     trattenutaAutoDipendente = fringeBenefit.autoAziendale.trattenutaDipendente ?? 0;
@@ -1732,7 +1745,11 @@ export class Calculator2026 implements StipendioCalculator {
     // 1. CALCOLO FRINGE BENEFIT
     // Contano solo i figli entro il limite di reddito dell'art. 12, c. 2, TUIR
     const haFigliPerFringeBenefit = haFigliACarico || (figli ?? []).some(isFiglioACarico);
-    const fringeBenefit = calcolaFringeBenefit(fringeBenefitInput, haFigliPerFringeBenefit);
+    const fringeBenefit = calcolaFringeBenefit(
+      fringeBenefitInput,
+      haFigliPerFringeBenefit,
+      input.annoFiscale,
+    );
 
     // 2. CALCOLO RIMBORSI TRASFERTA
     const rimborsiTrasferta = calcolaRimborsiTrasferta(rimborsiTrasfertaInput);
