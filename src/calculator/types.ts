@@ -361,6 +361,12 @@ export interface InputCalcoloStipendio extends Partial<Record<FondoContrattualeI
   /** Reddito Annuo Lordo (RAL) */
   ral: number;
 
+  /** Importo annuo lordo oltre la RAL, soggetto alla tassazione ordinaria */
+  retribuzioneVariabile?: number;
+
+  /** Quota della retribuzione variabile utile alla maturazione del TFR (default 0) */
+  retribuzioneVariabileUtileTfr?: number;
+
   /** Numero di mensilità (tipicamente 13 o 14) */
   mensilita: number;
 
@@ -858,6 +864,7 @@ export type DestinazioneVoce = 'netto' | 'esente' | 'inNatura' | 'accantonata';
 
 export type CategoriaEntrata =
   | 'retribuzione'
+  | 'retribuzioneVariabile'
   | 'contributiDatore'
   | 'inail'
   | 'tfr'
@@ -946,8 +953,9 @@ export interface BustaPaga {
 }
 
 /**
- * Mensilità ordinaria e mensilità aggiuntive (tredicesima, quattordicesima). Ogni voce annua è
- * ripartita: 12 × ordinaria + numeroAggiuntive × aggiuntiva = importo annuo.
+ * Mensilità ordinaria e mensilità aggiuntive (tredicesima, quattordicesima), stimate senza la
+ * retribuzione variabile. 12 × ordinaria + numeroAggiuntive × aggiuntiva + netto stimato della
+ * retribuzione variabile = netto annuo.
  */
 export interface DettaglioBustePaga {
   /** Mensilità oltre le dodici ordinarie (0 con 12 mensilità) */
@@ -990,6 +998,8 @@ export interface RiepilogoDetrazioni {
 export interface OutputCalcoloStipendio {
   /** RAL di partenza */
   ral: number;
+  /** Retribuzione variabile (se presente) e il suo effetto sul netto annuo */
+  retribuzioneVariabile: { lordo: number; nettoStimato: number; quotaUtileTfr: number } | null;
   /** Anno fiscale */
   annoFiscale: AnnoFiscale;
   /** Numero mensilità */
@@ -1069,9 +1079,8 @@ export interface OutputCalcoloStipendio {
   /** Stipendio netto annuo */
   nettoAnnuo: number;
   /**
-   * Netto della mensilità ordinaria, quella percepita dodici volte l'anno: con tredicesima e
-   * quattordicesima è più alto della media nettoAnnuo / mensilità, perché detrazioni, bonus e
-   * addizionali competono alle sole mensilità ordinarie
+   * Netto della mensilità ordinaria, stimato senza retribuzione variabile. Le detrazioni,
+   * i bonus e le addizionali sono ripartiti sulle dodici mensilità ordinarie.
    */
   nettoMensile: number;
   /** Netto mensile più le entrate esenti ripartite su 12 mesi, fringe benefit esclusi */
@@ -1080,7 +1089,7 @@ export interface OutputCalcoloStipendio {
   nettoMensilitaAggiuntiva: number;
   /** Mensilità ordinaria e aggiuntiva, voce per voce */
   bustePaga: DettaglioBustePaga;
-  /** Aliquota effettiva totale ((trattenute esclusa auto - bonus) / RAL) */
+  /** Aliquota effettiva totale ((trattenute esclusa auto - bonus) / (RAL + variabile)) */
   aliquotaEffettiva: number;
   /** Totale percepito (netto + entrate esenti, incluso il Bonus mamme INPS) */
   totalePercepito: number;

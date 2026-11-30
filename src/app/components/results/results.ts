@@ -283,6 +283,15 @@ export class Results {
       ...trattenute,
       ...bonus,
       { label: 'Netto annuo', amount: r.nettoAnnuo, level: 'total' },
+      ...(r.retribuzioneVariabile
+        ? [
+            {
+              label: 'Effetto netto stimato della retribuzione variabile',
+              amount: r.retribuzioneVariabile.nettoStimato,
+              level: 'detail',
+            } as const,
+          ]
+        : []),
       { label: 'Aliquota effettiva', percent: r.aliquotaEffettiva, level: 'detail' },
       ...(esenti.length
         ? [
@@ -345,9 +354,11 @@ export class Results {
         return [
           {
             label:
-              (r.rimborsiTrasferta.trasfertista?.indennita ?? 0) > 0
-                ? 'TFR ((RAL + indennità trasfertista) / 13,5)'
-                : 'TFR (RAL / 13,5)',
+              (r.retribuzioneVariabile?.quotaUtileTfr ?? 0) > 0
+                ? 'TFR (retribuzione utile / 13,5)'
+                : (r.rimborsiTrasferta.trasfertista?.indennita ?? 0) > 0
+                  ? 'TFR ((RAL + indennità trasfertista) / 13,5)'
+                  : 'TFR (RAL / 13,5)',
             amount: d.tfrLordo,
           },
           ...(d.riduzioneTfr > 0

@@ -4944,6 +4944,67 @@ describe('Limiti alle detrazioni per oneri', () => {
   });
 });
 
+describe('Retribuzione variabile', () => {
+  it.each([12, 14])('entra nei totali annui e resta fuori dalle %i mensilità', (mensilita) => {
+    const input = { ...baseInput, mensilita, ral: 35_000 };
+    const fisso = calc.calcolaStipendioNetto(input);
+    const result = calc.calcolaStipendioNetto({
+      ...input,
+      retribuzioneVariabile: 5_000,
+      retribuzioneVariabileUtileTfr: 5_000,
+    });
+    // Attraversa la soglia del cuneo e riproduce il trattamento contributivo e fiscale della RAL.
+    const ricalcolo = calc.calcolaStipendioNetto({ ...input, ral: 40_000 });
+
+    expect(result.ral).toBe(35_000);
+    expect(entrateDi(result, 'retribuzione')).toBe(35_000);
+    expect(entrateDi(result, 'retribuzioneVariabile')).toBe(5_000);
+    expect(result.contributiInps).toEqual(ricalcolo.contributiInps);
+    expect(result.contributiDatore).toEqual(ricalcolo.contributiDatore);
+    expect(result.irpef).toEqual(ricalcolo.irpef);
+    expect(result.irpefFinale).toBe(ricalcolo.irpefFinale);
+    expect(result.addizionali).toEqual(ricalcolo.addizionali);
+    expect(result.aliquotaEffettiva).toBe(ricalcolo.aliquotaEffettiva);
+    expect(result.nettoAnnuo).toBeCloseTo(ricalcolo.nettoAnnuo, 6);
+    expect(result.costoAziendale).toBeCloseTo(ricalcolo.costoAziendale, 6);
+    expect(result.bustePaga).toEqual(fisso.bustePaga);
+    expect(result.nettoMensilePercepito).toBe(fisso.nettoMensilePercepito);
+    expect(
+      12 * result.nettoMensile +
+        (mensilita - 12) * result.nettoMensilitaAggiuntiva +
+        result.retribuzioneVariabile!.nettoStimato,
+    ).toBeCloseTo(result.nettoAnnuo, 6);
+  });
+
+  it('aggiunge al TFR solo la quota utile indicata', () => {
+    const input = { ...baseInput, retribuzioneVariabile: 2_000 };
+    const senzaQuota = calc.calcolaStipendioNetto(input);
+    const conQuota = calc.calcolaStipendioNetto({
+      ...input,
+      retribuzioneVariabileUtileTfr: 1_250,
+    });
+
+    expect(senzaQuota.contributiDatore.tfrLordo).toBeCloseTo(baseInput.ral / 13.5, 6);
+    expect(conQuota.contributiDatore.tfrLordo).toBeCloseTo((baseInput.ral + 1_250) / 13.5, 6);
+    expect(conQuota.costoAziendale - senzaQuota.costoAziendale).toBeCloseTo(1_250 / 13.5, 6);
+    expect(conQuota.nettoAnnuo).toBe(senzaQuota.nettoAnnuo);
+  });
+
+  it('considera nel percepito mensile il bonus mamme spettante sul reddito annuo', () => {
+    const input = {
+      ...baseInput,
+      ral: 44_000,
+      lavoratriceMadre: { numeroFigli: 2, etaFiglioPiuPiccolo: 6 },
+    };
+    const fisso = calc.calcolaStipendioNetto(input);
+    const result = calc.calcolaStipendioNetto({ ...input, retribuzioneVariabile: 500 });
+
+    expect(fisso.nettoMensilePercepito - fisso.nettoMensile).toBeCloseTo(60);
+    expect(result.nettoMensile).toBe(fisso.nettoMensile);
+    expect(result.nettoMensilePercepito).toBe(result.nettoMensile);
+  });
+});
+
 // ============================================================================
 // MENSILITÀ ORDINARIA, TREDICESIMA E QUATTORDICESIMA
 // ============================================================================

@@ -1260,6 +1260,7 @@ function calcolaBorsaDiStudioContratto(input: InputCalcoloStipendio): OutputCalc
 
   return {
     ral: importoLordo,
+    retribuzioneVariabile: null,
     annoFiscale: 2026,
     mensilita: 12,
     contributiInps,
@@ -1686,6 +1687,8 @@ export class Calculator2026 implements StipendioCalculator {
 
     const {
       ral,
+      retribuzioneVariabile: variabileInput = 0,
+      retribuzioneVariabileUtileTfr: quotaTfrInput = 0,
       mensilita,
       giorniLavorati = 365,
       tipoContratto,
@@ -1710,6 +1713,10 @@ export class Calculator2026 implements StipendioCalculator {
       regimeImpatriatiMinorenni = false,
       borsaDiStudio: borsaDiStudioInput,
     } = input;
+    const retribuzioneVariabile = Number.isFinite(variabileInput) ? Math.max(0, variabileInput) : 0;
+    const quotaUtileTfr = Number.isFinite(quotaTfrInput)
+      ? Math.max(0, Math.min(quotaTfrInput, retribuzioneVariabile))
+      : 0;
 
     // 1. CALCOLO FRINGE BENEFIT
     // Contano solo i figli entro il limite di reddito dell'art. 12, c. 2, TUIR
@@ -1749,6 +1756,7 @@ export class Calculator2026 implements StipendioCalculator {
     // solo ai fini fiscali (art. 1, c. 386, L. 207/2024)
     const imponibilePrevidenziale =
       ral +
+      retribuzioneVariabile +
       fringeBenefit.valoreImponibile +
       rimborsiTrasferta.totaleTassato +
       benefitNonTassati.totaleTassato +
@@ -1913,6 +1921,7 @@ export class Calculator2026 implements StipendioCalculator {
     const costiDatore = calcolaCostiDatore({
       ral,
       indennitaUtileTfr: rimborsiTrasferta.trasfertista?.indennita ?? 0,
+      retribuzioneVariabileUtileTfr: quotaUtileTfr,
       tipoContratto,
       aziendaConCigs,
       isDirigente: fondi.isDirigente,
@@ -1927,6 +1936,13 @@ export class Calculator2026 implements StipendioCalculator {
         descrizione: 'RAL',
         importo: ral,
         categoria: 'retribuzione',
+        pagatore: 'datore',
+        destinazione: 'netto',
+      },
+      {
+        descrizione: 'Retribuzione variabile',
+        importo: retribuzioneVariabile,
+        categoria: 'retribuzioneVariabile',
         pagatore: 'datore',
         destinazione: 'netto',
       },
@@ -2028,55 +2044,61 @@ export class Calculator2026 implements StipendioCalculator {
       };
     }
 
-    // 17. MENSILITÀ ORDINARIA, TREDICESIMA E QUATTORDICESIMA
-    // Detrazioni, bonus e addizionali competono alle sole mensilità ordinarie: il netto del mese
-    // ordinario è più alto della media annua, la tredicesima più bassa
+    // 18. MENSILITÀ ORDINARIA, TREDICESIMA E QUATTORDICESIMA
+    // Il confronto senza il variabile isola il suo effetto annuo, incluse le variazioni di
+    // scaglione, detrazioni e bonus.
+    const senzaVariabile =
+      retribuzioneVariabile > 0
+        ? this.calcolaStipendioNetto({ ...input, retribuzioneVariabile: 0 })
+        : null;
     const fondoPensione = fondi.fondoPensioneIntegrativo;
-    const bustePaga = calcolaBustePaga({
-      ral,
-      mensilita,
-      imponibilePrevidenziale,
-      contributiInps: contributiInps.totaleContributi,
-      esoneroMadriAnnuo: contributiInps.esoneroLavoratriceMadre,
-      esoneroMadriPerAggiuntiva: esoneroPerAggiuntiva,
-      fondoPensionePerMensilita:
-        fondoPensione && input.fondoPensioneIntegrativo?.ripartizionePerMensilita
-          ? {
-              contributoAnnuo: fondoPensione.contributoLavoratoreAnnuo,
-              quotaDedotta:
-                fondoPensione.totaleContributi > 0
-                  ? fondoPensione.deduzioneEffettiva / fondoPensione.totaleContributi
-                  : 0,
-            }
-          : null,
-      fondi: somma(ripartizione.trattenute.filter((voce) => voce.categoria === 'fondi')),
-      quotaEsenteImpatriati:
-        dettaglioRegimeImpatriati && redditoLavoroDipendenteLordo > 0
-          ? dettaglioRegimeImpatriati.importoEsente / redditoLavoroDipendenteLordo
-          : 0,
-      imponibileIrpef: irpef.imponibileIrpef,
-      irpefLorda: irpef.irpefLorda,
-      irpefFinale,
-      addizionali: addizionali.totaleAddizionali,
-      bonus: totaleBonus,
-      altreEntrate: somma(
-        ripartizione.entrate.filter(
-          (voce) =>
-            voce.destinazione === 'netto' &&
-            voce.categoria !== 'retribuzione' &&
-            voce.categoria !== 'bonus',
+    const bustePaga =
+      senzaVariabile?.bustePaga ??
+      calcolaBustePaga({
+        ral,
+        mensilita,
+        imponibilePrevidenziale,
+        contributiInps: contributiInps.totaleContributi,
+        esoneroMadriAnnuo: contributiInps.esoneroLavoratriceMadre,
+        esoneroMadriPerAggiuntiva: esoneroPerAggiuntiva,
+        fondoPensionePerMensilita:
+          fondoPensione && input.fondoPensioneIntegrativo?.ripartizionePerMensilita
+            ? {
+                contributoAnnuo: fondoPensione.contributoLavoratoreAnnuo,
+                quotaDedotta:
+                  fondoPensione.totaleContributi > 0
+                    ? fondoPensione.deduzioneEffettiva / fondoPensione.totaleContributi
+                    : 0,
+              }
+            : null,
+        fondi: somma(ripartizione.trattenute.filter((voce) => voce.categoria === 'fondi')),
+        quotaEsenteImpatriati:
+          dettaglioRegimeImpatriati && redditoLavoroDipendenteLordo > 0
+            ? dettaglioRegimeImpatriati.importoEsente / redditoLavoroDipendenteLordo
+            : 0,
+        imponibileIrpef: irpef.imponibileIrpef,
+        irpefLorda: irpef.irpefLorda,
+        irpefFinale,
+        addizionali: addizionali.totaleAddizionali,
+        bonus: totaleBonus,
+        altreEntrate: somma(
+          ripartizione.entrate.filter(
+            (voce) =>
+              voce.destinazione === 'netto' &&
+              voce.categoria !== 'retribuzione' &&
+              voce.categoria !== 'bonus',
+          ),
         ),
-      ),
-      altreTrattenute: somma(
-        ripartizione.trattenute.filter(
-          (voce) =>
-            voce.categoria === 'autoAziendale' ||
-            voce.categoria === 'impostaSostitutiva' ||
-            (voce.categoria === 'contributi' && voce.descrizione !== VOCE_CONTRIBUTI_INPS),
+        altreTrattenute: somma(
+          ripartizione.trattenute.filter(
+            (voce) =>
+              voce.categoria === 'autoAziendale' ||
+              voce.categoria === 'impostaSostitutiva' ||
+              (voce.categoria === 'contributi' && voce.descrizione !== VOCE_CONTRIBUTI_INPS),
+          ),
         ),
-      ),
-      nettoAnnuo,
-    });
+        nettoAnnuo,
+      });
 
     // Stipendio netto mensile: la mensilità ordinaria
     const nettoMensile = bustePaga.ordinaria.netto;
@@ -2092,10 +2114,16 @@ export class Calculator2026 implements StipendioCalculator {
 
     // Aliquota effettiva: la trattenuta auto paga un servizio, non è un'imposta
     const aliquotaEffettiva =
-      (totaleTrattenute - fringeBenefit.trattenutaAutoDipendente - totaleBonus) / ral;
+      (totaleTrattenute - fringeBenefit.trattenutaAutoDipendente - totaleBonus) /
+      (ral + retribuzioneVariabile);
 
     return {
       ral,
+      retribuzioneVariabile: senzaVariabile && {
+        lordo: retribuzioneVariabile,
+        nettoStimato: nettoAnnuo - senzaVariabile.nettoAnnuo,
+        quotaUtileTfr,
+      },
       annoFiscale: 2026,
       mensilita,
       contributiInps,

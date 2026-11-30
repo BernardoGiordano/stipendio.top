@@ -11,7 +11,7 @@ export interface QuotaRal {
 }
 
 export interface RipartizioneRal {
-  /** Money paid into the busta: the RAL plus any bonus that reaches the netto */
+  /** Gross cash earnings, including RAL, variable pay and bonuses paid in the busta */
   base: number;
   /** Netto first, then the trattenute by category, largest first */
   quote: QuotaRal[];

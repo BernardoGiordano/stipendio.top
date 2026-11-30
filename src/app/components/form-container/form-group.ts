@@ -218,6 +218,8 @@ export interface StipendioFormModel extends Record<FondoContrattualeId, boolean>
   comune: string;
 
   // Optional simple fields
+  retribuzioneVariabile: number;
+  retribuzioneVariabileUtileTfr: number;
   giorniLavorati: number;
   aziendaConCigs: boolean;
   iscrittoPost1996: boolean;
@@ -429,6 +431,8 @@ export function createDefaultFormModel(): StipendioFormModel {
     annoFiscale: String(currentYear),
     regione: 'AB',
     comune: 'DEFAULT',
+    retribuzioneVariabile: 0,
+    retribuzioneVariabileUtileTfr: 0,
     giorniLavorati: 365,
     aziendaConCigs: false,
     iscrittoPost1996: true,
@@ -701,6 +705,22 @@ export const stipendioFormSchema = schema<StipendioFormModel>((path) => {
   minLength(path.regione, 2, { message: 'Codice regione non valido' });
 
   // Optional fields with range validation
+  applyWhen(
+    path.retribuzioneVariabile,
+    ({ valueOf }) => valueOf(path.tipoContratto) !== 'borsaDiStudio',
+    (variabile) => min(variabile, 0, { message: "L'importo non può essere negativo" }),
+  );
+  applyWhen(
+    path.retribuzioneVariabileUtileTfr,
+    ({ valueOf }) =>
+      valueOf(path.tipoContratto) !== 'borsaDiStudio' && valueOf(path.retribuzioneVariabile) > 0,
+    (quota) => {
+      min(quota, 0, { message: "L'importo non può essere negativo" });
+      max(quota, ({ valueOf }) => valueOf(path.retribuzioneVariabile), {
+        message: 'La quota supera la retribuzione variabile',
+      });
+    },
+  );
   validate(path.giorniLavorati, ({ value }) => {
     const v = value();
     if (v !== 0 && (v < 1 || v > 365)) {
@@ -1056,6 +1076,12 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
     comune: model.comune.toUpperCase(),
 
     // Optional fields
+    ...(model.retribuzioneVariabile > 0 && {
+      retribuzioneVariabile: model.retribuzioneVariabile,
+      ...(model.retribuzioneVariabileUtileTfr > 0 && {
+        retribuzioneVariabileUtileTfr: model.retribuzioneVariabileUtileTfr,
+      }),
+    }),
     ...(model.giorniLavorati > 0 && { giorniLavorati: model.giorniLavorati }),
     ...(model.aziendaConCigs && { aziendaConCigs: true }),
     ...(!model.iscrittoPost1996 && { iscrittoPost1996: false }),

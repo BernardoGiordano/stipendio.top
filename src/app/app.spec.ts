@@ -59,6 +59,46 @@ describe('App form memory', () => {
     expect(render().app.formModel().ral).toBe(RAL_ESEMPIO);
   });
 
+  it('edits and shares variable pay with a separate annual breakdown', () => {
+    openSharedLink(35_000);
+    const { fixture, app } = render();
+    const page: HTMLElement = fixture.nativeElement;
+    const enter = (label: string, value: string) => {
+      const field = [...page.querySelectorAll('label')].find(
+        (element) => element.textContent.trim() === label,
+      );
+      const control = field!.control as HTMLInputElement;
+      control.value = value;
+      control.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const fisso = app.calculationResult()!;
+    expect(app.formModel().retribuzioneVariabile).toBe(0);
+
+    enter('Retribuzione variabile', '5000.50');
+    enter('Quota utile al TFR', '5001');
+    expect(app.calculationResult()).toBeNull();
+
+    enter('Quota utile al TFR', '1000.25');
+    const result = app.calculationResult()!;
+    expect(result.retribuzioneVariabile).toMatchObject({ lordo: 5000.5, quotaUtileTfr: 1000.25 });
+    expect(result.nettoMensile).toBe(fisso.nettoMensile);
+    expect(result.nettoAnnuo).toBeGreaterThan(fisso.nettoAnnuo);
+    expect(page.querySelector('app-results')?.textContent).toContain(
+      'Effetto netto stimato della retribuzione variabile',
+    );
+
+    const share = TestBed.inject(FormStateShare);
+    const encoded = share.serializeFormState(app.formModel());
+    expect(share.mergeWithDefaults(share.deserializeFormState(encoded)!)).toMatchObject({
+      retribuzioneVariabile: 5000.5,
+      retribuzioneVariabileUtileTfr: 1000.25,
+    });
+
+    enter('Retribuzione variabile', '');
+    expect(app.calculationResult()).toEqual(fisso);
+  });
+
   it('restores the maternity fields from a shared link and recalculates when toggled', () => {
     const share = TestBed.inject(FormStateShare);
     const model = createDefaultFormModel();
