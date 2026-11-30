@@ -46,7 +46,7 @@ describe('Agevolazioni per le lavoratrici madri', () => {
   const bonusMamme = (result: OutputCalcoloStipendio) =>
     result.ripartizione.entrate.find((voce) => voce.descrizione === VOCE_BONUS_MAMME);
 
-  it.each([2024, 2025, 2026] as const)(
+  it.each([2025, 2026] as const)(
     'applica il tetto annuo nel %i, aumenta l’imponibile IRPEF e conserva il costo aziendale',
     (annoFiscale) => {
       const input = { ...baseInput, annoFiscale, ral: 45_000 };
@@ -140,6 +140,19 @@ describe('Agevolazioni per le lavoratrici madri', () => {
     expect(
       bonusMamme(calc.calcolaStipendioNetto({ ...input, premioRisultato: { importo: 500 } })),
     ).toBeUndefined();
+  });
+
+  it('esclude dalla soglia le somme esenti, come i buoni pasto', () => {
+    const result = calc.calcolaStipendioNetto({
+      ...baseInput,
+      ral: 43_000,
+      benefitNonTassati: { buoniPasto: 1_760, buoniPastoElettronici: true },
+      lavoratriceMadre: dueFigli,
+    });
+
+    // 43.000 − 9,19% = 39.048,30. I 1.760 € di buoni pasto (8 € × 220 giorni) sono esenti.
+    expect(result.benefitNonTassati.buoniPastoEsenti).toBe(1_760);
+    expect(bonusMamme(result)?.importo).toBe(720);
   });
 
   it('riconosce il bonus con tre figli e un contratto a tempo determinato', () => {
@@ -4850,7 +4863,6 @@ describe('Limiti alle detrazioni per oneri', () => {
   });
 
   it.each([
-    [2024, 1_900 * (35 / 120)],
     [2025, 760 * (35 / 120)],
     [2026, 0],
   ] as const)('rispetta la decorrenza delle riduzioni nel %d', (annoFiscale, attesa) => {

@@ -155,7 +155,7 @@ export interface PremioRisultato {
 }
 
 /** Anno fiscale di riferimento */
-export type AnnoFiscale = 2024 | 2025 | 2026;
+export type AnnoFiscale = 2025 | 2026;
 
 /** Fondi contrattuali selezionabili. Ogni id è anche il flag di input che seleziona il fondo */
 export type FondoContrattualeId =
