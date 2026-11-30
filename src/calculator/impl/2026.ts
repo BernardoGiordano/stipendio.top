@@ -623,16 +623,22 @@ function calcolaIrpefLorda(imponibile: number): DettaglioIrpef {
 function calcolaDetrazioniLavoroDipendente(
   redditoComplessivo: number,
   giorniLavorati: number,
-  tipoContratto: TipoContratto,
+  haRapportiATermine: boolean,
+  ragguagliaMinimo: boolean,
 ): DettaglioDetrazioniLavoro {
   const params = DETRAZIONI_LAVORO_DIPENDENTE;
+  const coefficienteGiorni = giorniLavorati / 365;
   let detrazioneTeorica = 0;
+  let minimo = 0;
 
   if (redditoComplessivo <= 15_000) {
     detrazioneTeorica = params.importoFissoBase;
-    const minimo =
-      tipoContratto === 'determinato' ? params.minimoDeterminato : params.minimoIndeterminato;
-    detrazioneTeorica = Math.max(detrazioneTeorica, minimo);
+    if (giorniLavorati > 0) {
+      // Nel calcolo annuo basta un rapporto a termine per applicare il minimo di €1.380.
+      // Il sostituto può invece ragguagliare il minimo al periodo di lavoro (Circ. AdE 15/E/2007, § 2.3).
+      minimo = haRapportiATermine ? params.minimoDeterminato : params.minimoIndeterminato;
+      if (ragguagliaMinimo) minimo *= coefficienteGiorni;
+    }
   } else if (redditoComplessivo <= 28_000) {
     const coefficiente = (28_000 - redditoComplessivo) / 13_000;
     detrazioneTeorica = params.baseDetrazione + params.coefficienteFascia2 * coefficiente;
@@ -650,13 +656,14 @@ function calcolaDetrazioniLavoroDipendente(
 
   // La maggiorazione di €65 spetta per intero, senza ragguaglio al periodo di lavoro
   // (Circ. AdE 4/E/2022, par. 1.2)
-  const coefficienteGiorni = giorniLavorati / 365;
-  const detrazioneEffettiva = detrazioneTeorica * coefficienteGiorni + maggiorazione;
+  const detrazioneEffettiva =
+    Math.max(detrazioneTeorica * coefficienteGiorni, minimo) + maggiorazione;
 
   return {
     detrazioneTeorica,
     maggiorazione,
     coefficienteGiorni,
+    ...(minimo > 0 && { minimo }),
     detrazioneEffettiva,
   };
 }
@@ -861,12 +868,13 @@ function calcolaTrattamentoIntegrativo(
   }
 
   if (redditoComplessivo <= params.sogliaPiena) {
-    // Capienza: imposta lorda sui soli redditi di lavoro dipendente e assimilati oltre la
-    // detrazione art. 13, c. 1, TUIR meno €75, entrambi rapportati al periodo di lavoro
-    // (art. 1, c. 1, D.L. 3/2020)
-    const sogliaCapienza =
-      detrazioniLavoro.detrazioneEffettiva -
-      params.clausolaSalvaguardia * detrazioniLavoro.coefficienteGiorni;
+    // La riduzione di €75 si applica all'importo base, prima del confronto con i minimi
+    // (Circ. AdE 2/E/2024, § 1.3).
+    const sogliaCapienza = Math.max(
+      (detrazioniLavoro.detrazioneTeorica - params.clausolaSalvaguardia) *
+        detrazioniLavoro.coefficienteGiorni,
+      detrazioniLavoro.minimo ?? 0,
+    );
 
     if (irpefLordaRedditiLavoro > sogliaCapienza) {
       // L'importo è rapportato al periodo di lavoro (art. 1, c. 1, D.L. 3/2020)
@@ -1336,10 +1344,12 @@ interface ContestoImposte {
   regimeImpatriatiMinorenni: boolean;
   borsaDiStudio: BorsaDiStudio | undefined;
   altriRedditi: number;
+  altriRapporti: InputCalcoloStipendio['altriRapporti'];
   altreDetrazioni: number;
   oneriDetraibili: NonNullable<InputCalcoloStipendio['oneriDetraibili']>;
   giorniLavorati: number;
   tipoContratto: TipoContratto;
+  ragguagliaMinimoDetrazioneLavoro: boolean;
   coniuge: ConiugeACarico | undefined;
   figli: FiglioACarico[] | undefined;
   ascendenti: AscendenteACarico[] | undefined;
@@ -1374,8 +1384,10 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     regimeImpatriati,
     regimeImpatriatiMinorenni,
     altriRedditi,
+    altriRapporti,
     giorniLavorati,
     tipoContratto,
+    ragguagliaMinimoDetrazioneLavoro,
     coniuge,
     figli,
     ascendenti,
@@ -1401,7 +1413,9 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
   // INPS Gestione Separata 35,03%, 1/3 a carico borsista, cumulo IRPEF
   const borsaCalcolo = calcolaBorsaDiStudio(ctx.borsaDiStudio);
 
-  const redditoComplessivo = redditoLavoroDipendente + altriRedditi + borsaCalcolo.imponibileBorsa;
+  const redditoLavoroComplessivo =
+    redditoLavoroDipendente + (altriRapporti?.redditoImponibile ?? 0);
+  const redditoComplessivo = redditoLavoroComplessivo + altriRedditi + borsaCalcolo.imponibileBorsa;
   // L. 197/2022, art. 1, c. 59: le mance detassate rilevano per detrazioni e benefici.
   const redditoPerDetrazioni = redditoComplessivo + manceAgevolate;
 
@@ -1411,8 +1425,9 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
   // 9. CALCOLO DETRAZIONI LAVORO DIPENDENTE
   const detrazioniLavoro = calcolaDetrazioniLavoroDipendente(
     redditoPerDetrazioni,
-    giorniLavorati,
-    tipoContratto,
+    Math.min(365, giorniLavorati + (altriRapporti?.giorniAggiuntivi ?? 0)),
+    tipoContratto === 'determinato' || altriRapporti?.aTempoDeterminato === true,
+    ragguagliaMinimoDetrazioneLavoro,
   );
 
   // 10. CALCOLO DETRAZIONI CARICHI FAMILIARI
@@ -1439,7 +1454,7 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
   // 11. CALCOLO CUNEO FISCALE
   const cuneoFiscale = calcolaCuneoFiscale(
     redditoPerDetrazioni,
-    redditoLavoroDipendente + manceAgevolate,
+    redditoLavoroComplessivo + manceAgevolate,
     detrazioniLavoro.coefficienteGiorni,
     importoEsenteRegime,
   );
@@ -1461,7 +1476,7 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
   // La capienza usa l'imposta lorda sui soli redditi di lavoro dipendente e assimilati
   // (artt. 49 e 50 TUIR, inclusa la borsa di studio, art. 50, c. 1, lett. c).
   const irpefLordaRedditiLavoro = calcolaIrpefLorda(
-    redditoLavoroDipendente +
+    redditoLavoroComplessivo +
       borsaCalcolo.imponibileBorsa +
       manceAgevolate +
       imponibileSostitutivaRetribuzione,
@@ -1677,6 +1692,7 @@ export class Calculator2026 implements StipendioCalculator {
       mensilita,
       giorniLavorati = 365,
       tipoContratto,
+      ragguagliaMinimoDetrazioneLavoro = false,
       aziendaConCigs = false,
       iscrittoPost1996 = true,
       regione,
@@ -1697,6 +1713,7 @@ export class Calculator2026 implements StipendioCalculator {
       regimeImpatriati,
       regimeImpatriatiMinorenni = false,
       borsaDiStudio: borsaDiStudioInput,
+      altriRapporti,
     } = input;
     const retribuzioneVariabile = Number.isFinite(variabileInput) ? Math.max(0, variabileInput) : 0;
     const quotaUtileTfr = Number.isFinite(quotaTfrInput)
@@ -1899,10 +1916,13 @@ export class Calculator2026 implements StipendioCalculator {
       regimeImpatriatiMinorenni,
       borsaDiStudio: borsaDiStudioInput,
       altriRedditi,
+      altriRapporti:
+        altriRapporti && altriRapporti.redditoImponibile > 0 ? altriRapporti : undefined,
       altreDetrazioni,
       oneriDetraibili,
       giorniLavorati,
       tipoContratto,
+      ragguagliaMinimoDetrazioneLavoro,
       coniuge,
       figli,
       ascendenti,

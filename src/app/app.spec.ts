@@ -59,6 +59,47 @@ describe('App form memory', () => {
     expect(render().app.formModel().ral).toBe(RAL_ESEMPIO);
   });
 
+  it('uses the annual deduction for a short job and lets the user estimate payroll proration', () => {
+    const share = TestBed.inject(FormStateShare);
+    const encoded = share.serializeFormState({
+      ...createDefaultFormModel(),
+      annoFiscale: '2026',
+      ral: 4_000,
+      giorniLavorati: 90,
+      altriRapporti: { redditoImponibile: 3_000, giorniAggiuntivi: 60, aTempoDeterminato: true },
+    });
+    window.history.replaceState({}, '', `/?s=${encoded}`);
+    const { fixture, app } = render();
+    const page: HTMLElement = fixture.nativeElement;
+    const control = (label: string) =>
+      [...page.querySelectorAll('label')].find((element) => element.textContent.trim() === label)!
+        .control as HTMLInputElement;
+
+    expect(app.calculationResult()?.detrazioniLavoro.detrazioneEffettiva).toBe(1_380);
+    expect(page.querySelector('app-results')?.textContent).toContain(
+      'Lavoro dipendente (minimo annuo)',
+    );
+
+    const giorni = control('Giorni aggiuntivi');
+    giorni.value = '276';
+    giorni.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(app.calculationResult()).toBeNull();
+
+    giorni.value = '60';
+    giorni.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    control('Ragguaglia il minimo della detrazione come in busta paga').click();
+    fixture.detectChanges();
+    expect(app.calculationResult()?.detrazioniLavoro.detrazioneEffettiva).toBeCloseTo(803.42, 2);
+
+    const condiviso = share.deserializeFormState(share.serializeFormState(app.formModel()));
+    expect(share.mergeWithDefaults(condiviso!)).toMatchObject({
+      ragguagliaMinimoDetrazioneLavoro: true,
+      altriRapporti: { redditoImponibile: 3_000, giorniAggiuntivi: 60, aTempoDeterminato: true },
+    });
+  });
+
   it('edits and shares variable pay with a separate annual breakdown', () => {
     openSharedLink(35_000);
     const { fixture, app } = render();

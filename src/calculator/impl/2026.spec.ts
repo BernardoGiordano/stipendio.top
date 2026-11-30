@@ -2541,23 +2541,106 @@ describe('Detrazioni lavoro dipendente', () => {
     expect(result.detrazioniLavoro.detrazioneTeorica).toBe(1_955);
   });
 
-  it('reddito ≤ 15k, determinato: minimo €1.380', () => {
-    // Con RAL molto bassa, la detrazione potrebbe scendere, ma il minimo è €1.380
+  it.each([
+    { tipoContratto: 'determinato', minimo: 1_380 },
+    { tipoContratto: 'indeterminato', minimo: 690 },
+    { tipoContratto: 'apprendistato', minimo: 690 },
+  ] as const)(
+    '90 giorni, $tipoContratto: minimo annuo di €$minimo',
+    ({ tipoContratto, minimo }) => {
+      const result = calc.calcolaStipendioNetto({
+        ...baseInput,
+        ral: 7_000,
+        tipoContratto,
+        giorniLavorati: 90,
+      });
+      expect(result.detrazioniLavoro.detrazioneTeorica).toBe(1_955);
+      expect(result.detrazioniLavoro.detrazioneEffettiva).toBe(minimo);
+      expect(result.irpefFinale).toBeCloseTo(result.irpef.irpefLorda - minimo, 2);
+    },
+  );
+
+  it('tempo determinato per 90 giorni: il sostituto ragguaglia anche il minimo', () => {
+    const input = {
+      ...baseInput,
+      ral: 7_000,
+      giorniLavorati: 90,
+      tipoContratto: 'determinato',
+    } as const;
+    const annuo = calc.calcolaStipendioNetto(input);
+    const result = calc.calcolaStipendioNetto({
+      ...input,
+      ragguagliaMinimoDetrazioneLavoro: true,
+    });
+    expect(result.detrazioniLavoro.detrazioneEffettiva).toBeCloseTo(482.05, 2);
+    expect(result.irpefFinale - annuo.irpefFinale).toBeCloseTo(1_380 - 482.05, 2);
+    expect(result.bustePaga.ordinaria.irpef).toBeGreaterThan(annuo.bustePaga.ordinaria.irpef);
+  });
+
+  it('la detrazione si usa fino a capienza dell’IRPEF lorda', () => {
+    const result = calc.calcolaStipendioNetto({
+      ...baseInput,
+      ral: 2_000,
+      giorniLavorati: 90,
+      tipoContratto: 'determinato',
+    });
+    expect(result.detrazioniLavoro.detrazioneEffettiva).toBe(1_380);
+    expect(result.irpef.irpefLorda).toBeCloseTo(417.73, 2);
+    expect(result.irpefFinale).toBe(0);
+    expect(result.addizionali.totaleAddizionali).toBe(0);
+    expect(result.trattamentoIntegrativo.importo).toBe(0);
+  });
+
+  it('a €15.000 spetta il minimo; oltre la soglia si usa il ragguaglio ordinario', () => {
+    const input = {
+      ...baseInput,
+      ral: 10_000,
+      giorniLavorati: 90,
+      tipoContratto: 'determinato',
+    } as const;
+    const alLimite = calc.calcolaStipendioNetto({ ...input, altriRedditi: 5_919 });
+    const oltreLimite = calc.calcolaStipendioNetto({ ...input, altriRedditi: 5_919.01 });
+
+    expect(alLimite.irpef.imponibileIrpef).toBe(15_000);
+    expect(alLimite.detrazioniLavoro.detrazioneEffettiva).toBe(1_380);
+    expect(oltreLimite.detrazioniLavoro.minimo).toBeUndefined();
+    expect(oltreLimite.detrazioniLavoro.detrazioneEffettiva).toBeCloseTo(764.38, 2);
+  });
+
+  it.each([
+    { aTempoDeterminato: true, giorniAggiuntivi: 60, detrazione: 1_380 },
+    { aTempoDeterminato: false, giorniAggiuntivi: 60, detrazione: 803.42 },
+    { aTempoDeterminato: true, giorniAggiuntivi: 0, detrazione: 1_380 },
+    { aTempoDeterminato: true, giorniAggiuntivi: 180, detrazione: 1_446.16 },
+  ])(
+    'cumula i redditi e $giorniAggiuntivi giorni distinti (altro rapporto a termine: $aTempoDeterminato)',
+    ({ aTempoDeterminato, giorniAggiuntivi, detrazione }) => {
+      const result = calc.calcolaStipendioNetto({
+        ...baseInput,
+        ral: 4_000,
+        giorniLavorati: 90,
+        altriRapporti: { redditoImponibile: 3_000, aTempoDeterminato, giorniAggiuntivi },
+      });
+
+      expect(result.contributiInps.totaleContributi).toBeCloseTo(367.6, 2);
+      expect(result.irpef.imponibileIrpef).toBeCloseTo(6_632.4, 2);
+      expect(result.detrazioniLavoro.coefficienteGiorni).toBe((90 + giorniAggiuntivi) / 365);
+      expect(result.detrazioniLavoro.detrazioneEffettiva).toBeCloseTo(detrazione, 2);
+      expect(result.trattamentoIntegrativo.importo).toBeCloseTo(
+        (1_200 * (90 + giorniAggiuntivi)) / 365,
+      );
+    },
+  );
+
+  it('applica il minimo una sola volta con due rapporti a termine', () => {
     const result = calc.calcolaStipendioNetto({
       ...baseInput,
       ral: 5_000,
       tipoContratto: 'determinato',
+      giorniLavorati: 90,
+      altriRapporti: { redditoImponibile: 3_000, aTempoDeterminato: true, giorniAggiuntivi: 90 },
     });
-    expect(result.detrazioniLavoro.detrazioneTeorica).toBeGreaterThanOrEqual(1_380);
-  });
-
-  it('reddito ≤ 15k, indeterminato: minimo €690', () => {
-    const result = calc.calcolaStipendioNetto({
-      ...baseInput,
-      ral: 5_000,
-      tipoContratto: 'indeterminato',
-    });
-    expect(result.detrazioniLavoro.detrazioneTeorica).toBeGreaterThanOrEqual(690);
+    expect(result.detrazioniLavoro.detrazioneEffettiva).toBe(1_380);
   });
 
   it('reddito 15k-28k: formula con coefficiente', () => {
@@ -3239,6 +3322,22 @@ describe('Trattamento integrativo con regime impatriati', () => {
 });
 
 describe('Trattamento integrativo', () => {
+  it('la riduzione di €75 si applica alla base e rispetta il minimo di €1.380', () => {
+    const input = { ...baseInput, ral: 6_550, tipoContratto: 'determinato' } as const;
+    for (const giorniLavorati of [90, 265]) {
+      const result = calc.calcolaStipendioNetto({ ...input, giorniLavorati });
+      expect(result.irpef.irpefLorda).toBeGreaterThan(1_380 - (75 * giorniLavorati) / 365);
+      expect(result.irpef.irpefLorda).toBeLessThan(1_380);
+      expect(result.trattamentoIntegrativo.spetta).toBe(false);
+    }
+    const inBusta = calc.calcolaStipendioNetto({
+      ...input,
+      giorniLavorati: 90,
+      ragguagliaMinimoDetrazioneLavoro: true,
+    });
+    expect(inBusta.trattamentoIntegrativo.importo).toBeCloseTo(1_200 * (90 / 365));
+  });
+
   it('reddito ≤ 15k con IRPEF sufficiente (capienza): spetta €1.200 pieno', () => {
     const result = calc.calcolaStipendioNetto({
       ...baseInput,

@@ -234,6 +234,7 @@ export interface StipendioFormModel extends Record<FondoContrattualeId, boolean>
   retribuzioneVariabile: number;
   retribuzioneVariabileUtileTfr: number;
   giorniLavorati: number;
+  ragguagliaMinimoDetrazioneLavoro: boolean;
   aziendaConCigs: boolean;
   iscrittoPost1996: boolean;
   altriRedditi: number;
@@ -246,6 +247,7 @@ export interface StipendioFormModel extends Record<FondoContrattualeId, boolean>
   altraCoperturaPensionistica: boolean;
 
   // Optional nested objects
+  altriRapporti: Required<NonNullable<InputCalcoloStipendio['altriRapporti']>>;
   borsaDiStudio: BorsaDiStudioFormModel;
   premioRisultato: PremioRisultatoFormModel;
   componentiSostitutive: ComponentiSostitutiveFormModel;
@@ -448,9 +450,11 @@ export function createDefaultFormModel(): StipendioFormModel {
     retribuzioneVariabile: 0,
     retribuzioneVariabileUtileTfr: 0,
     giorniLavorati: 365,
+    ragguagliaMinimoDetrazioneLavoro: false,
     aziendaConCigs: false,
     iscrittoPost1996: true,
     altriRedditi: 0,
+    altriRapporti: { redditoImponibile: 0, giorniAggiuntivi: 0, aTempoDeterminato: false },
     altriRedditiSogliaAddizionale: 0,
     contribuenteDisabile: false,
     altreDetrazioni: 0,
@@ -754,6 +758,29 @@ export const stipendioFormSchema = schema<StipendioFormModel>((path) => {
   });
 
   min(path.altriRedditi, 0, { message: 'Valore non valido' });
+  applyWhen(
+    path.altriRapporti.redditoImponibile,
+    ({ valueOf }) => valueOf(path.tipoContratto) !== 'borsaDiStudio',
+    (reddito) => min(reddito, 0, { message: 'Valore non valido' }),
+  );
+  applyWhen(
+    path.altriRapporti.giorniAggiuntivi,
+    ({ valueOf }) =>
+      valueOf(path.tipoContratto) !== 'borsaDiStudio' &&
+      valueOf(path.altriRapporti.redditoImponibile) > 0,
+    (giorni) => {
+      min(giorni, 0, { message: 'Valore non valido' });
+      max(giorni, ({ valueOf }) => 365 - (valueOf(path.giorniLavorati) || 365), {
+        message: 'Il totale dei giorni supera 365',
+      });
+      validate(giorni, ({ value }) => {
+        const v = value();
+        return v && !Number.isInteger(v)
+          ? { kind: 'integer', message: 'Inserisci un numero intero di giorni' }
+          : null;
+      });
+    },
+  );
   min(path.altriRedditiSogliaAddizionale, 0, { message: 'Valore non valido' });
   min(path.altreDetrazioni, 0, { message: 'Valore non valido' });
 
@@ -1162,9 +1189,19 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
       }),
     }),
     ...(model.giorniLavorati > 0 && { giorniLavorati: model.giorniLavorati }),
+    ...(model.ragguagliaMinimoDetrazioneLavoro && { ragguagliaMinimoDetrazioneLavoro: true }),
     ...(model.aziendaConCigs && { aziendaConCigs: true }),
     ...(!model.iscrittoPost1996 && { iscrittoPost1996: false }),
     ...(model.altriRedditi > 0 && { altriRedditi: model.altriRedditi }),
+    ...(model.altriRapporti.redditoImponibile > 0 && {
+      altriRapporti: {
+        redditoImponibile: model.altriRapporti.redditoImponibile,
+        ...(model.altriRapporti.giorniAggiuntivi > 0 && {
+          giorniAggiuntivi: model.altriRapporti.giorniAggiuntivi,
+        }),
+        ...(model.altriRapporti.aTempoDeterminato && { aTempoDeterminato: true }),
+      },
+    }),
     ...(model.altriRedditiSogliaAddizionale > 0 && {
       altriRedditiSogliaAddizionale: model.altriRedditiSogliaAddizionale,
     }),

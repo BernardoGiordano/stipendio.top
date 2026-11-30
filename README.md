@@ -181,14 +181,18 @@ Se RC > €50.000:
 
 | Fascia di Reddito | Formula                                      |
 | ----------------- | -------------------------------------------- |
-| ≤ €15.000         | €1.955 (min €690 T.I. / €1.380 T.D.)         |
+| ≤ €15.000         | €1.955                                       |
 | €15.001 − €28.000 | €1.910 + €1.190 × [(€28.000 − RC) / €13.000] |
 | €28.001 − €50.000 | €1.910 × [(€50.000 − RC) / €22.000]          |
 | > €50.000         | €0                                           |
 
 **Maggiorazione:** +€65 per redditi tra €25.001 e €35.000, non rapportata al periodo di lavoro (Circ. AdE 4/E/2022, par. 1.2)
 
-**Rapporto ai giorni:** `Detrazione Effettiva = Detrazione × (Giorni Lavorati / 365) + Maggiorazione`
+Nel calcolo annuo la detrazione è il maggiore tra l'importo ragguagliato ai giorni (`Detrazione × Giorni lavorati / 365`) e il minimo applicabile, con l'eventuale maggiorazione. Fino a €15.000 di reddito complessivo il minimo è €1.380 se almeno un rapporto è a tempo determinato e €690 negli altri casi. La detrazione riduce l'IRPEF fino a capienza dell'imposta lorda. [Art. 13, comma 1, TUIR](https://www.normattiva.it/atto/caricaDettaglioAtto?atto.articolo.numero=13&atto.codiceRedazionale=086U0917&atto.dataPubblicazioneGazzetta=1986-12-31)
+
+Per stimare le ritenute di un rapporto breve, usa i dati a disposizione del datore e attiva **Ragguaglia il minimo della detrazione come in busta paga** se il datore applica il minimo in proporzione ai giorni. Per 90 giorni a termine e un reddito complessivo fino a €15.000, la detrazione ragguagliata è €482,05. Il minimo intero di €1.380 può essere riconosciuto in busta se dichiari di avere solo il reddito erogato dal datore, in conguaglio su richiesta oppure in dichiarazione, secondo i dati disponibili e la capienza. [Agenzia delle Entrate, Circolare 15/E/2007, § 2.3](https://def.finanze.it/DocTribFrontend/getPrassiDetail.do?id=%7BD20F6A55-3E47-44DC-A55F-A88025D3249C%7D)
+
+Per il calcolo fiscale con più rapporti, indica il loro imponibile in **Redditi di altri rapporti di lavoro** e segnala se almeno uno è a termine. In **Giorni aggiuntivi** conta i giorni utili alla detrazione che si aggiungono a quelli del rapporto principale. Ogni giorno di sovrapposizione conta una volta sola, fino a 365 giorni complessivi. Le imposte sono calcolate sul reddito complessivo e la stima dello stipendio usa la retribuzione e i contributi del rapporto principale. [Agenzia delle Entrate, Istruzioni di liquidazione del 730/2025, § 18.9.1](https://www.fiscoetasse.com/files/19794/allegato-c-circolare-liquidazione-730-2025.pdf#page=314) · [Agenzia delle Entrate, Lavoro dipendente e pensioni](https://infoprecompilata.agenziaentrate.gov.it/portale/semplificata-mod-lavoro-dipendente-e-pensioni)
 
 ##### 3.2 Detrazioni Carichi Familiari
 
@@ -285,13 +289,13 @@ Ex "Bonus Renzi" - Importo massimo: **€1.200/anno** (€100/mese)
 
 ##### Condizioni di Spettanza
 
-| Fascia di Reddito | Condizione                              | Importo                |
-| ----------------- | --------------------------------------- | ---------------------- |
-| ≤ €15.000         | IRPEF Lorda > (Detrazione art.13 − €75) | €1.200                 |
-| €15.001 − €28.000 | Detrazioni > IRPEF Lorda                | MIN(€1.200, Eccedenza) |
-| > €28.000         | —                                       | Non spetta             |
+| Fascia di Reddito | Condizione                                 | Importo                |
+| ----------------- | ------------------------------------------ | ---------------------- |
+| ≤ €15.000         | IRPEF lorda da lavoro > soglia di capienza | Fino a €1.200          |
+| €15.001 − €28.000 | Detrazioni > IRPEF Lorda                   | MIN(€1.200, Eccedenza) |
+| > €28.000         | —                                          | Non spetta             |
 
-Nella fascia ≤ €15.000 l'IRPEF lorda è calcolata sui soli redditi di lavoro dipendente e assimilati (artt. 49 e 50 TUIR), e sia l'importo di €1.200 sia i €75 sono rapportati al periodo di lavoro (art. 1, c. 1, D.L. 3/2020): `Importo = €1.200 × (Giorni Lavorati / 365)`. Nella fascia €15.001 − €28.000 si usa l'IRPEF lorda ordinaria (art. 1, c. 1-bis).
+Nella fascia fino a €15.000 l'IRPEF lorda è calcolata sui soli redditi di lavoro dipendente e assimilati. La soglia di capienza è il maggiore tra `(€1.955 − €75) × Giorni Lavorati / 365` e il minimo applicabile. Se l'IRPEF lorda da lavoro supera la soglia, l'importo spettante è `€1.200 × Giorni Lavorati / 365`. Nella fascia da €15.001 a €28.000 si usa l'IRPEF lorda ordinaria. [D.L. 3/2020, art. 1](https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legge:2020-02-05;3~art1) · [Agenzia delle Entrate, Circolare 2/E/2024, § 1.3](https://def.finanze.it/DocTribFrontend/getPrassiDetail.do?id=%7B23D0BF97-6D5F-4E15-94C6-1ACE353AED90%7D)
 
 ---
 

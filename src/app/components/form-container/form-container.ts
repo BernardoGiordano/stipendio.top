@@ -176,6 +176,7 @@ export class FormContainer {
     const m = this.formModel()();
     return (
       m.altriRedditi > 0 ||
+      m.altriRapporti.redditoImponibile > 0 ||
       m.altreDetrazioni > 0 ||
       m.altriRedditiSogliaAddizionale > 0 ||
       m.oneriDetraibili.some((onere) => onere.spesa > 0)
@@ -325,6 +326,9 @@ export class FormContainer {
     return {
       altriRedditi: [
         m.altriRedditi > 0 ? `+ ${eur(m.altriRedditi)} redditi` : '',
+        m.altriRapporti.redditoImponibile > 0
+          ? `${eur(m.altriRapporti.redditoImponibile)} da altri rapporti`
+          : '',
         m.altriRedditiSogliaAddizionale > 0
           ? `${eur(m.altriRedditiSogliaAddizionale)} a imposta sostitutiva`
           : '',

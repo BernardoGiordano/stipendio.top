@@ -410,6 +410,9 @@ export interface InputCalcoloStipendio extends Partial<Record<FondoContrattualeI
   /** Giorni lavorati nell'anno (default 365) */
   giorniLavorati?: number;
 
+  /** Ragguaglia il minimo al periodo di lavoro per stimare le ritenute del sostituto */
+  ragguagliaMinimoDetrazioneLavoro?: boolean;
+
   /** Tipo di contratto */
   tipoContratto: TipoContratto;
 
@@ -442,6 +445,13 @@ export interface InputCalcoloStipendio extends Partial<Record<FondoContrattualeI
 
   /** Altri redditi concorrenti al reddito complessivo (es. redditi fondiari) */
   altriRedditi?: number;
+  /** Dati degli altri rapporti di lavoro per il calcolo fiscale complessivo */
+  altriRapporti?: {
+    redditoImponibile: number;
+    /** Giorni che si aggiungono a quelli del rapporto principale, senza sovrapposizioni */
+    giorniAggiuntivi?: number;
+    aTempoDeterminato?: boolean;
+  };
   /** Redditi sostitutivi rilevanti per i limiti delle detrazioni per oneri e delle agevolazioni regionali */
   altriRedditiSogliaAddizionale?: number;
   /** Contribuente con disabilità (art. 3, L. 104/1992): aliquota agevolata dell'addizionale regionale in Veneto */
@@ -607,7 +617,9 @@ export interface DettaglioDetrazioniLavoro {
   maggiorazione: number;
   /** Coefficiente giorni lavorati */
   coefficienteGiorni: number;
-  /** Detrazione effettiva (rapportata ai giorni) */
+  /** Minimo applicabile, intero o ragguagliato a seconda della simulazione */
+  minimo?: number;
+  /** Detrazione dopo il ragguaglio e il confronto con il minimo, prima della capienza IRPEF */
   detrazioneEffettiva: number;
 }
 

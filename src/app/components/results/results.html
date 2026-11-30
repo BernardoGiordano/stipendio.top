@@ -275,7 +275,11 @@
             @if (r.detrazioniLavoro.detrazioneEffettiva > 0) {
               <div
                 appLedgerRow
-                label="Lavoro dipendente"
+                [label]="
+                  r.detrazioniLavoro.minimo === r.detrazioniLavoro.detrazioneEffettiva
+                    ? 'Lavoro dipendente (minimo annuo)'
+                    : 'Lavoro dipendente'
+                "
                 [amount]="r.detrazioniLavoro.detrazioneEffettiva"
                 flow="in"
               ></div>
