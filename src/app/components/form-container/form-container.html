@@ -506,7 +506,7 @@
             >
             <app-field
               label="Età"
-              info="Detrazione IRPEF solo per figli 21-30 anni. Sotto i 21 anni spetta l'Assegno Unico INPS (non calcolato qui)."
+              info="La detrazione IRPEF spetta dai 21 ai 29 anni e dai 30 anni in caso di disabilità accertata. Per i figli sotto i 21 anni, l'Assegno Unico si richiede all'INPS."
               class="w-[72px]"
             >
               <input appControl type="number" [formField]="form.figli[$index].eta" />
@@ -534,7 +534,7 @@
 
             <app-check
               label="Disabile"
-              info="I figli disabili danno diritto alla detrazione fiscale a qualsiasi età, non solo tra 21 e 30 anni. In alcune regioni riducono anche l'addizionale regionale."
+              info="Per i figli con disabilità la detrazione IRPEF spetta dai 21 anni senza limite massimo di età. In alcune regioni la disabilità rileva anche per l'addizionale regionale."
               class="h-[34px]"
             >
               <input appControl type="checkbox" [formField]="form.figli[$index].disabile" />

@@ -2494,11 +2494,11 @@ describe('Detrazioni carichi familiari', () => {
       expect(result.detrazioniFamiliari.detrazioneFigli).toBeGreaterThan(0);
     });
 
-    it('figlio età 20 (<21, non disabile): NON ha diritto alla detrazione', () => {
+    it.each([false, true])('figlio di 20 anni (disabile: %s): detrazione zero', (disabile) => {
       const result = calc.calcolaStipendioNetto({
         ...baseInput,
         ral: 40_000,
-        figli: [{ eta: 20, disabile: false }],
+        figli: [{ eta: 20, disabile }],
       });
       expect(result.detrazioniFamiliari.numeroFigliConDetrazione).toBe(0);
       expect(result.detrazioniFamiliari.detrazioneFigli).toBe(0);
@@ -2511,16 +2511,6 @@ describe('Detrazioni carichi familiari', () => {
         figli: [{ eta: 31, disabile: false }],
       });
       expect(result.detrazioniFamiliari.numeroFigliConDetrazione).toBe(0);
-    });
-
-    it('figlio disabile di qualsiasi età: ha diritto alla detrazione', () => {
-      const result = calc.calcolaStipendioNetto({
-        ...baseInput,
-        ral: 40_000,
-        figli: [{ eta: 15, disabile: true }],
-      });
-      expect(result.detrazioniFamiliari.numeroFigliConDetrazione).toBe(1);
-      expect(result.detrazioniFamiliari.detrazioneFigli).toBeGreaterThan(0);
     });
 
     it('figlio con reddito troppo alto: nessuna detrazione', () => {
@@ -2593,60 +2583,75 @@ describe('Detrazioni carichi familiari', () => {
       expect(result.detrazioniFamiliari.detrazioneFigli).toBeCloseTo(attesa, 2);
     });
 
-    it('i figli minori di 21 anni contano nel coefficiente anche senza detrazione', () => {
-      const soloMaggiorenne = calc.calcolaStipendioNetto({
-        ...baseInput,
-        ral: 40_000,
-        figli: [{ eta: 25, disabile: false }],
-      });
-      const conMinore = calc.calcolaStipendioNetto({
-        ...baseInput,
-        ral: 40_000,
-        figli: [
-          { eta: 25, disabile: false },
-          { eta: 15, disabile: false },
-        ],
-      });
-      const reddito = conMinore.irpef.imponibileIrpef;
-      expect(conMinore.detrazioniFamiliari.numeroFigliConDetrazione).toBe(1);
-      expect(conMinore.detrazioniFamiliari.detrazioneFigli).toBeCloseTo(
-        950 * ((110_000 - reddito) / 110_000),
-        2,
-      );
-      expect(conMinore.detrazioniFamiliari.detrazioneFigli).toBeGreaterThan(
-        soloMaggiorenne.detrazioniFamiliari.detrazioneFigli,
-      );
-    });
-
-    it('figlio disabile: importo teorico maggiorato di €400 (€1.350)', () => {
+    it.each([
+      { caso: 'sotto i 21 anni', figlio: { eta: 18, disabile: false } },
+      { caso: 'sotto i 21 anni con disabilità', figlio: { eta: 20, disabile: true } },
+      { caso: 'dai 30 anni senza disabilità', figlio: { eta: 30, disabile: false } },
+      {
+        caso: 'con reddito oltre il limite',
+        figlio: { eta: 25, disabile: false, redditoAnnuo: 3_000 },
+      },
+      { caso: 'con zero mesi a carico', figlio: { eta: 25, disabile: false, mesiCarico: 0 } },
+    ])('il figlio $caso è escluso dal coefficiente della detrazione', ({ figlio }) => {
       const result = calc.calcolaStipendioNetto({
         ...baseInput,
         ral: 40_000,
-        figli: [{ eta: 25, disabile: true }],
+        figli: [{ eta: 25, disabile: false }, figlio],
       });
       const reddito = result.irpef.imponibileIrpef;
+      expect(result.detrazioniFamiliari.numeroFigliConDetrazione).toBe(1);
       expect(result.detrazioniFamiliari.detrazioneFigli).toBeCloseTo(
-        1_350 * ((95_000 - reddito) / 95_000),
+        950 * ((95_000 - reddito) / 95_000),
         2,
       );
     });
 
-    it('più di tre figli a carico: +€200 per ciascun figlio con detrazione', () => {
+    it.each([21, 30])('figlio con disabilità di %i anni: importo teorico di €950', (eta) => {
+      const result = calc.calcolaStipendioNetto({
+        ...baseInput,
+        ral: 40_000,
+        figli: [{ eta, disabile: true }],
+      });
+      const reddito = result.irpef.imponibileIrpef;
+      expect(result.detrazioniFamiliari.numeroFigliConDetrazione).toBe(1);
+      expect(result.detrazioniFamiliari.detrazioneFigli).toBeCloseTo(
+        950 * ((95_000 - reddito) / 95_000),
+        2,
+      );
+    });
+
+    it('più di tre figli con detrazione: €950 teorici per ciascuno', () => {
       const result = calc.calcolaStipendioNetto({
         ...baseInput,
         ral: 40_000,
         figli: [
           { eta: 25, disabile: false },
           { eta: 23, disabile: false },
-          { eta: 18, disabile: false },
-          { eta: 12, disabile: false },
+          { eta: 21, disabile: false },
+          { eta: 30, disabile: true },
         ],
       });
       const reddito = result.irpef.imponibileIrpef;
       const coefficiente = 95_000 + 15_000 * 3;
-      expect(result.detrazioniFamiliari.numeroFigliConDetrazione).toBe(2);
+      expect(result.detrazioniFamiliari.numeroFigliConDetrazione).toBe(4);
       expect(result.detrazioniFamiliari.detrazioneFigli).toBeCloseTo(
-        2 * 1_150 * ((coefficiente - reddito) / coefficiente),
+        4 * 950 * ((coefficiente - reddito) / coefficiente),
+        2,
+      );
+    });
+
+    it('il figlio con diritto per un mese conta nel coefficiente anche con quota zero', () => {
+      const result = calc.calcolaStipendioNetto({
+        ...baseInput,
+        ral: 40_000,
+        figli: [
+          { eta: 25, disabile: false },
+          { eta: 21, disabile: false, mesiCarico: 1, percentualeCarico: 0 },
+        ],
+      });
+      const reddito = result.irpef.imponibileIrpef;
+      expect(result.detrazioniFamiliari.detrazioneFigli).toBeCloseTo(
+        950 * ((110_000 - reddito) / 110_000),
         2,
       );
     });

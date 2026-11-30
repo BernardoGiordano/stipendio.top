@@ -146,8 +146,6 @@ const DETRAZIONI_FAMILIARI = {
   etaMassimaFigli: 30,
   etaMinimaFigli: 21,
   importoTeoricoFigli: 950,
-  maggiorazioneFiglioDisabile: 400,
-  maggiorazioneOltreTreFigli: 200,
   coefficienteBaseFigli: 95_000,
   incrementoPerFiglio: 15_000,
   importoTeoricoAltri: 750,
@@ -715,51 +713,36 @@ function isFiglioACarico(figlio: FiglioACarico): boolean {
 
 function calcolaDetrazioneFigli(
   redditoComplessivo: number,
-  figli?: FiglioACarico[],
+  figliACarico: FiglioACarico[],
 ): { detrazione: number; numeroFigli: number } {
-  if (!figli || figli.length === 0) {
-    return { detrazione: 0, numeroFigli: 0 };
-  }
-
   const params = DETRAZIONI_FAMILIARI;
 
-  // Il numero di figli a carico (art. 12, c. 1, lett. c, TUIR) determina il coefficiente e la
-  // maggiorazione oltre tre figli; vi rientrano anche i figli minori di 21 anni, per i quali la
-  // detrazione non spetta (Circ. AdE 4/E/2022, par. 1.1)
-  const figliACarico = figli.filter(isFiglioACarico);
-  const numeroFigliACarico = figliACarico.length;
-  if (numeroFigliACarico === 0) {
+  // Il coefficiente comune conta i figli che danno diritto alla detrazione per almeno un mese
+  // (art. 12, c. 1, lett. c, TUIR e circolare di liquidazione 730/2026, par. 19.7.1).
+  const figliConDetrazione = figliACarico.filter(
+    (figlio) =>
+      figlio.eta >= params.etaMinimaFigli &&
+      (figlio.eta < params.etaMassimaFigli || figlio.disabile) &&
+      (figlio.mesiCarico ?? 12) > 0,
+  );
+  const numeroFigli = figliConDetrazione.length;
+  if (numeroFigli === 0) {
     return { detrazione: 0, numeroFigli: 0 };
   }
 
-  // "L'importo di 95.000 euro è aumentato per tutti di 15.000 euro per ogni figlio successivo al primo"
   const coefficiente =
-    params.coefficienteBaseFigli + (numeroFigliACarico - 1) * params.incrementoPerFiglio;
+    params.coefficienteBaseFigli + (numeroFigli - 1) * params.incrementoPerFiglio;
   const rapporto = Math.max(0, (coefficiente - redditoComplessivo) / coefficiente);
-  const maggiorazioneOltreTreFigli = numeroFigliACarico > 3 ? params.maggiorazioneOltreTreFigli : 0;
+  const detrazioneAnnuaPerFiglio = params.importoTeoricoFigli * rapporto;
 
   let detrazioneTotale = 0;
-  let numeroFigliConDetrazione = 0;
-
-  for (const figlio of figliACarico) {
-    const haDetrazione =
-      figlio.disabile ||
-      (figlio.eta >= params.etaMinimaFigli && figlio.eta < params.etaMassimaFigli);
-
-    if (!haDetrazione) continue;
-
-    numeroFigliConDetrazione++;
+  for (const figlio of figliConDetrazione) {
     const percentuale = (figlio.percentualeCarico ?? 100) / 100;
-    const importoTeorico =
-      params.importoTeoricoFigli +
-      (figlio.disabile ? params.maggiorazioneFiglioDisabile : 0) +
-      maggiorazioneOltreTreFigli;
-
     detrazioneTotale +=
-      importoTeorico * rapporto * percentuale * coefficienteMesi(figlio.mesiCarico);
+      detrazioneAnnuaPerFiglio * percentuale * coefficienteMesi(figlio.mesiCarico);
   }
 
-  return { detrazione: detrazioneTotale, numeroFigli: numeroFigliConDetrazione };
+  return { detrazione: detrazioneTotale, numeroFigli };
 }
 
 function calcolaDetrazioneAscendenti(
@@ -1440,10 +1423,11 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
   );
 
   // 10. CALCOLO DETRAZIONI CARICHI FAMILIARI
+  const figliACarico = (figli ?? []).filter(isFiglioACarico);
   const detrazioneConiuge = calcolaDetrazioneConiuge(redditoComplessivo, coniuge);
   const { detrazione: detrazioneFigli, numeroFigli } = calcolaDetrazioneFigli(
     redditoComplessivo,
-    figli,
+    figliACarico,
   );
   const { detrazione: detrazioneAscendenti, numeroAscendenti } = calcolaDetrazioneAscendenti(
     redditoComplessivo,
@@ -1468,7 +1452,6 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
   );
 
   // 12. CALCOLO TOTALE DETRAZIONI
-  const figliACarico = (figli ?? []).filter(isFiglioACarico);
   const oneri = calcolaDetrazioniOneri(
     ctx.oneriDetraibili,
     redditoComplessivo + altriRedditiSogliaAddizionale,
