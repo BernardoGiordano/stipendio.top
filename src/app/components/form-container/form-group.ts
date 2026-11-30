@@ -14,10 +14,12 @@ import {
 } from '@angular/forms/signals';
 import {
   AnnoFiscale,
+  AssegnazioneAutoAziendale,
   AscendenteACarico,
   AutoAziendale,
   BenefitNonTassati,
   BorsaDiStudio,
+  CaricoRipartito,
   ConiugeACarico,
   DestinazioneTfr,
   DestinazioneTrasferta,
@@ -45,7 +47,11 @@ import {
   VittoAlloggioACarico,
 } from '../../../calculator/types';
 import { haAgevolazioneContribuenteDisabile } from '../../../calculator/addizionali/2026';
-import { conIndennitaTrasferta, regimeTrasfertista } from '../../../calculator/impl/2026';
+import {
+  autoInRegimeCO2,
+  conIndennitaTrasferta,
+  regimeTrasfertista,
+} from '../../../calculator/impl/2026';
 import { regoleComponentiSostitutive } from '../../../calculator/componenti-sostitutive';
 import {
   FONDI_CONTRATTUALI,
@@ -59,7 +65,9 @@ export interface AutoAziendaleFormModel {
   tipoAlimentazione: TipoAlimentazioneAuto;
   mesiUtilizzo: number;
   trattenutaDipendente: number;
-  assegnatoPre2025: boolean;
+  assegnazione: AssegnazioneAutoAziendale;
+  annoPrimaImmatricolazione: number;
+  accessoriNonInclusi: boolean;
   emissioniCO2: number;
 }
 
@@ -195,14 +203,25 @@ interface ComponentiSostitutiveFormModel {
   retribuzioneAgevolabileTurismo: number;
 }
 
-export interface ConiugeACaricoFormModel {
+interface CaricoRegionaleFormModel {
+  caricoRipartito: boolean;
+  /** Vuoto (NaN) finché non si conosce l'imponibile degli altri dichiaranti */
+  imponibileAltriDichiaranti: number;
+}
+
+interface AltroFamiliareDisabileFormModel extends CaricoRegionaleFormModel {
+  enabled: boolean;
+}
+
+export interface ConiugeACaricoFormModel extends CaricoRegionaleFormModel {
   enabled: boolean;
   redditoAnnuo: number;
   percentualeCarico: number;
   mesiCarico: number;
+  disabile: boolean;
 }
 
-export interface FiglioACaricoFormModel {
+export interface FiglioACaricoFormModel extends CaricoRegionaleFormModel {
   eta: number;
   disabile: boolean;
   percentualeCarico: number;
@@ -234,23 +253,28 @@ export interface StipendioFormModel extends Record<FondoContrattualeId, boolean>
   retribuzioneVariabile: number;
   retribuzioneVariabileUtileTfr: number;
   giorniLavorati: number;
+  ragguagliaMinimoDetrazioneLavoro: boolean;
   aziendaConCigs: boolean;
   iscrittoPost1996: boolean;
   altriRedditi: number;
-  altriRedditiSogliaAddizionale: number;
+  altriRedditiSogliaAddizionale: number | undefined;
   contribuenteDisabile: boolean;
   altreDetrazioni: number;
+  rateDetrazioniFinoAl2021: number;
   haFigliACarico: boolean;
   regimeImpatriati: RegimeImpatriati;
   regimeImpatriatiMinorenni: boolean;
   altraCoperturaPensionistica: boolean;
 
   // Optional nested objects
+  altriRapporti: Required<NonNullable<InputCalcoloStipendio['altriRapporti']>>;
+  redditiSostitutivi: Required<NonNullable<InputCalcoloStipendio['redditiSostitutivi']>>;
   borsaDiStudio: BorsaDiStudioFormModel;
   premioRisultato: PremioRisultatoFormModel;
   componentiSostitutive: ComponentiSostitutiveFormModel;
   fondoPensioneIntegrativo: FondoPensioneIntegrativoFormModel;
   coniuge: ConiugeACaricoFormModel;
+  altroFamiliareDisabile: AltroFamiliareDisabileFormModel;
   lavoratriceMadre: LavoratriceMadreFormModel;
   fringeBenefit: FringeBenefitFormModel;
   rimborsiTrasferta: RimborsiTrasfertaFormModel;
@@ -272,8 +296,10 @@ function createDefaultAutoAziendale(): AutoAziendaleFormModel {
     tipoAlimentazione: 'altro',
     mesiUtilizzo: 12,
     trattenutaDipendente: 0,
-    assegnatoPre2025: false,
-    emissioniCO2: 0,
+    assegnazione: 'ordinaria',
+    annoPrimaImmatricolazione: NaN,
+    accessoriNonInclusi: false,
+    emissioniCO2: NaN,
   };
 }
 
@@ -392,17 +418,25 @@ function createDefaultPremioRisultato(): PremioRisultatoFormModel {
   };
 }
 
+const CARICO_REGIONALE_DEFAULT: CaricoRegionaleFormModel = {
+  caricoRipartito: false,
+  imponibileAltriDichiaranti: NaN,
+};
+
 function createDefaultConiuge(): ConiugeACaricoFormModel {
   return {
+    ...CARICO_REGIONALE_DEFAULT,
     enabled: false,
     redditoAnnuo: 0,
     percentualeCarico: 100,
     mesiCarico: 12,
+    disabile: false,
   };
 }
 
 export function createDefaultFiglio(): FiglioACaricoFormModel {
   return {
+    ...CARICO_REGIONALE_DEFAULT,
     eta: 0,
     disabile: false,
     percentualeCarico: 100,
@@ -448,12 +482,16 @@ export function createDefaultFormModel(): StipendioFormModel {
     retribuzioneVariabile: 0,
     retribuzioneVariabileUtileTfr: 0,
     giorniLavorati: 365,
+    ragguagliaMinimoDetrazioneLavoro: false,
     aziendaConCigs: false,
     iscrittoPost1996: true,
     altriRedditi: 0,
-    altriRedditiSogliaAddizionale: 0,
+    altriRapporti: { redditoImponibile: 0, giorniAggiuntivi: 0, aTempoDeterminato: false },
+    altriRedditiSogliaAddizionale: undefined,
+    redditiSostitutivi: { cedolareSecca: 0, regimeForfettario: 0, mance: 0 },
     contribuenteDisabile: false,
     altreDetrazioni: 0,
+    rateDetrazioniFinoAl2021: 0,
     oneriDetraibili: [],
     haFigliACarico: false,
     ...(Object.fromEntries(FONDI_CONTRATTUALI.map((fondo) => [fondo.id, false])) as Record<
@@ -477,6 +515,7 @@ export function createDefaultFormModel(): StipendioFormModel {
     },
     fondoPensioneIntegrativo: createDefaultFondoPensioneIntegrativo(),
     coniuge: createDefaultConiuge(),
+    altroFamiliareDisabile: { ...CARICO_REGIONALE_DEFAULT, enabled: false },
     lavoratriceMadre: {
       enabled: false,
       numeroFigli: 0,
@@ -501,30 +540,19 @@ export function createDefaultFormModel(): StipendioFormModel {
 // ============================================================================
 
 const autoAziendaleSchema = schema<AutoAziendaleFormModel>((path) => {
-  validate(path.costoKmAci, ({ value, valueOf }) => {
-    const parentEnabled = valueOf(path).costoKmAci > 0;
-    if (parentEnabled && value() <= 0) {
-      return { kind: 'required', message: 'Costo km ACI obbligatorio' };
-    }
-    return null;
-  });
-
+  min(path.costoKmAci, 0, { message: 'Valore non valido' });
   min(path.mesiUtilizzo, 1, { message: 'Minimo 1 mese' });
   max(path.mesiUtilizzo, 12, { message: 'Massimo 12 mesi' });
+  min(path.trattenutaDipendente, 0, { message: 'Valore non valido' });
 
-  validate(path.trattenutaDipendente, ({ value }) => {
-    if (value() < 0) {
-      return { kind: 'min', message: 'Valore non valido' };
-    }
-    return null;
-  });
-
-  validate(path.emissioniCO2, ({ value, valueOf }) => {
-    if (valueOf(path).assegnatoPre2025 && value() <= 0) {
-      return { kind: 'required', message: 'Emissioni CO2 obbligatorie per veicoli pre-2025' };
-    }
-    return null;
-  });
+  applyWhen(
+    path.emissioniCO2,
+    ({ valueOf }) => autoInRegimeCO2(valueOf(path.assegnazione)),
+    (co2) => {
+      required(co2, { message: 'Inserisci le emissioni di CO₂' });
+      min(co2, 0, { message: 'Valore non valido' });
+    },
+  );
 });
 
 const fringeBenefitSchema = schema<FringeBenefitFormModel>((path) => {
@@ -535,7 +563,11 @@ const fringeBenefitSchema = schema<FringeBenefitFormModel>((path) => {
   min(path.rimborsoInteressiMutuo, 0, { message: 'Valore non valido' });
   min(path.altri, 0, { message: 'Valore non valido' });
 
-  apply(path.autoAziendale, autoAziendaleSchema);
+  applyWhen(
+    path.autoAziendale,
+    ({ valueOf }) => valueOf(path.enabled) && valueOf(path.autoAziendaleEnabled),
+    autoAziendaleSchema,
+  );
 });
 
 const trasfertaSchema = schema<TrasfertaFormModel>((path) => {
@@ -754,8 +786,36 @@ export const stipendioFormSchema = schema<StipendioFormModel>((path) => {
   });
 
   min(path.altriRedditi, 0, { message: 'Valore non valido' });
-  min(path.altriRedditiSogliaAddizionale, 0, { message: 'Valore non valido' });
+  applyWhen(
+    path.altriRapporti.redditoImponibile,
+    ({ valueOf }) => valueOf(path.tipoContratto) !== 'borsaDiStudio',
+    (reddito) => min(reddito, 0, { message: 'Valore non valido' }),
+  );
+  applyWhen(
+    path.altriRapporti.giorniAggiuntivi,
+    ({ valueOf }) =>
+      valueOf(path.tipoContratto) !== 'borsaDiStudio' &&
+      valueOf(path.altriRapporti.redditoImponibile) > 0,
+    (giorni) => {
+      min(giorni, 0, { message: 'Valore non valido' });
+      max(giorni, ({ valueOf }) => 365 - (valueOf(path.giorniLavorati) || 365), {
+        message: 'Il totale dei giorni supera 365',
+      });
+      validate(giorni, ({ value }) => {
+        const v = value();
+        return v && !Number.isInteger(v)
+          ? { kind: 'integer', message: 'Inserisci un numero intero di giorni' }
+          : null;
+      });
+    },
+  );
+  const redditoPrecedente = path.altriRedditiSogliaAddizionale;
+  if (redditoPrecedente) min(redditoPrecedente, 0, { message: 'Valore non valido' });
+  min(path.redditiSostitutivi.cedolareSecca, 0, { message: 'Valore non valido' });
+  min(path.redditiSostitutivi.regimeForfettario, 0, { message: 'Valore non valido' });
+  min(path.redditiSostitutivi.mance, 0, { message: 'Valore non valido' });
   min(path.altreDetrazioni, 0, { message: 'Valore non valido' });
+  min(path.rateDetrazioniFinoAl2021, 0, { message: 'Valore non valido' });
 
   // Nested objects
   apply(path.borsaDiStudio, borsaDiStudioSchema);
@@ -841,6 +901,28 @@ export const stipendioFormSchema = schema<StipendioFormModel>((path) => {
     },
   );
   apply(path.fringeBenefit, fringeBenefitSchema);
+  validate(path.fringeBenefit.autoAziendale.annoPrimaImmatricolazione, ({ value, valueOf }) => {
+    const { enabled, autoAziendaleEnabled, autoAziendale } = valueOf(path.fringeBenefit);
+    const { assegnazione } = autoAziendale;
+    const anno = value();
+    if (
+      !enabled ||
+      !autoAziendaleEnabled ||
+      assegnazione === 'contrattoEntroGiugno2020' ||
+      Number.isNaN(anno)
+    ) {
+      return null;
+    }
+    const ultimoAnno = {
+      daLuglio2020Al2024: 2024,
+      nel2025ConOrdineEntro2024: 2025,
+      ordinaria: Number(valueOf(path.annoFiscale)),
+    }[assegnazione];
+    if (!Number.isInteger(anno) || anno < 1 || anno > ultimoAnno) {
+      return { kind: 'range', message: `Inserisci un anno intero fino al ${ultimoAnno}` };
+    }
+    return null;
+  });
   apply(path.rimborsiTrasferta, rimborsiTrasfertaSchema);
   apply(path.benefitNonTassati, benefitNonTassatiSchema);
   apply(path.rimborsoAffittoNeoassunto, rimborsoAffittoNeoassuntoSchema);
@@ -871,17 +953,29 @@ export function createStipendioForm(
 // ============================================================================
 
 function toAutoAziendale(model: AutoAziendaleFormModel): AutoAziendale | undefined {
-  if (model.costoKmAci === 0) return undefined;
+  if (!(model.costoKmAci > 0)) return undefined;
 
+  const applicaCorrettivo = model.assegnazione !== 'contrattoEntroGiugno2020';
   return {
     costoKmAci: model.costoKmAci,
     tipoAlimentazione: model.tipoAlimentazione,
-    ...(model.mesiUtilizzo !== 12 && { mesiUtilizzo: model.mesiUtilizzo }),
+    assegnazione: model.assegnazione,
+    ...(Number.isFinite(model.mesiUtilizzo) &&
+      model.mesiUtilizzo !== 12 && {
+        mesiUtilizzo: model.mesiUtilizzo,
+      }),
     ...(model.trattenutaDipendente > 0 && {
       trattenutaDipendente: model.trattenutaDipendente,
     }),
-    ...(model.assegnatoPre2025 && { assegnatoPre2025: true }),
-    ...(model.emissioniCO2 > 0 && { emissioniCO2: model.emissioniCO2 }),
+    ...(applicaCorrettivo &&
+      Number.isFinite(model.annoPrimaImmatricolazione) && {
+        annoPrimaImmatricolazione: model.annoPrimaImmatricolazione,
+      }),
+    ...(applicaCorrettivo && model.accessoriNonInclusi && { accessoriNonInclusi: true }),
+    ...(autoInRegimeCO2(model.assegnazione) &&
+      Number.isFinite(model.emissioniCO2) && {
+        emissioniCO2: model.emissioniCO2,
+      }),
   };
 }
 
@@ -1065,6 +1159,20 @@ function toPremioRisultato(model: PremioRisultatoFormModel): PremioRisultato | u
   };
 }
 
+export function haCaricoRipartito(
+  model: CaricoRegionaleFormModel & { percentualeCarico?: number },
+): boolean {
+  return model.caricoRipartito || (model.percentualeCarico ?? 100) < 100;
+}
+
+function toCaricoRipartito(
+  model: CaricoRegionaleFormModel & { percentualeCarico?: number },
+): CaricoRipartito | undefined {
+  if (!haCaricoRipartito(model)) return undefined;
+  const { imponibileAltriDichiaranti } = model;
+  return Number.isFinite(imponibileAltriDichiaranti) ? { imponibileAltriDichiaranti } : {};
+}
+
 function toConiuge(model: ConiugeACaricoFormModel): ConiugeACarico | undefined {
   if (!model.enabled) return undefined;
 
@@ -1072,6 +1180,7 @@ function toConiuge(model: ConiugeACaricoFormModel): ConiugeACarico | undefined {
     redditoAnnuo: model.redditoAnnuo,
     ...(model.percentualeCarico !== 100 && { percentualeCarico: model.percentualeCarico }),
     ...(model.mesiCarico !== 12 && { mesiCarico: model.mesiCarico }),
+    ...(model.disabile && { disabile: true, caricoRipartito: toCaricoRipartito(model) }),
   };
 }
 
@@ -1083,6 +1192,7 @@ function toFigli(models: FiglioACaricoFormModel[]): FiglioACarico[] | undefined 
     disabile: m.disabile,
     ...((m.percentualeCarico ?? 0) !== 100 && { percentualeCarico: m.percentualeCarico ?? 0 }),
     ...((m.mesiCarico ?? 12) !== 12 && { mesiCarico: m.mesiCarico ?? 12 }),
+    ...(m.disabile && { caricoRipartito: toCaricoRipartito(m) }),
   }));
 }
 
@@ -1144,8 +1254,10 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
     ...datiMadre
   } = model.lavoratriceMadre;
   const oneriDetraibili = model.oneriDetraibili.filter((onere) => onere.spesa > 0);
+  const { redditiSostitutivi, altriRedditiSogliaAddizionale = 0 } = model;
   const { enabled: componentiAttive, ...componenti } = model.componentiSostitutive;
   const regole = regoleComponentiSostitutive(Number(model.annoFiscale));
+  const agevolazioneVeneto = haAgevolazioneContribuenteDisabile(model.regione);
   return {
     ral: model.ral,
     mensilita: Number(model.mensilita) as 12 | 13 | 14 | 15,
@@ -1162,15 +1274,32 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
       }),
     }),
     ...(model.giorniLavorati > 0 && { giorniLavorati: model.giorniLavorati }),
+    ...(model.ragguagliaMinimoDetrazioneLavoro && { ragguagliaMinimoDetrazioneLavoro: true }),
     ...(model.aziendaConCigs && { aziendaConCigs: true }),
     ...(!model.iscrittoPost1996 && { iscrittoPost1996: false }),
     ...(model.altriRedditi > 0 && { altriRedditi: model.altriRedditi }),
-    ...(model.altriRedditiSogliaAddizionale > 0 && {
-      altriRedditiSogliaAddizionale: model.altriRedditiSogliaAddizionale,
+    ...(model.altriRapporti.redditoImponibile > 0 && {
+      altriRapporti: {
+        redditoImponibile: model.altriRapporti.redditoImponibile,
+        ...(model.altriRapporti.giorniAggiuntivi > 0 && {
+          giorniAggiuntivi: model.altriRapporti.giorniAggiuntivi,
+        }),
+        ...(model.altriRapporti.aTempoDeterminato && { aTempoDeterminato: true }),
+      },
     }),
-    ...(haAgevolazioneContribuenteDisabile(model.regione) &&
-      model.contribuenteDisabile && { contribuenteDisabile: true }),
+    ...(altriRedditiSogliaAddizionale > 0 && { altriRedditiSogliaAddizionale }),
+    ...(Object.values(redditiSostitutivi).some((reddito) => reddito > 0) && { redditiSostitutivi }),
+    ...(agevolazioneVeneto && model.contribuenteDisabile && { contribuenteDisabile: true }),
+    ...(agevolazioneVeneto &&
+      model.altroFamiliareDisabile.enabled && {
+        altroFamiliareDisabileACarico: {
+          caricoRipartito: toCaricoRipartito(model.altroFamiliareDisabile),
+        },
+      }),
     ...(model.altreDetrazioni > 0 && { altreDetrazioni: model.altreDetrazioni }),
+    ...(model.rateDetrazioniFinoAl2021 > 0 && {
+      rateDetrazioniFinoAl2021: model.rateDetrazioniFinoAl2021,
+    }),
     ...(oneriDetraibili.length > 0 && { oneriDetraibili }),
     ...(componentiAttive && {
       componentiSostitutive: {

@@ -8,6 +8,11 @@ matching the `AddizionaleComunale` type, keyed by CODICE_CATASTALE.
 Output format (TypeScript):
   { n: string; p: string; r: string; a: number; e?: number }
   | { n: string; p: string; r: string; s: Array<{ l: number; a: number }>; e?: number }
+  Either entry can also have:
+    es   general income limit, excluding the limit itself
+    el   income limit that applies only when all income comes from employment,
+         assimilated income or pensions (els excludes the limit itself)
+    ef   Array<{ m: minimum children, l: income limit, i: increase per extra child }>
 
 Usage:
   # Generate a new .ts from a CSV:
@@ -103,35 +108,6 @@ def parse_rate(raw: str) -> float | None:
     return round(float(raw.replace(",", ".")) / 100, 6)
 
 
-def parse_euro_amount(text: str) -> float | None:
-    """Extract a euro amount from a FASCIA description string.
-    Handles formats like:
-      "fino a euro 28.000,00"
-      "fino a euro 15.000,00   "
-      "fino ad euro 28.000,00"
-      "fino a  euro 10.000,00"
-      "fino a euro 10000.00"
-      "fino a euro 9.999,99"
-      "da 0 a 15.000,00 euro" (bracket upper bound)
-    """
-    m = re.search(r"(?:fino\s+a[d]?\s+euro|superiore\s+a[d]?\s+euro)\s+([\d.,]+\d)", text, re.IGNORECASE)
-    if not m:
-        # Try "inferiori a euro X" pattern (number after "euro")
-        m = re.search(r"inferior[ei]\s+a[d]?\s+euro\s+([\d.,]+\d)", text, re.IGNORECASE)
-    if not m:
-        # Try "inferiore a X euro" pattern (number before "euro")
-        m = re.search(r"inferior[ei]\s+a[d]?\s+([\d.,]+\d)\s+euro", text, re.IGNORECASE)
-    if not m:
-        # Try "fino a X euro" / "superiore a X euro" (number before "euro")
-        m = re.search(r"(?:fino|superiore)\s+a[d]?\s+([\d.,]+\d)\s+euro", text, re.IGNORECASE)
-    if not m:
-        # Try "da X a Y euro" bracket pattern (e.g. "da 0 a 15.000,00 euro")
-        m = re.search(r"\ba\s+([\d.,]+\d)\s+euro", text, re.IGNORECASE)
-    if not m:
-        return None
-    return parse_amount(m.group(1))
-
-
 def parse_amount(raw: str) -> float:
     """Parse an Italian-formatted amount such as "28.000,00" into a float."""
     amount_str = raw.strip().rstrip(".")
@@ -218,20 +194,79 @@ def is_exemption_fascia(fascia: str) -> bool:
     return "esenzione" in fascia.lower()
 
 
-def is_generic_exemption(fascia: str) -> bool:
-    """Check if this is a generic income-based exemption (modelable)
-    vs a per-category exemption (pensionati, lavoratori, etc.) which is not.
+# Match the whole description so additional eligibility requirements require review.
+GENERAL_EXEMPTION = re.compile(
+    r"esenzione per "
+    r"(?:(?:(?:tutti i contribuenti (?:con|che abbiano)|soggetti con) (?:un )?)?"
+    r"reddit[oi](?: complessiv[oi])?(?: annu[oi])?(?: imponibil[ei])?(?: (?:ai fini )?irpef)? )?"
+    r"(?:(fino|sino|non superior[ei]|inferior[ei](?: o ugual[ei])?|pari o inferior[ei]) ad? )?"
+    rf"({AMOUNT_PATTERN})(?: annui)?"
+)
+
+DEPENDENT_CHILD_EXEMPTION = re.compile(
+    r"esenzione per (?:per )?(?:(?:le )?famiglie|nuclei familiari) "
+    r"con reddito complessivo imponibile non superiore ad? "
+    rf"({AMOUNT_PATTERN}),? ed aventi fiscalmente a carico (tre(?: o più)?|3|quattro|4) figli,? "
+    rf"con (?:l')?innalzamento di ({AMOUNT_PATTERN}) per ogni figlio a carico "
+    r"(oltre il terzo|oltre il quarto|a partire dal quarto)"
+    r"(?: a partire dall['’]anno \d{4})?"
+    r"(?: \(art\.[^()]*\))?"
+)
+
+# Exemptions for taxpayers whose income comes only from employment, assimilated income or
+# pensions. Lines for other categories or with further requirements stay unhandled.
+EMPLOYMENT_INCOME = re.compile(r"lavoro dipendente|lavoratori dipendenti")
+ASSIMILATED_INCOME = re.compile(r"assimilat[oi] (?:al|a|a quell[oi] di) lavoro dipendente")
+EMPLOYMENT_REQUIREMENTS = re.compile(
+    r"figli|famigli|nucle|isee|handicap|disabil|invalid|ultrasessant|anzian|giovan|studen"
+    r"|\bet[aà]\b|residen|stagional|apprendist|tempo determinato|disoccupazion"
+    r"|cassa.integrazione|mobilit"
+    r"|intero anno|partita iva|divers[oi] da|altri redditi|restanti"
+)
+EMPLOYMENT_LIMIT = re.compile(
+    r"\b(non superior[ei]|inferior[ei] o ugual[ei]|pari o inferior[ei]|inferior[ei]"
+    r"|fino|sino|pari|soglia di esenzione)"
+    r"(?: ad?| alla soglia di)?(?: complessiv[io])?[\s.:]*"
+    rf"({AMOUNT_PATTERN})"
+)
+
+
+def normalize_exemption(fascia: str) -> str:
+    text = re.sub(r"euro|[€\x80]|\s+-\s+", " ", fascia.lower())
+    return " ".join(text.split()).rstrip(".")
+
+
+def parse_employment_exemption(text: str) -> tuple[str, float] | None:
+    """Return the key and limit of an exemption reserved to employment and pension income.
+
+    The text must name employment income itself, not only income assimilated to it,
+    carry no other requirement, and state a single limit of at least 1.000 euro.
+    Smaller amounts are side limits, such as 185,92 euro of land income.
     """
-    lower = fascia.lower()
-    if "esenzione" not in lower:
-        return False
-    # Generic: "Esenzione per redditi imponibili fino a euro X"
-    if "redditi imponibili" in lower:
-        return True
-    # Generic: "Esenzione per reddito complessivo"
-    if "reddito complessivo" in lower and "lavoro autonomo" not in lower:
-        return True
-    return False
+    if not EMPLOYMENT_INCOME.search(ASSIMILATED_INCOME.sub("", text)):
+        return None
+    if EMPLOYMENT_REQUIREMENTS.search(text):
+        return None
+    limits = set()
+    for comparator, raw_amount in EMPLOYMENT_LIMIT.findall(text):
+        amount = parse_amount(raw_amount)
+        if amount < 1_000:
+            continue
+        strict = comparator.startswith("inferior") and "ugual" not in comparator
+        limits.add(("els" if strict else "el", amount))
+    return limits.pop() if len(limits) == 1 else None
+
+
+def parse_child_exemption(text: str) -> dict | None:
+    match = DEPENDENT_CHILD_EXEMPTION.fullmatch(text)
+    if not match:
+        return None
+    limite, figli, incremento, progressione = match.groups()
+    minimo = 4 if figli in {"quattro", "4"} else 3
+    minimo_progressione = 4 if progressione == "oltre il quarto" else 3
+    if minimo != minimo_progressione:
+        return None
+    return {"m": minimo, "l": parse_amount(limite), "i": parse_amount(incremento)}
 
 
 def is_bracket_fascia(fascia: str) -> bool:
@@ -290,40 +325,50 @@ def parse_row(row: dict) -> tuple[str, dict] | None:
     if not pairs:
         return None
 
-    # Separate exemptions from rate/bracket entries
-    esenzione: float | None = None
+    result: dict = {"n": nome, "p": pr, "r": regione}
     bracket_pairs: list[tuple[float, str]] = []
-
-    # First: check IMPORTO_ESENTE column
-    importo_esente_raw = row.get("IMPORTO_ESENTE", "0").strip()
-    if importo_esente_raw:
-        importo_esente_raw = importo_esente_raw.replace(",", ".")
-        try:
-            importo_val = float(importo_esente_raw)
-            if importo_val > 0:
-                esenzione = importo_val
-        except ValueError:
-            pass
+    has_exemption_text = False
 
     for rate, fascia in pairs:
         if is_exemption_fascia(fascia):
-            if esenzione is None and is_generic_exemption(fascia):
-                # Parse exemption amount from text as fallback
-                parsed = parse_euro_amount(fascia)
-                if parsed is not None:
-                    esenzione = parsed
-            # Skip exemption entries - they are not rate/bracket data
-            continue
-
-        if rate is not None and rate > 0:
+            has_exemption_text = True
+            text = normalize_exemption(fascia)
+            general = GENERAL_EXEMPTION.fullmatch(text)
+            if general:
+                comparator, raw_amount = general.groups()
+                amount = parse_amount(raw_amount)
+                if amount > 0:
+                    key = "es" if comparator in {"inferiore", "inferiori"} else "e"
+                    result[key] = max(result.get(key, 0), amount)
+                continue
+            child_exemption = parse_child_exemption(text)
+            if child_exemption:
+                result.setdefault("ef", []).append(child_exemption)
+                continue
+            employment = parse_employment_exemption(text)
+            if employment:
+                # Several employment limits differ only in conditions the calculator cannot
+                # check, such as the pension share, so the lowest one is safe.
+                key, amount = employment
+                result[key] = min(result.get(key, amount), amount)
+            else:
+                print(f"Warning: {codice} unhandled exemption: {fascia}", file=sys.stderr)
+        elif rate is not None and rate > 0:
             bracket_pairs.append((rate, fascia))
-        elif rate == 0 and fascia and not is_exemption_fascia(fascia):
-            # Rate is 0 with a non-exemption description: skip (noise)
-            continue
 
     if not bracket_pairs:
         # No usable rate data found
         return None
+
+    # FLAG_NUOVA 2 and 4 identify a standard exemption. Use its amount only if
+    # the description is absent, so unhandled descriptions cannot become general exemptions.
+    if not has_exemption_text and row.get("FLAG_NUOVA", "").strip() in {"2", "4"}:
+        try:
+            amount = float(row.get("IMPORTO_ESENTE", "").replace(",", "."))
+            if amount > 0 and math.isfinite(amount):
+                result["e"] = amount
+        except ValueError:
+            pass
 
     # Determine if this is a flat rate or progressive brackets
     has_brackets = any(is_bracket_fascia(f) for _, f in bracket_pairs)
@@ -340,16 +385,10 @@ def parse_row(row: dict) -> tuple[str, dict] | None:
         for s in scaglioni:
             del s["start"]
 
-        result = {"n": nome, "p": pr, "r": regione, "s": scaglioni}
-        if esenzione is not None:
-            result["e"] = esenzione
-        return codice, result
+        result["s"] = scaglioni
     else:
-        rate = bracket_pairs[0][0]
-        result = {"n": nome, "p": pr, "r": regione, "a": rate}
-        if esenzione is not None:
-            result["e"] = esenzione
-        return codice, result
+        result["a"] = bracket_pairs[0][0]
+    return codice, result
 
 
 # ---------------------------------------------------------------------------
@@ -423,8 +462,16 @@ def entry_to_ts(entry: dict) -> str:
     else:
         parts.append(f"a: {format_ts_number(entry['a'])}")
 
-    if "e" in entry:
-        parts.append(f"e: {format_ts_number(entry['e'])}")
+    for key in ("e", "es", "el", "els"):
+        if key in entry:
+            parts.append(f"{key}: {format_ts_number(entry[key])}")
+
+    if "ef" in entry:
+        rules = [
+            "{ " + ", ".join(f"{key}: {format_ts_number(value)}" for key, value in rule.items()) + " }"
+            for rule in entry["ef"]
+        ]
+        parts.append(f"ef: [{', '.join(rules)}]")
 
     return "{ " + ", ".join(parts) + " }"
 

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, WritableSignal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FormField } from '@angular/forms/signals';
@@ -8,12 +9,14 @@ import {
   createDefaultFondoPersonalizzato,
   createDefaultOnere,
   createDefaultTrasferta,
+  haCaricoRipartito,
   mostraAgevolazioniMadri,
   RimborsiTrasfertaFormModel,
   StipendioFieldTree,
   StipendioFormModel,
 } from './form-group';
 import {
+  AssegnazioneAutoAziendale,
   DestinazioneTfr,
   DestinazioneTrasferta,
   TipoOnereDetraibile,
@@ -32,6 +35,7 @@ import {
   elencoComuni,
   elencoRegioni,
   haAgevolazioneContribuenteDisabile,
+  haAgevolazioneFigliDisabili,
 } from '../../../calculator/addizionali/2026';
 import {
   FONDI_CONTRATTUALI,
@@ -51,6 +55,7 @@ import {
 import { VOCE_BONUS_MAMME } from '../../../calculator/lavoratrice-madre';
 import { REGIMI_IMPATRIATI } from '../../../calculator/regime-impatriati';
 import {
+  autoInRegimeCO2,
   conIndennitaTrasferta,
   limiteIndennitaTrasferta,
   QUOTA_IMPONIBILE_TRASFERTISTA,
@@ -144,6 +149,7 @@ function tooltipFondo(fondo: FondoContrattuale): string {
     FormField,
     FormsModule,
     NgSelectComponent,
+    NgTemplateOutlet,
     Field,
     Check,
     Control,
@@ -172,12 +178,21 @@ export class FormContainer {
     ...elencoComuni(this.selectedRegione()).map((c) => ({ value: c.codice, label: c.nome })),
   ]);
 
+  readonly totaleRedditiSostitutivi = computed(() => {
+    const { redditiSostitutivi, altriRedditiSogliaAddizionale = 0 } = this.formModel()();
+    return [...Object.values(redditiSostitutivi), altriRedditiSogliaAddizionale]
+      .filter((reddito) => reddito > 0)
+      .reduce((totale, reddito) => totale + reddito, 0);
+  });
+
   readonly altriRedditiAttivi = computed(() => {
     const m = this.formModel()();
     return (
       m.altriRedditi > 0 ||
+      m.altriRapporti.redditoImponibile > 0 ||
       m.altreDetrazioni > 0 ||
-      m.altriRedditiSogliaAddizionale > 0 ||
+      m.rateDetrazioniFinoAl2021 > 0 ||
+      this.totaleRedditiSostitutivi() > 0 ||
       m.oneriDetraibili.some((onere) => onere.spesa > 0)
     );
   });
@@ -186,16 +201,20 @@ export class FormContainer {
     art15: 'Oneri al 19% (es. istruzione)',
     mutuiDal2025: 'Interessi su mutui dal 2025',
     mutuiDal2022Al2024: 'Interessi su mutui dal 2022 al 2024',
-    mutuiFinoAl2021: 'Interessi su mutui fino al 2021',
+    mutuiFinoAl2021: 'Interessi ammessi su prestiti e mutui fino al 2021',
     assicurazioniFinoAl2024: 'Premi assicurativi al 19% su contratti fino al 2024',
     partiti: 'Donazioni a partiti politici',
     assicurazioniSuperbonus: 'Premi calamità con cessione del Superbonus (90%)',
     altri: 'Altri oneri soggetti al massimale (es. ristrutturazioni)',
   } satisfies Record<TipoOnereDetraibile, string>);
 
-  readonly mostraContribuenteDisabile = computed(() =>
+  readonly mostraAgevolazioneDisabilitaVeneto = computed(() =>
     haAgevolazioneContribuenteDisabile(this.selectedRegione()),
   );
+  readonly mostraAgevolazioneFigliDisabili = computed(() =>
+    haAgevolazioneFigliDisabili(this.selectedRegione()),
+  );
+  readonly haCaricoRipartito = haCaricoRipartito;
 
   /** One row per CCNL, with its funds */
   readonly gruppiFondi = GRUPPI_FONDI.map((gruppo) => ({ ...gruppo, fondi: vociFondi(gruppo.id) }));
@@ -318,6 +337,7 @@ export class FormContainer {
     const esoneroMadre = r.contributiInps.esoneroLavoratriceMadre;
     const bonusMamme = r.ripartizione.entrate.find((voce) => voce.descrizione === VOCE_BONUS_MAMME);
     const bonusTurismo = r.ripartizione.entrate.find((voce) => voce.descrizione === VOCE_TURISMO);
+    const redditiSostitutivi = this.totaleRedditiSostitutivi();
     const impostaComponenti = r.componentiSostitutive.reduce(
       (totale, voce) => totale + voce.impostaSostitutiva,
       0,
@@ -325,9 +345,10 @@ export class FormContainer {
     return {
       altriRedditi: [
         m.altriRedditi > 0 ? `+ ${eur(m.altriRedditi)} redditi` : '',
-        m.altriRedditiSogliaAddizionale > 0
-          ? `${eur(m.altriRedditiSogliaAddizionale)} a imposta sostitutiva`
+        m.altriRapporti.redditoImponibile > 0
+          ? `${eur(m.altriRapporti.redditoImponibile)} da altri rapporti`
           : '',
+        redditiSostitutivi > 0 ? `${eur(redditiSostitutivi)} a imposta sostitutiva` : '',
         r.riepilogoDetrazioni.altre > 0 || r.riepilogoDetrazioni.oneri
           ? `${eur(r.riepilogoDetrazioni.altre)} detrazioni`
           : '',
@@ -549,6 +570,18 @@ export class FormContainer {
     }
     return null;
   });
+
+  readonly autoInRegimeCO2 = autoInRegimeCO2;
+
+  readonly assegnazioniAuto: { value: AssegnazioneAutoAziendale; label: string }[] = [
+    { value: 'ordinaria', label: 'Altri casi (in base all’alimentazione)' },
+    { value: 'daLuglio2020Al2024', label: 'Dal 1° luglio 2020 al 31 dicembre 2024' },
+    { value: 'nel2025ConOrdineEntro2024', label: 'Nel 2025, con ordine entro il 31 dicembre 2024' },
+    {
+      value: 'contrattoEntroGiugno2020',
+      label: 'Contratto ancora in corso stipulato entro il 30 giugno 2020',
+    },
+  ];
 
   readonly tipiAlimentazione: { value: TipoAlimentazioneAuto; label: string }[] = [
     { value: 'elettrico', label: 'Elettrico' },

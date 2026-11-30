@@ -4,6 +4,38 @@
   @let model = formModel()();
   @let riepilogo = riepiloghi();
 
+  <ng-template #caricoDisabile let-dati="dati" let-campi="campi">
+    @if ((dati.percentualeCarico ?? 100) === 100) {
+      <app-check
+        label="A carico anche di altri contribuenti"
+        info="Conta chi ha fiscalmente a carico la stessa persona, anche se la detrazione è attribuita al 100% a un solo contribuente."
+        class="mt-2"
+      >
+        <input appControl type="checkbox" [formField]="campi.caricoRipartito" />
+      </app-check>
+    }
+    @if (haCaricoRipartito(dati)) {
+      <app-field
+        label="Imponibile degli altri contribuenti"
+        unit="€ / anno"
+        info="Somma gli imponibili annui per l'addizionale regionale degli altri contribuenti che hanno fiscalmente a carico la stessa persona. Il totale, incluso il tuo imponibile, può arrivare a 50.000 euro."
+        [hint]="
+          dati.imponibileAltriDichiaranti >= 0
+            ? undefined
+            : 'Per verificare l’agevolazione, indica un importo. Inserisci 0 se gli altri imponibili sono pari a zero.'
+        "
+        class="mt-2"
+      >
+        <input
+          appControl
+          type="number"
+          step="0.01"
+          [formField]="campi.imponibileAltriDichiaranti"
+        />
+      </app-field>
+    }
+  </ng-template>
+
   <!-- Dati contrattuali -->
   <app-section heading="Dati contrattuali" class="rounded-t-2xl rounded-b-md">
     <div class="@container">
@@ -41,7 +73,7 @@
         <app-field
           label="Tipo contratto"
           required
-          info="Gli apprendisti hanno un'aliquota INPS ridotta (5,84%). I contratti a tempo determinato hanno una detrazione minima garantita inferiore."
+          info="Gli apprendisti hanno un'aliquota INPS ridotta (5,84%). Fino a 15.000 euro di reddito complessivo il minimo annuo della detrazione è di 1.380 euro in presenza di un rapporto a termine e di 690 euro negli altri casi."
         >
           <select appControl [formField]="form.tipoContratto">
             @for (tipo of tipiContratto; track tipo.value) {
@@ -112,10 +144,10 @@
           </app-field>
         }
 
-        @if (mostraContribuenteDisabile()) {
+        @if (mostraAgevolazioneDisabilitaVeneto()) {
           <app-check
             label="Contribuente con disabilità (L. 104/92)"
-            info="Il Veneto applica l'aliquota agevolata dello 0,90% ai contribuenti disabili ai sensi dell'art. 3 della L. 104/1992, o con un familiare disabile a carico, con reddito imponibile fino a 50.000 euro. I figli disabili inseriti nella sezione Figli a carico sono già considerati."
+            info="Il Veneto applica l'aliquota agevolata dello 0,90% ai contribuenti con disabilità ai sensi dell'art. 3 della L. 104/1992 e con reddito imponibile fino a 50.000 euro."
             class="@min-[26rem]:col-span-2"
           >
             <input appControl type="checkbox" [formField]="form.contribuenteDisabile" />
@@ -150,6 +182,15 @@
         >
           <input appControl type="checkbox" [formField]="form.iscrittoPost1996" />
         </app-check>
+
+        @if (model.giorniLavorati > 0 && model.giorniLavorati < 365) {
+          <app-check
+            label="Ragguaglia il minimo della detrazione come in busta paga"
+            info="Il calcolo annuo usa il minimo intero. Se il datore ragguaglia anche il minimo ai giorni di lavoro, seleziona questa opzione e inserisci i dati di cui dispone. Lascia l’opzione disattivata se il datore riconosce il minimo intero, per esempio quando gli dichiari di non avere altri redditi."
+          >
+            <input appControl type="checkbox" [formField]="form.ragguagliaMinimoDetrazioneLavoro" />
+          </app-check>
+        }
 
         <app-field
           label="Regime per il rientro in Italia"
@@ -213,25 +254,135 @@
         <app-field
           label="Detrazioni escluse dai limiti o già calcolate"
           unit="€ / anno"
-          info="Inserisci l’importo da sottrarre all’IRPEF, ad esempio per le spese sanitarie, gli investimenti agevolati in start-up o le rate per spese di ristrutturazione fino al 2024. Per applicare i limiti a importi inseriti in precedenza, spostali nelle spese detraibili come importi di spesa."
+          info="Inserisci l’importo da sottrarre all’IRPEF, ad esempio per le spese sanitarie ordinarie, gli investimenti agevolati in start-up o le rate per ristrutturazioni dal 2022 al 2024. Se hai già inserito rate ammesse per spese fino al 2021, spostale nel campo dedicato. Per applicare i limiti, inserisci gli importi di spesa nelle spese detraibili."
           class="flex-[1_1_150px]"
         >
           <input appControl type="number" [formField]="form.altreDetrazioni" placeholder="0" />
         </app-field>
 
         <app-field
-          label="Redditi con imposta sostitutiva"
+          label="Rate di detrazioni per spese fino al 2021"
           unit="€ / anno"
-          info="Redditi da cedolare secca, mance con imposta sostitutiva e regime forfettario. Rilevano per i limiti delle detrazioni per oneri e per le agevolazioni regionali di Bolzano, Campania e Marche. Non inserirli anche in Altri redditi."
+          info="Indica la detrazione spettante per l’anno simulato per spese sostenute e rateizzate entro il 31 dicembre 2021, ad esempio per ristrutturazioni o riqualificazione energetica. L’importo riduce l’IRPEF e, oltre 15.000 € di reddito e fino a 28.000 €, concorre al trattamento integrativo. Inseriscilo una sola volta, in questo campo."
           class="flex-[1_1_150px]"
         >
           <input
             appControl
             type="number"
-            [formField]="form.altriRedditiSogliaAddizionale"
+            step="0.01"
+            [formField]="form.rateDetrazioniFinoAl2021"
             placeholder="0"
           />
         </app-field>
+      </div>
+
+      <div class="mt-3 flex flex-wrap items-end gap-3">
+        <app-field
+          label="Redditi da cedolare secca"
+          unit="€ / anno"
+          info="Indica l’imponibile degli affitti in cedolare secca. Conta per le detrazioni, il cuneo fiscale, il trattamento integrativo e le agevolazioni regionali che lo prevedono."
+          class="flex-[1_1_150px]"
+        >
+          <input
+            appControl
+            type="number"
+            step="0.01"
+            [formField]="form.redditiSostitutivi.cedolareSecca"
+            placeholder="0"
+          />
+        </app-field>
+        <app-field
+          label="Reddito in regime forfettario"
+          unit="€ / anno"
+          info="Indica il reddito netto del regime forfettario dopo la deduzione dei contributi obbligatori. Conta per le detrazioni, il cuneo fiscale, il trattamento integrativo e il Bonus mamme."
+          class="flex-[1_1_150px]"
+        >
+          <input
+            appControl
+            type="number"
+            step="0.01"
+            [formField]="form.redditiSostitutivi.regimeForfettario"
+            placeholder="0"
+          />
+        </app-field>
+        <app-field
+          label="Mance a sostitutiva da altri rapporti"
+          unit="€ / anno"
+          info="Indica le mance già assoggettate a imposta sostitutiva in altri rapporti. Le mance del rapporto simulato si inseriscono in Componenti con imposta sostitutiva."
+          class="flex-[1_1_150px]"
+        >
+          <input
+            appControl
+            type="number"
+            step="0.01"
+            [formField]="form.redditiSostitutivi.mance"
+            placeholder="0"
+          />
+        </app-field>
+        @if (
+          model.altriRedditiSogliaAddizionale !== undefined && form.altriRedditiSogliaAddizionale;
+          as campoPrecedente
+        ) {
+          <app-field
+            label="Redditi a sostitutiva (dato precedente)"
+            unit="€ / anno"
+            info="Importo totale di un calcolo salvato con il campo precedente. Per specificare i singoli redditi, azzera questo importo e compila i campi dedicati."
+            class="flex-[1_1_150px]"
+          >
+            <input
+              appControl
+              type="number"
+              step="0.01"
+              [formField]="campoPrecedente"
+              placeholder="0"
+            />
+          </app-field>
+        }
+      </div>
+
+      <div class="mt-3 flex flex-wrap items-end gap-3">
+        <app-field
+          label="Redditi di altri rapporti di lavoro"
+          unit="€ / anno"
+          info="Indica il totale imponibile IRPEF degli altri rapporti, al netto dei contributi. Le imposte sono calcolate sul reddito complessivo. La stima dello stipendio usa la retribuzione e i contributi del rapporto principale."
+          class="flex-[1_1_220px]"
+        >
+          <input
+            appControl
+            type="number"
+            step="0.01"
+            [formField]="form.altriRapporti.redditoImponibile"
+            placeholder="0"
+          />
+        </app-field>
+
+        @if (model.altriRapporti.redditoImponibile > 0) {
+          <app-field
+            label="Giorni aggiuntivi"
+            info="Conta i giorni utili alla detrazione degli altri rapporti che non hai già inserito in Giorni lavorati. Conta una sola volta ogni giorno in cui più rapporti coincidono, fino a 365 nell’anno."
+            class="flex-[1_1_135px]"
+          >
+            <input
+              appControl
+              type="number"
+              [formField]="form.altriRapporti.giorniAggiuntivi"
+              placeholder="0"
+            />
+          </app-field>
+          @if (model.tipoContratto !== 'determinato') {
+            <app-check
+              label="Almeno un altro rapporto a tempo determinato"
+              info="Per il calcolo annuo basta un rapporto a termine per applicare il minimo di 1.380 euro una sola volta."
+              class="basis-full"
+            >
+              <input
+                appControl
+                type="checkbox"
+                [formField]="form.altriRapporti.aTempoDeterminato"
+              />
+            </app-check>
+          }
+        }
       </div>
 
       <div class="mt-3 space-y-2">
@@ -483,6 +634,21 @@
             <input appControl type="number" step="1" [formField]="form.coniuge.mesiCarico" />
           </app-field>
         </div>
+        @if (mostraAgevolazioneDisabilitaVeneto()) {
+          <app-check
+            label="Coniuge con disabilità (L. 104/92)"
+            info="In Veneto l'aliquota agevolata dello 0,90% spetta anche a chi ha un coniuge con disabilità fiscalmente a carico, entro 50.000 euro di imponibile."
+            class="mt-2"
+          >
+            <input appControl type="checkbox" [formField]="form.coniuge.disabile" />
+          </app-check>
+          @if (model.coniuge.disabile) {
+            <ng-container
+              [ngTemplateOutlet]="caricoDisabile"
+              [ngTemplateOutletContext]="{ dati: model.coniuge, campi: form.coniuge }"
+            />
+          }
+        }
       }
     </app-section>
 
@@ -539,7 +705,7 @@
 
             <app-check
               label="Disabile"
-              info="Per i figli con disabilità la detrazione IRPEF spetta dai 21 anni senza limite massimo di età. In alcune regioni la disabilità rileva anche per l'addizionale regionale."
+              info="Per i figli con disabilità ai sensi dell'art. 3 della L. 104/1992 la detrazione IRPEF spetta dai 21 anni senza limite massimo di età. In alcune regioni la disabilità rileva anche per l'addizionale regionale."
               class="h-[34px]"
             >
               <input appControl type="checkbox" [formField]="form.figli[$index].disabile" />
@@ -554,6 +720,12 @@
               <app-icon name="x" class="size-4" />
             </button>
           </div>
+          @if (mostraAgevolazioneFigliDisabili() && figlio.disabile) {
+            <ng-container
+              [ngTemplateOutlet]="caricoDisabile"
+              [ngTemplateOutletContext]="{ dati: figlio, campi: form.figli[$index] }"
+            />
+          }
         </fieldset>
       }
 
@@ -603,7 +775,7 @@
             <app-field
               label="Altri redditi da lavoro"
               unit="€ / anno"
-              info="Indica i redditi di altri rapporti di lavoro o attività autonome, al netto dei contributi obbligatori. Questo campo serve a verificare la soglia di 40.000 euro del Bonus mamme."
+              info="Indica i redditi di altri rapporti di lavoro o attività autonome, al netto dei contributi obbligatori, per la soglia di 40.000 euro del Bonus mamme. Il calcolo aggiunge già il forfettario e le mance dei campi dedicati."
               class="flex-[1_1_135px]"
             >
               <input
@@ -681,6 +853,26 @@
       </button>
     </app-section>
 
+    @if (mostraAgevolazioneDisabilitaVeneto()) {
+      <app-section
+        variant="row"
+        heading="Altro familiare con disabilità a carico"
+        [active]="model.altroFamiliareDisabile.enabled"
+        [toggle]="form.altroFamiliareDisabile.enabled"
+        info="Indica un altro familiare ai sensi dell'art. 12 del TUIR, per esempio un genitore, con disabilità ai sensi dell'art. 3 della L. 104/1992 e fiscalmente a tuo carico. Se hai più familiari idonei, basta indicarne uno che rispetti la soglia di 50.000 euro."
+      >
+        @if (model.altroFamiliareDisabile.enabled) {
+          <ng-container
+            [ngTemplateOutlet]="caricoDisabile"
+            [ngTemplateOutletContext]="{
+              dati: model.altroFamiliareDisabile,
+              campi: form.altroFamiliareDisabile,
+            }"
+          />
+        }
+      </app-section>
+    }
+
     <!-- Fringe benefit -->
     <app-section
       variant="row"
@@ -723,15 +915,28 @@
 
         <app-check
           label="Ho auto aziendale"
-          info="Il valore si calcola: (costo ACI x 15.000 km x percentuale) x mesi/12. Non rientra nella soglia fringe benefit."
+          info="Il valore convenzionale dell’auto, al netto delle trattenute, concorre alla soglia complessiva dei fringe benefit."
           class="mt-2"
         >
           <input appControl type="checkbox" [formField]="form.fringeBenefit.autoAziendaleEnabled" />
         </app-check>
 
         @if (model.fringeBenefit.autoAziendaleEnabled) {
+          @let assegnazione = model.fringeBenefit.autoAziendale.assegnazione;
           <fieldset class="mt-2 rounded-lg bg-sunken p-3 ring-1 ring-hair ring-inset">
             <legend class="sr-only">Auto aziendale</legend>
+            <app-field
+              label="Assegnazione in uso promiscuo"
+              info="Se l’auto è stata riassegnata, indica l’assegnazione originaria che ha dato accesso al regime CO₂, anche se era a un altro dipendente."
+              class="mb-3"
+            >
+              <select appControl [formField]="form.fringeBenefit.autoAziendale.assegnazione">
+                @for (opzione of assegnazioniAuto; track opzione.value) {
+                  <option [value]="opzione.value">{{ opzione.label }}</option>
+                }
+              </select>
+            </app-field>
+
             <div class="flex flex-wrap items-end gap-3">
               <app-field
                 label="Costo km ACI"
@@ -745,17 +950,50 @@
                   [formField]="form.fringeBenefit.autoAziendale.costoKmAci"
                 />
               </app-field>
-              <app-field
-                label="Tipo alimentazione"
-                info="Dal 2025: elettrico 10%, ibrido plug-in 20%, altri 50%. Per auto assegnate prima del 2025 si usa il regime CO2."
-                class="flex-[2_1_200px]"
-              >
-                <select appControl [formField]="form.fringeBenefit.autoAziendale.tipoAlimentazione">
-                  @for (tipo of tipiAlimentazione; track tipo.value) {
-                    <option [value]="tipo.value">{{ tipo.label }}</option>
-                  }
-                </select>
-              </app-field>
+              @if (autoInRegimeCO2(assegnazione)) {
+                <app-field
+                  label="Emissioni CO₂"
+                  unit="g / km"
+                  info="Percentuale base del 25% fino a 60 g/km, 30% oltre 60 e fino a 160, 50% oltre 160 e fino a 190, 60% oltre 190."
+                  class="flex-[1_1_130px]"
+                >
+                  <input
+                    appControl
+                    type="number"
+                    [formField]="form.fringeBenefit.autoAziendale.emissioniCO2"
+                  />
+                </app-field>
+              } @else if (assegnazione === 'ordinaria') {
+                <app-field
+                  label="Tipo alimentazione"
+                  info="Percentuale base del 10% per l’elettrico, 20% per l’ibrido plug-in, 50% per le altre alimentazioni."
+                  class="flex-[2_1_200px]"
+                >
+                  <select
+                    appControl
+                    [formField]="form.fringeBenefit.autoAziendale.tipoAlimentazione"
+                  >
+                    @for (tipo of tipiAlimentazione; track tipo.value) {
+                      <option [value]="tipo.value">{{ tipo.label }}</option>
+                    }
+                  </select>
+                </app-field>
+              }
+              @if (assegnazione !== 'contrattoEntroGiugno2020') {
+                <app-field
+                  label="Anno prima immatricolazione"
+                  info="Dal 1° gennaio del sesto anno successivo alla prima immatricolazione il valore aumenta del 50%. Se l’anno è ignoto, la maggiorazione per anzianità resta a zero."
+                  class="flex-[1_1_165px]"
+                >
+                  <input
+                    appControl
+                    type="number"
+                    inputmode="numeric"
+                    placeholder="Anno, se noto"
+                    [formField]="form.fringeBenefit.autoAziendale.annoPrimaImmatricolazione"
+                  />
+                </app-field>
+              }
               <app-field label="Mesi di utilizzo" class="flex-[1_1_110px]">
                 <input
                   appControl
@@ -766,7 +1004,7 @@
               <app-field
                 label="Trattenuta dipendente"
                 unit="€ / anno"
-                info="Importo eventualmente trattenuto in busta paga per l'uso personale dell'auto. Riduce il fringe benefit imponibile."
+                info="Totale trattenuto nell’anno per l’uso dell’auto, inclusi gli importi addebitati per accessori e allestimenti."
                 class="flex-[1_1_150px]"
               >
                 <input
@@ -777,28 +1015,19 @@
               </app-field>
             </div>
 
-            <div class="mt-2 flex flex-wrap items-end gap-x-4 gap-y-2">
+            @if (assegnazione !== 'contrattoEntroGiugno2020') {
               <app-check
-                label="Assegnato prima del 2025 (regime CO2)"
-                info="Le auto assegnate prima del 2025 usano il vecchio regime basato su emissioni CO2: fino a 60 g/km 25%, 61-160 g/km 30%, 161-190 g/km 50%, oltre 60%."
-                class="h-[34px]"
+                label="Accessori o allestimenti fuori tabella ACI"
+                info="Seleziona se l’auto ha accessori o allestimenti fuori tabella ACI che il dipendente non ha acquistato direttamente. Il valore aumenta del 5%."
+                class="mt-3"
               >
                 <input
                   appControl
                   type="checkbox"
-                  [formField]="form.fringeBenefit.autoAziendale.assegnatoPre2025"
+                  [formField]="form.fringeBenefit.autoAziendale.accessoriNonInclusi"
                 />
               </app-check>
-              @if (model.fringeBenefit.autoAziendale.assegnatoPre2025) {
-                <app-field label="Emissioni CO2" unit="g / km" class="w-[140px]">
-                  <input
-                    appControl
-                    type="number"
-                    [formField]="form.fringeBenefit.autoAziendale.emissioniCO2"
-                  />
-                </app-field>
-              }
-            </div>
+            }
           </fieldset>
         }
       }

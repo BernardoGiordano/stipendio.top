@@ -14,6 +14,13 @@ export type RegimeImpatriati =
 /** Tipologia alimentazione auto aziendale */
 export type TipoAlimentazioneAuto = 'elettrico' | 'ibrido_plugin' | 'altro';
 
+/** Assegnazione in uso promiscuo che determina il regime del veicolo */
+export type AssegnazioneAutoAziendale =
+  | 'ordinaria'
+  | 'contrattoEntroGiugno2020'
+  | 'daLuglio2020Al2024'
+  | 'nel2025ConOrdineEntro2024';
+
 /** Dettaglio auto aziendale in uso promiscuo */
 export interface AutoAziendale {
   /** Costo chilometrico ACI (€/km) - da tabelle ACI annuali */
@@ -22,11 +29,17 @@ export interface AutoAziendale {
   tipoAlimentazione: TipoAlimentazioneAuto;
   /** Mesi di utilizzo nell'anno (default 12) */
   mesiUtilizzo?: number;
-  /** Importo eventualmente trattenuto al dipendente */
+  /** Totale trattenuto al dipendente nell'anno per veicolo, accessori e allestimenti */
   trattenutaDipendente?: number;
-  /** Indica se il veicolo è stato assegnato prima del 2025 (regime CO2) */
+  /** Per le riassegnazioni in salvaguardia vale l'assegnazione che ha dato accesso al regime */
+  assegnazione?: AssegnazioneAutoAziendale;
+  /** Anno della prima immatricolazione del veicolo */
+  annoPrimaImmatricolazione?: number;
+  /** Accessori o allestimenti fuori tabella ACI e non acquistati direttamente dal lavoratore */
+  accessoriNonInclusi?: boolean;
+  /** @deprecated Usa assegnazione. Mantenuto per gli input precedenti al correttivo 2026. */
   assegnatoPre2025?: boolean;
-  /** Emissioni CO2 g/km (richiesto solo se assegnatoPre2025 = true) */
+  /** Emissioni CO₂ in g/km per le assegnazioni in salvaguardia */
   emissioniCO2?: number;
 }
 
@@ -330,18 +343,29 @@ export interface OpzioniDatore {
   annoApprendistato?: number;
 }
 
+/** Dati dell'addizionale regionale quando più contribuenti hanno a carico lo stesso familiare */
+export interface CaricoRipartito {
+  /** Somma degli imponibili degli altri contribuenti. Assente se ancora da indicare. */
+  imponibileAltriDichiaranti?: number;
+}
+
+export interface FamiliareACarico {
+  /** Percentuale di carico (default 100%) */
+  percentualeCarico?: number;
+  /** Mesi a carico nell'anno (default 12) */
+  mesiCarico?: number;
+  /** Carico condiviso ai fini dell'addizionale, anche con detrazione attribuita al 100% */
+  caricoRipartito?: CaricoRipartito;
+}
+
 /** Informazioni su un figlio a carico */
-export interface FiglioACarico {
+export interface FiglioACarico extends FamiliareACarico {
   /** Età del figlio */
   eta: number;
   /** Indica se il figlio è disabile */
   disabile: boolean;
   /** Reddito annuo del figlio (per verifica limite a carico) */
   redditoAnnuo?: number;
-  /** Percentuale di carico (default 100%, 50% se ripartito) */
-  percentualeCarico?: number;
-  /** Mesi a carico nell'anno (default 12): le detrazioni IRPEF e regionali sono rapportate a mese */
-  mesiCarico?: number;
 }
 
 /** Dati per esonero IVS e Bonus mamme, indipendenti dal carico fiscale dei figli */
@@ -356,13 +380,11 @@ export interface LavoratriceMadre {
 }
 
 /** Dati del coniuge a carico */
-export interface ConiugeACarico {
+export interface ConiugeACarico extends FamiliareACarico {
   /** Reddito annuo del coniuge */
   redditoAnnuo: number;
-  /** Percentuale di carico (default 100%) */
-  percentualeCarico?: number;
-  /** Mesi a carico nell'anno (default 12): la detrazione è rapportata a mese */
-  mesiCarico?: number;
+  /** Disabilità ai sensi dell'art. 3 della L. 104/1992 */
+  disabile?: boolean;
 }
 
 /** Dati di un ascendente a carico */
@@ -410,6 +432,9 @@ export interface InputCalcoloStipendio extends Partial<Record<FondoContrattualeI
   /** Giorni lavorati nell'anno (default 365) */
   giorniLavorati?: number;
 
+  /** Ragguaglia il minimo al periodo di lavoro per stimare le ritenute del sostituto */
+  ragguagliaMinimoDetrazioneLavoro?: boolean;
+
   /** Tipo di contratto */
   tipoContratto: TipoContratto;
 
@@ -442,13 +467,30 @@ export interface InputCalcoloStipendio extends Partial<Record<FondoContrattualeI
 
   /** Altri redditi concorrenti al reddito complessivo (es. redditi fondiari) */
   altriRedditi?: number;
-  /** Redditi sostitutivi rilevanti per i limiti delle detrazioni per oneri e delle agevolazioni regionali */
+  /** Dati degli altri rapporti di lavoro per il calcolo fiscale complessivo */
+  altriRapporti?: {
+    redditoImponibile: number;
+    /** Giorni che si aggiungono a quelli del rapporto principale, senza sovrapposizioni */
+    giorniAggiuntivi?: number;
+    aTempoDeterminato?: boolean;
+  };
+  /** Redditi già assoggettati a imposta sostitutiva fuori dal rapporto simulato */
+  redditiSostitutivi?: {
+    cedolareSecca?: number;
+    regimeForfettario?: number;
+    mance?: number;
+  };
+  /** Importo aggregato dei salvataggi precedenti, rilevante per le verifiche sul reddito complessivo */
   altriRedditiSogliaAddizionale?: number;
   /** Contribuente con disabilità (art. 3, L. 104/1992): aliquota agevolata dell'addizionale regionale in Veneto */
   contribuenteDisabile?: boolean;
+  /** Altro familiare con disabilità (art. 3, L. 104/1992) già verificato come fiscalmente a carico, per il Veneto */
+  altroFamiliareDisabileACarico?: Pick<FamiliareACarico, 'caricoRipartito'>;
 
   /** Detrazioni dall'imposta escluse dai limiti o già calcolate, come nei salvataggi precedenti */
   altreDetrazioni?: number;
+  /** Rate annue di detrazione già calcolate per spese sostenute e rateizzate entro il 2021, ammesse al trattamento integrativo */
+  rateDetrazioniFinoAl2021?: number;
   /** Oneri da sottoporre ai limiti degli artt. 15 e 16-ter TUIR */
   oneriDetraibili?: OnereDetraibile[];
 
@@ -607,7 +649,9 @@ export interface DettaglioDetrazioniLavoro {
   maggiorazione: number;
   /** Coefficiente giorni lavorati */
   coefficienteGiorni: number;
-  /** Detrazione effettiva (rapportata ai giorni) */
+  /** Minimo applicabile, intero o ragguagliato a seconda della simulazione */
+  minimo?: number;
+  /** Detrazione dopo il ragguaglio e il confronto con il minimo, prima della capienza IRPEF */
   detrazioneEffettiva: number;
 }
 
@@ -677,8 +721,11 @@ export interface DettaglioFringeBenefit {
   autoAziendale: {
     /** Valore calcolato fringe benefit auto */
     valore: number;
-    /** Percentuale applicata */
+    /** Percentuale base, prima delle maggiorazioni */
     percentualeApplicata: number;
+    /** Maggiorazioni espresse come frazioni del valore convenzionale */
+    maggiorazioneVetusta: number;
+    maggiorazioneAccessori: number;
     /** Mesi di utilizzo */
     mesiUtilizzo: number;
   } | null;

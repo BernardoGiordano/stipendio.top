@@ -41,6 +41,106 @@ const baseInput: InputCalcoloStipendio = {
   comune: 'F205',
 };
 
+describe('Redditi a imposta sostitutiva per le agevolazioni', () => {
+  const conImponibile = (imponibile: number) => ({ ...baseInput, ral: imponibile / 0.9081 });
+
+  it('a 30.000 € di lavoro e 20.000 € di cedolare azzera le due detrazioni senza variare l’IRPEF lorda', () => {
+    const input = { ...conImponibile(30_000), coniuge: { redditoAnnuo: 0 } };
+    const senzaCedolare = calc.calcolaStipendioNetto(input);
+    const alLimite = calc.calcolaStipendioNetto({
+      ...input,
+      redditiSostitutivi: { cedolareSecca: 20_000 },
+    });
+    const sottoIlLimite = calc.calcolaStipendioNetto({
+      ...input,
+      redditiSostitutivi: { cedolareSecca: 19_999.99 },
+    });
+
+    expect(sottoIlLimite.detrazioniLavoro.detrazioneEffettiva).toBeGreaterThan(0);
+    expect(alLimite.detrazioniLavoro.detrazioneEffettiva).toBe(0);
+    expect(alLimite.cuneoFiscale.detrazioneAggiuntiva).toBe(0);
+    expect(alLimite.detrazioniFamiliari.detrazioneConiuge).toBeCloseTo(517.5);
+    expect(alLimite.irpef).toEqual(senzaCedolare.irpef);
+    expect(alLimite.irpef.imponibileIrpef).toBeCloseTo(30_000);
+    expect(alLimite.irpef.irpefLorda).toBeCloseTo(7_100);
+  });
+
+  it.each([
+    [20_000, true, false, 0],
+    [20_000.01, false, true, 1_000],
+    [32_000, false, true, 1_000],
+    [32_000.01, false, true, 999.99875],
+    [40_000, false, true, 0],
+    [40_000.01, false, false, 0],
+  ] as const)(
+    'verifica le soglie del cuneo con €%d di reddito di riferimento',
+    (reddito, indennita, detrazione, importo) => {
+      const result = calc.calcolaStipendioNetto({
+        ...conImponibile(12_000),
+        redditiSostitutivi: { cedolareSecca: reddito - 12_000 },
+      });
+
+      expect(result.cuneoFiscale.spettaIndennita).toBe(indennita);
+      expect(result.cuneoFiscale.spettaDetrazione).toBe(detrazione);
+      expect(result.cuneoFiscale.indennitaEsente).toBeCloseTo(indennita ? 636 : 0);
+      expect(result.cuneoFiscale.detrazioneAggiuntiva).toBeCloseTo(importo, 6);
+    },
+  );
+
+  it.each([
+    [15_000, true, true, 1_200],
+    [15_000.01, true, false, 1_200],
+    [28_000, true, false, 205],
+    [28_000.01, false, false, 0],
+  ] as const)(
+    'verifica il trattamento integrativo con €%d di reddito di riferimento',
+    (reddito, spetta, importoPieno, importo) => {
+      const result = calc.calcolaStipendioNetto({
+        ...conImponibile(11_000),
+        redditiSostitutivi: { regimeForfettario: reddito - 11_000 },
+        oneriDetraibili: [{ tipo: 'mutuiFinoAl2021', spesa: 4_000 }],
+      });
+
+      expect(result.trattamentoIntegrativo).toMatchObject({ spetta, importoPieno });
+      expect(result.trattamentoIntegrativo.importo).toBeCloseTo(importo);
+    },
+  );
+
+  it.each([
+    ['cedolareSecca', 0.071, 568, false],
+    ['regimeForfettario', 0.071, 568, false],
+    ['mance', 0.053, 477, true],
+  ] as const)(
+    'distingue %s dal reddito di lavoro ai fini di cuneo e capienza',
+    (tipo, percentuale, indennita, capiente) => {
+      const result = calc.calcolaStipendioNetto({
+        ...conImponibile(8_000),
+        redditiSostitutivi: { [tipo]: 1_000 },
+      });
+
+      expect(result.irpef.imponibileIrpef).toBeCloseTo(8_000);
+      expect(result.cuneoFiscale.percentualeIndennita).toBe(percentuale);
+      expect(result.cuneoFiscale.indennitaEsente).toBeCloseTo(indennita);
+      expect(result.trattamentoIntegrativo.spetta).toBe(capiente);
+    },
+  );
+
+  it('esclude premi, incrementi CCNL e maggiorazioni a sostitutiva dalla soglia del cuneo', () => {
+    const result = calc.calcolaStipendioNetto({
+      ...conImponibile(20_100),
+      premioRisultato: { importo: 1_000 },
+      componentiSostitutive: {
+        incrementiCcnl: 1_000,
+        maggiorazioniTurni: 500,
+        redditoAnnoPrecedente: 30_000,
+      },
+    });
+
+    expect(result.cuneoFiscale.spettaIndennita).toBe(true);
+    expect(result.cuneoFiscale.indennitaEsente).toBeCloseTo(result.irpef.imponibileIrpef * 0.048);
+  });
+});
+
 describe('Componenti con imposta sostitutiva', () => {
   it('scorpora gli aumenti già nella RAL e applica il 5% fino alla soglia del reddito precedente', () => {
     const input = { ...baseInput, ral: 50_000 };
@@ -306,6 +406,21 @@ describe('Agevolazioni per le lavoratrici madri', () => {
     ).toBeUndefined();
   });
 
+  it.each([
+    ['cedolareSecca', 720],
+    ['regimeForfettario', undefined],
+    ['mance', undefined],
+  ] as const)('verifica la soglia del Bonus mamme con il reddito %s', (tipo, importo) => {
+    const result = calc.calcolaStipendioNetto({
+      ...baseInput,
+      ral: 44_000,
+      lavoratriceMadre: dueFigli,
+      redditiSostitutivi: { [tipo]: 100 },
+    });
+
+    expect(bonusMamme(result)?.importo).toBe(importo);
+  });
+
   it('esclude dalla soglia le somme esenti, come i buoni pasto', () => {
     const result = calc.calcolaStipendioNetto({
       ...baseInput,
@@ -353,6 +468,133 @@ describe('Agevolazioni per le lavoratrici madri', () => {
 });
 
 describe('Fringe benefit auto aziendale', () => {
+  describe('Correttivo 2026', () => {
+    const auto = { costoKmAci: 0.5, tipoAlimentazione: 'altro' } as const;
+
+    it.each([
+      ['daLuglio2020Al2024', 2021, 2_250, 0],
+      ['daLuglio2020Al2024', 2020, 3_375, 0.5],
+      ['ordinaria', 2021, 3_750, 0],
+      ['ordinaria', 2020, 5_625, 0.5],
+    ] as const)(
+      'applica la maggiorazione dal sesto anno (%s, immatricolazione %i)',
+      (assegnazione, annoPrimaImmatricolazione, valore, maggiorazioneVetusta) => {
+        const result = calc.calcolaStipendioNetto({
+          ...baseInput,
+          fringeBenefit: {
+            autoAziendale: { ...auto, assegnazione, annoPrimaImmatricolazione, emissioniCO2: 100 },
+          },
+        });
+        const base = calc.calcolaStipendioNetto(baseInput);
+
+        expect(result.fringeBenefit.autoAziendale).toMatchObject({ valore, maggiorazioneVetusta });
+        expect(result.fringeBenefit.valoreAutoImponibile).toBe(valore);
+        expect(result.contributiInps.imponibilePrevidenziale).toBe(baseInput.ral + valore);
+        expect(result.irpef.imponibileIrpef - base.irpef.imponibileIrpef).toBeCloseTo(
+          valore * (1 - 0.0919),
+          2,
+        );
+      },
+    );
+
+    it.each([
+      ['daLuglio2020Al2024', 2020, 1_687.5, 0.3],
+      ['nel2025ConOrdineEntro2024', 2025, 1_125, 0.3],
+      ['ordinaria', 2025, 1_875, 0.5],
+    ] as const)(
+      'usa l’assegnazione originaria (%s) anche per sei mesi al nuovo dipendente nel 2026',
+      (assegnazione, annoPrimaImmatricolazione, valore, percentualeApplicata) => {
+        const result = calc.calcolaStipendioNetto({
+          ...baseInput,
+          fringeBenefit: {
+            autoAziendale: {
+              ...auto,
+              assegnazione,
+              annoPrimaImmatricolazione,
+              emissioniCO2: 100,
+              mesiUtilizzo: 6,
+            },
+          },
+        });
+
+        expect(result.fringeBenefit.autoAziendale).toMatchObject({ valore, percentualeApplicata });
+      },
+    );
+
+    it.each([
+      [false, 1_457.5, 0],
+      [true, 1_541.875, 0.05],
+    ] as const)(
+      'calcola gli accessori fuori tabella (%s) sul valore maggiorato e poi sottrae la trattenuta',
+      (accessoriNonInclusi, valore, maggiorazioneAccessori) => {
+        const result = calc.calcolaStipendioNetto({
+          ...baseInput,
+          fringeBenefit: {
+            autoAziendale: {
+              ...auto,
+              assegnazione: 'daLuglio2020Al2024',
+              annoPrimaImmatricolazione: 2020,
+              emissioniCO2: 100,
+              mesiUtilizzo: 6,
+              accessoriNonInclusi,
+              trattenutaDipendente: 230,
+            },
+          },
+        });
+
+        expect(result.fringeBenefit.autoAziendale?.valore).toBeCloseTo(valore);
+        expect(result.fringeBenefit.autoAziendale?.maggiorazioneAccessori).toBe(
+          maggiorazioneAccessori,
+        );
+        expect(result.fringeBenefit.trattenutaAutoDipendente).toBe(230);
+      },
+    );
+
+    it('include il valore intero negli imponibili se gli accessori fanno superare la soglia', () => {
+      const elettrica = { ...auto, costoKmAci: 0.65, tipoAlimentazione: 'elettrico' } as const;
+      const esente = calc.calcolaStipendioNetto({
+        ...baseInput,
+        fringeBenefit: { autoAziendale: elettrica },
+      });
+      const imponibile = calc.calcolaStipendioNetto({
+        ...baseInput,
+        fringeBenefit: { autoAziendale: { ...elettrica, accessoriNonInclusi: true } },
+      });
+
+      expect(esente.fringeBenefit.valoreEsente).toBe(975);
+      expect(esente.fringeBenefit.valoreAutoImponibile).toBe(0);
+      expect(imponibile.fringeBenefit.valoreAutoImponibile).toBeCloseTo(1_023.75);
+      expect(imponibile.contributiInps.imponibilePrevidenziale).toBeCloseTo(
+        baseInput.ral + 1_023.75,
+      );
+      expect(imponibile.irpef.imponibileIrpef - esente.irpef.imponibileIrpef).toBeCloseTo(
+        1_023.75 * (1 - 0.0919),
+      );
+    });
+
+    it('mantiene il 30% per un contratto ancora in corso stipulato entro giugno 2020', () => {
+      const result = calc.calcolaStipendioNetto({
+        ...baseInput,
+        fringeBenefit: {
+          autoAziendale: {
+            ...auto,
+            assegnazione: 'contrattoEntroGiugno2020',
+            annoPrimaImmatricolazione: 2019,
+            emissioniCO2: 190,
+            accessoriNonInclusi: true,
+          },
+        },
+      });
+
+      expect(result.fringeBenefit.autoAziendale).toMatchObject({
+        valore: 2_250,
+        percentualeApplicata: 0.3,
+        maggiorazioneVetusta: 0,
+        maggiorazioneAccessori: 0,
+      });
+    });
+  });
+
   describe('Scenario utente: RAL 25k, auto pre-2025, CO2 127, trattenuta 2242', () => {
     // Calcolo atteso:
     // CO2 127 → fascia 61-160 → percentuale 30%
@@ -1579,7 +1821,7 @@ describe('Regime Impatriati (Rientro Cervelli)', () => {
     const input = {
       ...baseImpatriati,
       ral: 25_000,
-      altreDetrazioni: 10_000,
+      rateDetrazioniFinoAl2021: 3_000,
       regimeImpatriati: regime,
     };
     const alLimite = calc.calcolaStipendioNetto({ ...input, altriRedditi: 5_297.5 });
@@ -2541,23 +2783,106 @@ describe('Detrazioni lavoro dipendente', () => {
     expect(result.detrazioniLavoro.detrazioneTeorica).toBe(1_955);
   });
 
-  it('reddito ≤ 15k, determinato: minimo €1.380', () => {
-    // Con RAL molto bassa, la detrazione potrebbe scendere, ma il minimo è €1.380
+  it.each([
+    { tipoContratto: 'determinato', minimo: 1_380 },
+    { tipoContratto: 'indeterminato', minimo: 690 },
+    { tipoContratto: 'apprendistato', minimo: 690 },
+  ] as const)(
+    '90 giorni, $tipoContratto: minimo annuo di €$minimo',
+    ({ tipoContratto, minimo }) => {
+      const result = calc.calcolaStipendioNetto({
+        ...baseInput,
+        ral: 7_000,
+        tipoContratto,
+        giorniLavorati: 90,
+      });
+      expect(result.detrazioniLavoro.detrazioneTeorica).toBe(1_955);
+      expect(result.detrazioniLavoro.detrazioneEffettiva).toBe(minimo);
+      expect(result.irpefFinale).toBeCloseTo(result.irpef.irpefLorda - minimo, 2);
+    },
+  );
+
+  it('tempo determinato per 90 giorni: il sostituto ragguaglia anche il minimo', () => {
+    const input = {
+      ...baseInput,
+      ral: 7_000,
+      giorniLavorati: 90,
+      tipoContratto: 'determinato',
+    } as const;
+    const annuo = calc.calcolaStipendioNetto(input);
+    const result = calc.calcolaStipendioNetto({
+      ...input,
+      ragguagliaMinimoDetrazioneLavoro: true,
+    });
+    expect(result.detrazioniLavoro.detrazioneEffettiva).toBeCloseTo(482.05, 2);
+    expect(result.irpefFinale - annuo.irpefFinale).toBeCloseTo(1_380 - 482.05, 2);
+    expect(result.bustePaga.ordinaria.irpef).toBeGreaterThan(annuo.bustePaga.ordinaria.irpef);
+  });
+
+  it('la detrazione si usa fino a capienza dell’IRPEF lorda', () => {
+    const result = calc.calcolaStipendioNetto({
+      ...baseInput,
+      ral: 2_000,
+      giorniLavorati: 90,
+      tipoContratto: 'determinato',
+    });
+    expect(result.detrazioniLavoro.detrazioneEffettiva).toBe(1_380);
+    expect(result.irpef.irpefLorda).toBeCloseTo(417.73, 2);
+    expect(result.irpefFinale).toBe(0);
+    expect(result.addizionali.totaleAddizionali).toBe(0);
+    expect(result.trattamentoIntegrativo.importo).toBe(0);
+  });
+
+  it('a €15.000 spetta il minimo; oltre la soglia si usa il ragguaglio ordinario', () => {
+    const input = {
+      ...baseInput,
+      ral: 10_000,
+      giorniLavorati: 90,
+      tipoContratto: 'determinato',
+    } as const;
+    const alLimite = calc.calcolaStipendioNetto({ ...input, altriRedditi: 5_919 });
+    const oltreLimite = calc.calcolaStipendioNetto({ ...input, altriRedditi: 5_919.01 });
+
+    expect(alLimite.irpef.imponibileIrpef).toBe(15_000);
+    expect(alLimite.detrazioniLavoro.detrazioneEffettiva).toBe(1_380);
+    expect(oltreLimite.detrazioniLavoro.minimo).toBeUndefined();
+    expect(oltreLimite.detrazioniLavoro.detrazioneEffettiva).toBeCloseTo(764.38, 2);
+  });
+
+  it.each([
+    { aTempoDeterminato: true, giorniAggiuntivi: 60, detrazione: 1_380 },
+    { aTempoDeterminato: false, giorniAggiuntivi: 60, detrazione: 803.42 },
+    { aTempoDeterminato: true, giorniAggiuntivi: 0, detrazione: 1_380 },
+    { aTempoDeterminato: true, giorniAggiuntivi: 180, detrazione: 1_446.16 },
+  ])(
+    'cumula i redditi e $giorniAggiuntivi giorni distinti (altro rapporto a termine: $aTempoDeterminato)',
+    ({ aTempoDeterminato, giorniAggiuntivi, detrazione }) => {
+      const result = calc.calcolaStipendioNetto({
+        ...baseInput,
+        ral: 4_000,
+        giorniLavorati: 90,
+        altriRapporti: { redditoImponibile: 3_000, aTempoDeterminato, giorniAggiuntivi },
+      });
+
+      expect(result.contributiInps.totaleContributi).toBeCloseTo(367.6, 2);
+      expect(result.irpef.imponibileIrpef).toBeCloseTo(6_632.4, 2);
+      expect(result.detrazioniLavoro.coefficienteGiorni).toBe((90 + giorniAggiuntivi) / 365);
+      expect(result.detrazioniLavoro.detrazioneEffettiva).toBeCloseTo(detrazione, 2);
+      expect(result.trattamentoIntegrativo.importo).toBeCloseTo(
+        (1_200 * (90 + giorniAggiuntivi)) / 365,
+      );
+    },
+  );
+
+  it('applica il minimo una sola volta con due rapporti a termine', () => {
     const result = calc.calcolaStipendioNetto({
       ...baseInput,
       ral: 5_000,
       tipoContratto: 'determinato',
+      giorniLavorati: 90,
+      altriRapporti: { redditoImponibile: 3_000, aTempoDeterminato: true, giorniAggiuntivi: 90 },
     });
-    expect(result.detrazioniLavoro.detrazioneTeorica).toBeGreaterThanOrEqual(1_380);
-  });
-
-  it('reddito ≤ 15k, indeterminato: minimo €690', () => {
-    const result = calc.calcolaStipendioNetto({
-      ...baseInput,
-      ral: 5_000,
-      tipoContratto: 'indeterminato',
-    });
-    expect(result.detrazioniLavoro.detrazioneTeorica).toBeGreaterThanOrEqual(690);
+    expect(result.detrazioniLavoro.detrazioneEffettiva).toBe(1_380);
   });
 
   it('reddito 15k-28k: formula con coefficiente', () => {
@@ -3111,6 +3436,27 @@ describe('Cuneo fiscale', () => {
     );
   });
 
+  it.each([
+    { giorniLavorati: 365, altriRedditi: 0, percentuale: 0.053, indennita: 636 },
+    { giorniLavorati: 180, altriRedditi: 0, percentuale: 0.048, indennita: 576 },
+    { giorniLavorati: 180, altriRedditi: 8_000, percentuale: 0.048, indennita: 576 },
+    { giorniLavorati: 180, altriRedditi: 8_000.01, percentuale: undefined, indennita: 0 },
+  ])(
+    'indennità su €12.000 di lavoro in $giorniLavorati giorni con €$altriRedditi di altri redditi',
+    ({ giorniLavorati, altriRedditi, percentuale, indennita }) => {
+      const result = calc.calcolaStipendioNetto({
+        ...baseInput,
+        ral: 12_000 / 0.9081, // €12.000 al netto dei contributi del 9,19%
+        giorniLavorati,
+        altriRedditi,
+      });
+
+      expect(result.cuneoFiscale.spettaIndennita).toBe(percentuale !== undefined);
+      expect(result.cuneoFiscale.percentualeIndennita).toBe(percentuale);
+      expect(result.cuneoFiscale.indennitaEsente).toBeCloseTo(indennita, 2);
+    },
+  );
+
   it('detrazione rapportata al periodo di lavoro', () => {
     const result = calc.calcolaStipendioNetto({
       ...baseInput,
@@ -3201,7 +3547,7 @@ describe('Trattamento integrativo con regime impatriati', () => {
         regimeImpatriati: true,
         regimeImpatriatiMinorenni,
         altriRedditi: 5_297.5,
-        altreDetrazioni: 5_000,
+        rateDetrazioniFinoAl2021: 3_000,
       };
 
       // Reddito prima dell'esenzione: €22.702,50, più €5.297,50 = €28.000.
@@ -3218,6 +3564,22 @@ describe('Trattamento integrativo con regime impatriati', () => {
 });
 
 describe('Trattamento integrativo', () => {
+  it('la riduzione di €75 si applica alla base e rispetta il minimo di €1.380', () => {
+    const input = { ...baseInput, ral: 6_550, tipoContratto: 'determinato' } as const;
+    for (const giorniLavorati of [90, 265]) {
+      const result = calc.calcolaStipendioNetto({ ...input, giorniLavorati });
+      expect(result.irpef.irpefLorda).toBeGreaterThan(1_380 - (75 * giorniLavorati) / 365);
+      expect(result.irpef.irpefLorda).toBeLessThan(1_380);
+      expect(result.trattamentoIntegrativo.spetta).toBe(false);
+    }
+    const inBusta = calc.calcolaStipendioNetto({
+      ...input,
+      giorniLavorati: 90,
+      ragguagliaMinimoDetrazioneLavoro: true,
+    });
+    expect(inBusta.trattamentoIntegrativo.importo).toBeCloseTo(1_200 * (90 / 365));
+  });
+
   it('reddito ≤ 15k con IRPEF sufficiente (capienza): spetta €1.200 pieno', () => {
     const result = calc.calcolaStipendioNetto({
       ...baseInput,
@@ -3289,20 +3651,38 @@ describe('Trattamento integrativo', () => {
     expect(result.trattamentoIntegrativo.importo).toBe(0);
   });
 
-  it('reddito 15k-28k con detrazioni > IRPEF: spetta parziale', () => {
-    // Per avere detrazioni > IRPEF in questa fascia servono altreDetrazioni
+  it('con €20.000 di imponibile le spese sanitarie ordinarie abbattono l’IRPEF senza dare diritto al trattamento', () => {
     const result = calc.calcolaStipendioNetto({
       ...baseInput,
-      ral: 20_000,
-      altreDetrazioni: 5_000,
+      ral: 20_000 / 0.9081,
+      altreDetrazioni: 3_000,
     });
-    const reddito = result.irpef.imponibileIrpef;
-    if (reddito > 15_000 && reddito <= 28_000) {
-      if (result.trattamentoIntegrativo.spetta) {
-        expect(result.trattamentoIntegrativo.importo).toBeLessThanOrEqual(1_200);
-      }
-    }
+
+    expect(result.irpef.imponibileIrpef).toBeCloseTo(20_000);
+    expect(result.riepilogoDetrazioni.altre).toBe(3_000);
+    expect(result.irpefNetta).toBe(0);
+    expect(result.trattamentoIntegrativo).toMatchObject({ spetta: false, importo: 0 });
   });
+
+  it.each([
+    [3_000, 0, 1_042.31],
+    [2_500, 500, 542.31],
+  ])(
+    'con €20.000 di imponibile e €%i di rate ammesse riconosce il trattamento sull’eccedenza',
+    (rateDetrazioniFinoAl2021, altreDetrazioni, importo) => {
+      const result = calc.calcolaStipendioNetto({
+        ...baseInput,
+        ral: 20_000 / 0.9081,
+        rateDetrazioniFinoAl2021,
+        altreDetrazioni,
+      });
+
+      expect(result.riepilogoDetrazioni.altre).toBe(3_000);
+      expect(result.irpefNetta).toBe(0);
+      expect(result.trattamentoIntegrativo).toMatchObject({ spetta: true, importoPieno: false });
+      expect(result.trattamentoIntegrativo.importo).toBeCloseTo(importo);
+    },
+  );
 });
 
 // ============================================================================
@@ -3554,7 +3934,7 @@ describe('Addizionali', () => {
       const senzaRedditiSostitutivi = calc.calcolaStipendioNetto(input);
       const result = calc.calcolaStipendioNetto({
         ...input,
-        altriRedditiSogliaAddizionale: redditiSostitutivi,
+        redditiSostitutivi: { cedolareSecca: redditiSostitutivi },
       });
       expect(result.addizionali.addizionaleRegionale).toBeCloseTo(attesa, 4);
       expect(result.irpef.imponibileIrpef).toBe(80_000);
@@ -3832,6 +4212,60 @@ describe('Addizionali', () => {
     });
     expect(result.addizionali.addizionaleComunale).toBe(0);
     expect(result.addizionali.esenzioneComunaleApplicata).toBe(true);
+  });
+
+  it('esenzione comunale a Bardolino: conta solo i figli fiscalmente a carico', () => {
+    const figlio = { eta: 10, disabile: false };
+    const input = {
+      ...baseInput,
+      regione: 'VE',
+      comune: 'A650',
+      ral: 40_000,
+      figli: [figlio, figlio, figlio],
+    };
+    const quartoACarico = calc.calcolaStipendioNetto({ ...input, figli: [...input.figli, figlio] });
+    const quartoConReddito = calc.calcolaStipendioNetto({
+      ...input,
+      figli: [...input.figli, { ...figlio, redditoAnnuo: 4_001 }],
+    });
+    const quartoSenzaMesi = calc.calcolaStipendioNetto({
+      ...input,
+      figli: [...input.figli, { ...figlio, mesiCarico: 0 }],
+    });
+    const imponibile = quartoACarico.irpef.imponibileIrpef;
+
+    expect(imponibile).toBeGreaterThan(35_000);
+    expect(imponibile).toBeLessThan(45_000);
+    expect(quartoACarico.irpefFinale).toBeGreaterThan(0);
+    expect(quartoACarico.addizionali.addizionaleComunale).toBe(0);
+    expect(quartoConReddito.addizionali.addizionaleComunale).toBeCloseTo(imponibile * 0.004, 6);
+    expect(quartoSenzaMesi.addizionali.addizionaleComunale).toBeCloseTo(imponibile * 0.004, 6);
+  });
+
+  it('esenzione comunale per i soli redditi di lavoro a Castelfranco di Sotto', () => {
+    const input = { ...baseInput, regione: 'TO', comune: 'C113', ral: 11_500 / 0.9081 };
+    const soloLavoro = calc.calcolaStipendioNetto(input);
+    const conAltroRapporto = calc.calcolaStipendioNetto({
+      ...input,
+      altriRapporti: { redditoImponibile: 100 },
+    });
+    const conAltriRedditi = calc.calcolaStipendioNetto({ ...input, altriRedditi: 100 });
+    const conCedolare = calc.calcolaStipendioNetto({
+      ...input,
+      redditiSostitutivi: { cedolareSecca: 100 },
+    });
+
+    expect(soloLavoro.irpefFinale).toBeGreaterThan(0);
+    expect(soloLavoro.addizionali.esenzioneComunaleApplicata).toBe(true);
+    expect(conAltroRapporto.addizionali.esenzioneComunaleApplicata).toBe(true);
+    expect(conAltriRedditi.addizionali.addizionaleComunale).toBeCloseTo(
+      conAltriRedditi.irpef.imponibileIrpef * 0.008,
+      6,
+    );
+    expect(conCedolare.addizionali.addizionaleComunale).toBeCloseTo(
+      conCedolare.irpef.imponibileIrpef * 0.008,
+      6,
+    );
   });
 
   it('comune sconosciuto: fallback a aliquota default 0.8%', () => {
@@ -5102,7 +5536,10 @@ describe('Limiti alle detrazioni per oneri', () => {
 
   it('usa i redditi a imposta sostitutiva ai fini del massimale anche fuori dalle regioni agevolate', () => {
     const input = conReddito(74_000);
-    const result = calc.calcolaStipendioNetto({ ...input, altriRedditiSogliaAddizionale: 2_000 });
+    const result = calc.calcolaStipendioNetto({
+      ...input,
+      redditiSostitutivi: { cedolareSecca: 1_000, regimeForfettario: 500, mance: 500 },
+    });
 
     expect(result.irpef.imponibileIrpef).toBe(74_000);
     expect(result.riepilogoDetrazioni.oneri?.massimale?.spesa).toBe(7_000);
@@ -5175,7 +5612,7 @@ describe('Limiti alle detrazioni per oneri', () => {
   });
 
   it('conteggia nel trattamento integrativo solo i mutui stipulati entro il 2021', () => {
-    const input = { ...baseInput, ral: 20_000, altreDetrazioni: 1_000 };
+    const input = { ...baseInput, ral: 20_000 / 0.9081, rateDetrazioniFinoAl2021: 1_250 };
     const mutuo2021 = calc.calcolaStipendioNetto({
       ...input,
       oneriDetraibili: [{ tipo: 'mutuiFinoAl2021', spesa: 4_000 }],
@@ -5185,8 +5622,9 @@ describe('Limiti alle detrazioni per oneri', () => {
       oneriDetraibili: [{ tipo: 'mutuiDal2022Al2024', spesa: 4_000 }],
     });
 
-    expect(mutuo2021.irpefFinale).toBe(mutuo2022.irpefFinale);
-    expect(mutuo2021.trattamentoIntegrativo.importo).toBeGreaterThan(0);
+    expect(mutuo2021.riepilogoDetrazioni.altre).toBe(2_010);
+    expect(mutuo2022.riepilogoDetrazioni.altre).toBe(2_010);
+    expect(mutuo2021.trattamentoIntegrativo.importo).toBeCloseTo(52.31);
     expect(mutuo2022.trattamentoIntegrativo.importo).toBe(0);
   });
 });
@@ -6661,6 +7099,24 @@ describe('Agevolazioni regionali per disabilità', () => {
     );
     expect(agevolato.nettoAnnuo).toBeGreaterThan(ordinario.nettoAnnuo);
   });
+
+  it.each([
+    { redditoAnnuo: 2_840.51, mesiCarico: 1, aliquota: 0.009 },
+    { redditoAnnuo: 2_840.52, mesiCarico: 12, aliquota: 0.0123 },
+    { redditoAnnuo: 0, mesiCarico: 0, aliquota: 0.0123 },
+  ])(
+    'Veneto: coniuge disabile con reddito $redditoAnnuo e $mesiCarico mesi a carico',
+    ({ redditoAnnuo, mesiCarico, aliquota }) => {
+      const result = calc.calcolaStipendioNetto({
+        ...baseInput,
+        ral: 40_000,
+        regione: 'VE',
+        comune: 'L781',
+        coniuge: { redditoAnnuo, mesiCarico, disabile: true },
+      });
+      expect(result.addizionali.aliquotaRegionale).toBeCloseTo(aliquota, 10);
+    },
+  );
 
   it('Marche: il figlio disabile oltre il limite di reddito a carico non attiva l’aliquota ridotta', () => {
     const input: InputCalcoloStipendio = {

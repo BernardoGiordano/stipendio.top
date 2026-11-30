@@ -59,6 +59,47 @@ describe('App form memory', () => {
     expect(render().app.formModel().ral).toBe(RAL_ESEMPIO);
   });
 
+  it('uses the annual deduction for a short job and lets the user estimate payroll proration', () => {
+    const share = TestBed.inject(FormStateShare);
+    const encoded = share.serializeFormState({
+      ...createDefaultFormModel(),
+      annoFiscale: '2026',
+      ral: 4_000,
+      giorniLavorati: 90,
+      altriRapporti: { redditoImponibile: 3_000, giorniAggiuntivi: 60, aTempoDeterminato: true },
+    });
+    window.history.replaceState({}, '', `/?s=${encoded}`);
+    const { fixture, app } = render();
+    const page: HTMLElement = fixture.nativeElement;
+    const control = (label: string) =>
+      [...page.querySelectorAll('label')].find((element) => element.textContent.trim() === label)!
+        .control as HTMLInputElement;
+
+    expect(app.calculationResult()?.detrazioniLavoro.detrazioneEffettiva).toBe(1_380);
+    expect(page.querySelector('app-results')?.textContent).toContain(
+      'Lavoro dipendente (minimo annuo)',
+    );
+
+    const giorni = control('Giorni aggiuntivi');
+    giorni.value = '276';
+    giorni.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(app.calculationResult()).toBeNull();
+
+    giorni.value = '60';
+    giorni.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    control('Ragguaglia il minimo della detrazione come in busta paga').click();
+    fixture.detectChanges();
+    expect(app.calculationResult()?.detrazioniLavoro.detrazioneEffettiva).toBeCloseTo(803.42, 2);
+
+    const condiviso = share.deserializeFormState(share.serializeFormState(app.formModel()));
+    expect(share.mergeWithDefaults(condiviso!)).toMatchObject({
+      ragguagliaMinimoDetrazioneLavoro: true,
+      altriRapporti: { redditoImponibile: 3_000, giorniAggiuntivi: 60, aTempoDeterminato: true },
+    });
+  });
+
   it('edits and shares variable pay with a separate annual breakdown', () => {
     openSharedLink(35_000);
     const { fixture, app } = render();
@@ -141,18 +182,20 @@ describe('App form memory', () => {
     window.history.replaceState({}, '', `/?s=${encoded}`);
     const { fixture, app } = render();
     const page: HTMLElement = fixture.nativeElement;
-    const control = (label: string) =>
-      [...page.querySelectorAll('label')].find((element) =>
+    const toggle = [...page.querySelectorAll('label')].find(
+      (label) => label.textContent.trim() === 'Componenti con imposta sostitutiva',
+    )!.control!;
+    const section = toggle.closest('app-section')!;
+    const enter = (label: string, value: string) => {
+      const input = [...section.querySelectorAll('label')].find((element) =>
         element.textContent.trim().startsWith(label),
       )!.control as HTMLInputElement;
-    const enter = (label: string, value: string) => {
-      const input = control(label);
       input.value = value;
       input.dispatchEvent(new Event('input'));
       fixture.detectChanges();
     };
 
-    control('Componenti con imposta sostitutiva').click();
+    toggle.click();
     fixture.detectChanges();
     enter('Incrementi da rinnovi CCNL', '30001');
     expect(app.calculationResult()).toBeNull();
@@ -172,10 +215,216 @@ describe('App form memory', () => {
     );
     expect(share.serializeFormState(createDefaultFormModel())).toBe('');
 
-    control('Componenti con imposta sostitutiva').click();
+    toggle.click();
     fixture.detectChanges();
     expect(app.calculationResult()?.componentiSostitutive).toEqual([]);
   });
+
+  it.each(['shared link', 'saved form'])(
+    'restores an old company car from a %s and shares the corrected calculation',
+    async (source) => {
+      const encoded = btoa(
+        JSON.stringify({
+          annoFiscale: '2026',
+          ral: 25_000,
+          fringeBenefit: {
+            enabled: true,
+            autoAziendaleEnabled: true,
+            autoAziendale: { costoKmAci: 0.5, assegnatoPre2025: true, emissioniCO2: 100 },
+          },
+        }),
+      );
+      if (source === 'shared link') {
+        const params = new URLSearchParams({ s: encoded });
+        window.history.replaceState({}, '', `/?${params}`);
+      } else {
+        sessionStorage.setItem(KEY, `v1:${encoded}`);
+      }
+
+      const { fixture, app } = render();
+      await fixture.whenStable();
+      const page: HTMLElement = fixture.nativeElement;
+      const control = (label: string) =>
+        [...page.querySelectorAll('label')].find((element) => element.textContent.trim() === label)!
+          .control as HTMLInputElement | HTMLSelectElement;
+      const enter = (label: string, value: string) => {
+        const input = control(label);
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+      };
+
+      expect(control('Assegnazione in uso promiscuo').value).toBe('daLuglio2020Al2024');
+      expect(control('Anno prima immatricolazione').value).toBe('');
+      expect(app.calculationResult()?.fringeBenefit.autoAziendale?.valore).toBe(2_250);
+
+      enter('Anno prima immatricolazione', '2025');
+      expect(app.calculationResult()).toBeNull();
+      enter('Anno prima immatricolazione', '2020');
+      expect(app.calculationResult()?.fringeBenefit.autoAziendale?.valore).toBe(3_375);
+      control('Accessori o allestimenti fuori tabella ACI').click();
+      fixture.detectChanges();
+
+      expect(app.calculationResult()?.fringeBenefit.autoAziendale?.valore).toBeCloseTo(3_543.75);
+      expect(page.querySelector('app-results')?.textContent).toContain(
+        'maggiorazione per anzianità',
+      );
+      expect(page.querySelector('app-results')?.textContent).toContain(
+        'maggiorazione per accessori',
+      );
+
+      enter('Assegnazione in uso promiscuo', 'nel2025ConOrdineEntro2024');
+      enter('Anno prima immatricolazione', '2025');
+      enter('Emissioni CO₂', '');
+      expect(app.calculationResult()).toBeNull();
+      enter('Emissioni CO₂', '0');
+      expect(app.calculationResult()?.fringeBenefit.autoAziendale?.valore).toBeCloseTo(1_968.75);
+
+      const share = TestBed.inject(FormStateShare);
+      const partial = share.deserializeFormState(share.serializeFormState(app.formModel()));
+      expect(partial?.fringeBenefit?.autoAziendale).toEqual({
+        costoKmAci: 0.5,
+        assegnazione: 'nel2025ConOrdineEntro2024',
+        annoPrimaImmatricolazione: 2025,
+        emissioniCO2: 0,
+        accessoriNonInclusi: true,
+      });
+      expect(share.mergeWithDefaults(partial!).fringeBenefit).toEqual(
+        app.formModel().fringeBenefit,
+      );
+    },
+  );
+
+  it('applies cedolare secca from the form and includes it in shared links', () => {
+    const { fixture, app } = render();
+    app.formModel.update((model) => ({ ...model, annoFiscale: '2026', ral: 30_000 / 0.9081 }));
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    [...page.querySelectorAll('button')]
+      .find((button) => button.textContent.trim() === 'Altri redditi e detrazioni')!
+      .click();
+    fixture.detectChanges();
+    const cedolare = [...page.querySelectorAll('label')].find(
+      (label) => label.textContent.trim() === 'Redditi da cedolare secca',
+    )!.control as HTMLInputElement;
+
+    const irpef = app.calculationResult()!.irpef;
+    cedolare.value = '-1';
+    cedolare.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(app.calculationResult()).toBeNull();
+
+    cedolare.value = '20000';
+    cedolare.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const result = app.calculationResult()!;
+    expect(result.detrazioniLavoro.detrazioneEffettiva).toBe(0);
+    expect(result.cuneoFiscale.detrazioneAggiuntiva).toBe(0);
+    expect(result.irpef).toEqual(irpef);
+    const share = TestBed.inject(FormStateShare);
+    const partial = share.deserializeFormState(share.serializeFormState(app.formModel()));
+    expect(partial?.redditiSostitutivi).toEqual({ cedolareSecca: 20_000 });
+  });
+
+  it.each([
+    { regione: 'VE', ordinaria: 369, ridotta: 270 },
+    { regione: 'MA', ordinaria: 417.4, ridotta: 369 },
+  ])(
+    '$regione: restores a legacy shared dependent and edits the other taxable income',
+    ({ regione, ordinaria, ridotta }) => {
+      const encoded = btoa(
+        JSON.stringify({
+          annoFiscale: '2026',
+          ral: 30_000 / 0.9081,
+          regione,
+          figli: [{ eta: 10, disabile: true, percentualeCarico: 50 }],
+        }),
+      ).replace(/=+$/, '');
+      window.history.replaceState({}, '', `/?s=${encoded}`);
+      const { fixture, app } = render();
+      const page: HTMLElement = fixture.nativeElement;
+      const label = [...page.querySelectorAll('label')].find(
+        (element) => element.textContent.trim() === 'Imponibile degli altri contribuenti',
+      );
+      const imponibile = label!.control as HTMLInputElement;
+      const addizionale = () => app.calculationResult()?.addizionali.addizionaleRegionale;
+      const enter = (value: string) => {
+        imponibile.value = value;
+        imponibile.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+      };
+
+      expect(imponibile.value).toBe('');
+      expect(addizionale()).toBeCloseTo(ordinaria, 6);
+      enter('20000');
+      expect(app.formModel().figli[0].imponibileAltriDichiaranti).toBe(20_000);
+      expect(addizionale()).toBeCloseTo(ridotta, 6);
+      enter('30000');
+      expect(addizionale()).toBeCloseTo(ordinaria, 6);
+      enter('');
+      expect(addizionale()).toBeCloseTo(ordinaria, 6);
+      enter('0');
+      expect(addizionale()).toBeCloseTo(ridotta, 6);
+
+      const share = TestBed.inject(FormStateShare);
+      const partial = share.deserializeFormState(share.serializeFormState(app.formModel()));
+      expect(share.mergeWithDefaults(partial!).figli[0].imponibileAltriDichiaranti).toBe(0);
+    },
+  );
+
+  it('applies the Veneto disability rate when the spouse is marked disabled in the form', () => {
+    const { fixture, app } = render();
+    app.formModel.update((model) => ({
+      ...model,
+      annoFiscale: '2026',
+      ral: 30_000 / 0.9081,
+      regione: 'VE',
+    }));
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const click = (label: string) => {
+      const element = [...page.querySelectorAll('label')].find(
+        (element) => element.textContent.trim() === label,
+      );
+      element!.control!.click();
+      fixture.detectChanges();
+    };
+
+    click('Coniuge a carico');
+    expect(app.calculationResult()?.addizionali.addizionaleRegionale).toBeCloseTo(369, 6);
+    click('Coniuge con disabilità (L. 104/92)');
+    expect(app.calculationResult()?.addizionali.addizionaleRegionale).toBeCloseTo(270, 6);
+    click('A carico anche di altri contribuenti');
+    expect(app.calculationResult()?.addizionali.addizionaleRegionale).toBeCloseTo(369, 6);
+  });
+
+  it.each(['shared link', 'saved form'])(
+    'restores substitute-tax income from a legacy %s',
+    (source) => {
+      const encoded = btoa(
+        JSON.stringify({
+          annoFiscale: '2026',
+          ral: 30_000 / 0.9081,
+          altriRedditiSogliaAddizionale: 20_000,
+        }),
+      ).replace(/=+$/, '');
+      if (source === 'shared link') window.history.replaceState({}, '', `/?s=${encoded}`);
+      else sessionStorage.setItem(KEY, `v1:${encoded}`);
+
+      const { fixture, app } = render();
+      const page: HTMLElement = fixture.nativeElement;
+      const importo = [...page.querySelectorAll('label')].find(
+        (label) => label.textContent.trim() === 'Redditi a sostitutiva (dato precedente)',
+      )!.control as HTMLInputElement;
+      expect(importo.valueAsNumber).toBe(20_000);
+      expect(app.calculationResult()?.detrazioniLavoro.detrazioneEffettiva).toBe(0);
+
+      importo.value = '0';
+      importo.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(app.calculationResult()?.cuneoFiscale.detrazioneAggiuntiva).toBe(1_000);
+    },
+  );
 
   it('restores legacy impatriati links and shares the selected return regime', async () => {
     const legacy = { ral: 50_000, regimeImpatriati: true, regimeImpatriatiMinorenni: true };
@@ -256,6 +505,42 @@ describe('App form memory', () => {
     page.querySelector<HTMLButtonElement>('[aria-label="Rimuovi spesa detraibile 1"]')!.click();
     fixture.detectChanges();
     expect(results()).not.toContain('Riduzione per massimale');
+  });
+
+  it('applies eligible installments from the form and preserves ordinary deductions from a legacy link', () => {
+    const share = TestBed.inject(FormStateShare);
+    const legacy = {
+      ...createDefaultFormModel(),
+      annoFiscale: '2026',
+      ral: 20_000 / 0.9081,
+      altreDetrazioni: 3_000,
+    };
+    window.history.replaceState({}, '', `/?s=${share.serializeFormState(legacy)}`);
+    const { fixture, app } = render();
+    const page: HTMLElement = fixture.nativeElement;
+    const editDeduction = (label: string, value: string) => {
+      const field = [...page.querySelectorAll('label')].find(
+        (element) => element.textContent.trim() === label,
+      )!.control as HTMLInputElement;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    expect(app.formModel().rateDetrazioniFinoAl2021).toBe(0);
+    expect(app.calculationResult()?.riepilogoDetrazioni.altre).toBe(3_000);
+    expect(app.calculationResult()?.trattamentoIntegrativo.importo).toBe(0);
+
+    editDeduction('Detrazioni escluse dai limiti o già calcolate', '500');
+    editDeduction('Rate di detrazioni per spese fino al 2021', '2500');
+
+    expect(app.calculationResult()?.riepilogoDetrazioni.altre).toBe(3_000);
+    expect(app.calculationResult()?.trattamentoIntegrativo.importo).toBeCloseTo(542.31);
+    const encoded = share.serializeFormState(app.formModel());
+    expect(share.mergeWithDefaults(share.deserializeFormState(encoded)!)).toMatchObject({
+      altreDetrazioni: 500,
+      rateDetrazioniFinoAl2021: 2_500,
+    });
   });
 
   describe('with a shared link', () => {

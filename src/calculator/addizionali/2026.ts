@@ -1,4 +1,10 @@
-import type { DettaglioAddizionali, FiglioACarico } from '../types';
+import type {
+  ConiugeACarico,
+  DettaglioAddizionali,
+  FamiliareACarico,
+  FiglioACarico,
+  InputCalcoloStipendio,
+} from '../types';
 import { ADDIZIONALE_DEFAULT, ADDIZIONALI_COMUNALI } from './2026.comunali';
 import { ADDIZIONALI_REGIONALI, REGIONE_LABELS } from './2026.regionali';
 
@@ -10,7 +16,17 @@ export type AddizionaleComunale = {
   n: string; // nome
   p: string; // provincia
   r: string; // regione
-  e?: number; // esenzione
+  e?: number; // soglia di esenzione generale
+  es?: number; // soglia di esenzione generale, esclusa la soglia stessa
+  // Soglie riservate a chi ha solo redditi di lavoro dipendente, assimilati o pensione
+  el?: number;
+  els?: number; // esclusa la soglia stessa
+  // Esenzioni per famiglie con figli a carico
+  ef?: Array<{
+    m: number; // minimo di figli
+    l: number; // limite di reddito con il minimo di figli
+    i: number; // incremento del limite per ogni figlio oltre il minimo
+  }>;
 } & (
   | {
       a: number; // aliquota
@@ -29,10 +45,10 @@ export interface AliquotaRidottaRegionale {
   limiteReddito: number;
   aliquota: number;
   /**
-   * Requisito di disabilità (art. 3, L. 104/1992): figli disabili a carico (Marche) oppure anche il
-   * contribuente stesso (Veneto). Senza requisito l'aliquota spetta a tutti entro il limite di reddito.
+   * Requisito di disabilità (art. 3, L. 104/1992): figli disabili a carico (Marche) oppure il
+   * contribuente o qualsiasi familiare disabile a carico (Veneto).
    */
-  requisito?: 'figliDisabili' | 'contribuenteOFigliDisabili';
+  requisito?: 'figliDisabili' | 'contribuenteOFamiliariDisabili';
 }
 
 /** Detrazione per figli a carico, rapportata alla percentuale e ai mesi di carico */
@@ -82,13 +98,18 @@ export interface InputAddizionali {
   altriRedditiSogliaAddizionale: number;
   /** Le addizionali sono dovute solo se risulta dovuta l'IRPEF */
   irpefDovuta: boolean;
+  /** Redditi solo di lavoro dipendente, assimilati o pensione, per le esenzioni comunali riservate */
+  soloRedditiDiLavoro?: boolean;
   /** Contribuente con disabilità (art. 3, L. 104/1992), per l'aliquota agevolata del Veneto */
   contribuenteDisabile?: boolean;
+  /** Coniuge entro il limite di reddito dell'art. 12, comma 2, TUIR */
+  coniugeACarico?: ConiugeACarico;
+  altroFamiliareDisabileACarico?: InputCalcoloStipendio['altroFamiliareDisabileACarico'];
 }
 
 export function calcolaAddizionali(input: InputAddizionali): DettaglioAddizionali {
   const regionale = calcolaAddizionaleRegionale(input);
-  const comunale = calcolaAddizionaleComunale(input.redditoComplessivo, input.comune);
+  const comunale = calcolaAddizionaleComunale(input);
   const dovute = input.irpefDovuta;
 
   return {
@@ -129,21 +150,29 @@ export function haDetrazioneFigliRegionale(regione: string): boolean {
   return (ADDIZIONALI_REGIONALI[regione.toUpperCase()]?.detrazioniFigli?.length ?? 0) > 0;
 }
 
-/** La regione prevede un'aliquota agevolata per il contribuente disabile */
+/** La regione prevede un'aliquota agevolata per il contribuente o altri familiari disabili */
 export function haAgevolazioneContribuenteDisabile(regione: string): boolean {
   return (
     ADDIZIONALI_REGIONALI[regione.toUpperCase()]?.aliquotaRidotta?.requisito ===
-    'contribuenteOFigliDisabili'
+    'contribuenteOFamiliariDisabili'
   );
 }
 
-function calcolaAddizionaleRegionale({
-  redditoComplessivo: imponibile,
-  regione,
-  figliACarico,
-  altriRedditiSogliaAddizionale,
-  contribuenteDisabile = false,
-}: InputAddizionali): { addizionale: number; aliquotaMedia: number } {
+/** La regione prevede un'aliquota agevolata per i figli disabili a carico */
+export function haAgevolazioneFigliDisabili(regione: string): boolean {
+  return ADDIZIONALI_REGIONALI[regione.toUpperCase()]?.aliquotaRidotta?.requisito !== undefined;
+}
+
+function calcolaAddizionaleRegionale(input: InputAddizionali): {
+  addizionale: number;
+  aliquotaMedia: number;
+} {
+  const {
+    redditoComplessivo: imponibile,
+    regione,
+    figliACarico,
+    altriRedditiSogliaAddizionale,
+  } = input;
   const config = ADDIZIONALI_REGIONALI[regione.toUpperCase()] ?? ADDIZIONALI_REGIONALI['DEFAULT'];
 
   if (config.esenzione !== undefined && imponibile <= config.esenzione) {
@@ -159,13 +188,7 @@ function calcolaAddizionaleRegionale({
   let limiteInferiore = 0;
 
   const scaglioni =
-    config.aliquotaRidotta &&
-    redditoSoglia <= config.aliquotaRidotta.limiteReddito &&
-    soddisfaRequisitoDisabilita(
-      config.aliquotaRidotta.requisito,
-      figliACarico,
-      contribuenteDisabile,
-    )
+    config.aliquotaRidotta && spettaAliquotaRidotta(config.aliquotaRidotta, redditoSoglia, input)
       ? [{ limite: Infinity, aliquota: config.aliquotaRidotta.aliquota }]
       : config.scaglioni;
 
@@ -207,19 +230,44 @@ function calcolaAddizionaleRegionale({
   return { addizionale: addizionaleTotale, aliquotaMedia };
 }
 
-function soddisfaRequisitoDisabilita(
-  requisito: AliquotaRidottaRegionale['requisito'],
-  figliACarico: FiglioACarico[],
-  contribuenteDisabile: boolean,
+function spettaAliquotaRidotta(
+  { limiteReddito, requisito }: AliquotaRidottaRegionale,
+  redditoSoglia: number,
+  {
+    figliACarico,
+    contribuenteDisabile,
+    coniugeACarico,
+    altroFamiliareDisabileACarico,
+  }: InputAddizionali,
 ): boolean {
-  switch (requisito) {
-    case undefined:
-      return true;
-    case 'figliDisabili':
-      return figliACarico.some((figlio) => figlio.disabile);
-    case 'contribuenteOFigliDisabili':
-      return contribuenteDisabile || figliACarico.some((figlio) => figlio.disabile);
+  if (!(redditoSoglia <= limiteReddito)) return false;
+  if (requisito === undefined) return true;
+
+  const caricoEntroSoglia = ({
+    mesiCarico = 12,
+    percentualeCarico = 100,
+    caricoRipartito,
+  }: FamiliareACarico): boolean => {
+    if (mesiCarico <= 0) return false;
+    if (!caricoRipartito && percentualeCarico === 100) return true;
+    const imponibileAltri = caricoRipartito?.imponibileAltriDichiaranti;
+    return (
+      imponibileAltri !== undefined &&
+      Number.isFinite(imponibileAltri) &&
+      imponibileAltri >= 0 &&
+      redditoSoglia + imponibileAltri <= limiteReddito
+    );
+  };
+
+  if (
+    requisito === 'contribuenteOFamiliariDisabili' &&
+    (contribuenteDisabile ||
+      (coniugeACarico?.disabile && caricoEntroSoglia(coniugeACarico)) ||
+      (altroFamiliareDisabileACarico && caricoEntroSoglia(altroFamiliareDisabileACarico)))
+  ) {
+    return true;
   }
+  return figliACarico.some((figlio) => figlio.disabile && caricoEntroSoglia(figlio));
 }
 
 /** Art. 12, c. 1, lett. c), TUIR: 95.000 euro, aumentati di 15.000 per ogni figlio oltre il primo */
@@ -266,10 +314,12 @@ function calcolaDetrazioneFigli(
   return detrazione;
 }
 
-function calcolaAddizionaleComunale(
-  imponibile: number,
-  comune: string,
-): { addizionale: number; aliquota: number; esenzioneApplicata: boolean } {
+function calcolaAddizionaleComunale({
+  redditoComplessivo: imponibile,
+  comune,
+  figliACarico,
+  soloRedditiDiLavoro = false,
+}: InputAddizionali): { addizionale: number; aliquota: number; esenzioneApplicata: boolean } {
   const config = ADDIZIONALI_COMUNALI[comune.toUpperCase()];
 
   if (config == null) {
@@ -277,7 +327,26 @@ function calcolaAddizionaleComunale(
     return { addizionale, aliquota: ADDIZIONALE_DEFAULT, esenzioneApplicata: false };
   }
 
-  if (config.e && imponibile <= config.e) {
+  let sogliaEsenzione = config.e;
+  if (config.ef) {
+    const numeroFigli = figliACarico.filter((figlio) => (figlio.mesiCarico ?? 12) > 0).length;
+    for (const { m: minimoFigli, l: limiteReddito, i: incremento } of config.ef) {
+      if (numeroFigli >= minimoFigli) {
+        const sogliaFigli = limiteReddito + incremento * (numeroFigli - minimoFigli);
+        sogliaEsenzione = Math.max(sogliaEsenzione ?? 0, sogliaFigli);
+      }
+    }
+  }
+
+  if (soloRedditiDiLavoro && config.el !== undefined) {
+    sogliaEsenzione = Math.max(sogliaEsenzione ?? 0, config.el);
+  }
+  const sogliaSotto = Math.max(config.es ?? 0, (soloRedditiDiLavoro && config.els) || 0);
+
+  if (
+    (sogliaEsenzione !== undefined && imponibile <= sogliaEsenzione) ||
+    imponibile < sogliaSotto
+  ) {
     const aliquotaDefault = 'a' in config ? config.a : config.s[0].a;
     return { addizionale: 0, aliquota: aliquotaDefault, esenzioneApplicata: true };
   }

@@ -4,9 +4,11 @@ import contextlib
 import csv
 import io
 import math
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
-from convert_addizionali_comunali import parse_bracket_limit, parse_row
+from convert_addizionali_comunali import parse_bracket_limit, parse_row, parse_ts, write_ts
 
 HEADER = (
     "CODICE_CATASTALE;COMUNE;PR;NUMERO_DELIBERA;DATA_DELIBERA;DATA_PUBBLICAZIONE;NOTE;MULTIALIQ;"
@@ -32,6 +34,16 @@ ROWS = {
     "A112": "A112;AIRUNO;LC;41;22/12/2025;13/01/2026;DELIBERA ADOTTATA EX ART. 1, COMMA 751, L. 207/2024;SI;0,33;Applicabile a scaglione di reddito fino a euro 15.000,00;,35;Applicabile a scaglione di reddito da euro 15.000,01 fino a euro 28.000,00;,5;Applicabile a scaglione di reddito da euro 15.000,01 fino a euro 28.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;;;;;;;;;;;;;;;;;0;0",
     # 2025: flat rate with exemption in IMPORTO_ESENTE
     "F205": "F205;MILANO;MI;46;28/09/2020;20/12/2025;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 23.000,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;23000",
+    # 2026: separate unconditional and dependent-child exemptions
+    "A650": "A650;BARDOLINO;VR;41;22/12/2025;29/01/2026;CONFERMA;SI;0,4;Aliquota unica;0;Esenzione per redditi fino a 28.000,00 euro;0;Esenzione per  famiglie con reddito complessivo imponibile non superiore a 35.000,00 euro  - ed aventi fiscalmente a carico tre o più figli, con innalzamento di euro 10.000,00 - per ogni figlio a carico oltre il terzo;;;;;;;;;;;;;;;;;;;5;0",
+    # 2025: child count written as a digit, followed by a start year and a regulation reference
+    "H608": "H608;ROVERE' VERONESE;VR;85;04/12/2012;20/12/2025;CONFERMA;SI;0,8;Aliquota unica;0;Esenzione per le famiglie con reddito complessivo imponibile non superiore ad euro 50.000,00  ed aventi fiscalmente a carico 4 figli con innalzamento di euro 10.000,00 per ogni figlio a carico oltre il quarto a partire dall'anno 2008 (art.3bis del regolamento c.le approvato con cc. n. 38 del 20.11.2007);;;;;;;;;;;;;;;;;;;;;5;0",
+    # 2025: higher limit for employment and pension income, lower limit for everyone
+    "C113": "C113;CASTELFRANCO DI SOTTO;PI;12;28/04/2023;20/12/2025;CONFERMA;SI;0,8;Aliquota unica;0;Esenzione per i contribuenti  con un reddito complessivo IRPEF non superiore a 12.000,00 euro derivante esclusivamente  da redditi da lavoro dipendente ed assimilato (art.49, comma 1, e art.50 lett a) b) c), c-bis),  d) h-bis) e l) del T.U.I.R) e redditi da pensione (art.49, comma 2 del T.U.I.R);0;Esenzione per tutti i  contribuenti con un reddito complessivo IRPEF non superiore a 10.000,00 euro;;;;;;;;;;;;;;;;;;;5;0",
+    # 2026: strict employment limits that depend on the pension share
+    "H996": "H996;SAN MARTINO DI VENEZZE;RO;35;17/12/2025;27/01/2026;CONFERMA;SI;0,8;Aliquota unica;0;Esenzione per reddito complessivo IRPEF, derivante per almeno il 90 % da pensione, inferiore a Euro 12.000,00;0;Esenzione per reddito complessivo IRPEF, derivante per almeno il 90% da lavoro dipendente, inferiore a Euro 8.000,00;0;Esenzione per reddito complessivo IRPEF, derivante per almeno il 90% da pensione e da lavoro dipendente, inferiore a Euro 12.000,00;;;;;;;;;;;;;;;;;5;0",
+    # 2025: the second exemption covers income other than employment and pensions
+    "F686": "F686;MONTOPOLI IN VAL D'ARNO;PI;61;30/12/2024;20/01/2025;MODIFICA;SI;0,78;Applicabile a scaglione di reddito fino a euro 28.000,00;,79;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;0;Esenzione per i contribuenti in possesso di reddito imponibile ai fini dell’imposta sul reddito delle persone fisiche, da lavoro dipendente e assimilato e da pensione, annuo non superiore a euro 14.000,00;0;Esenzione per i contribuenti in possesso di reddito imponibile ai fini dell’imposta sul reddito delle persone fisiche, diverso da quello da pensione, da lavoro dipendente e assimilato, annuo non superiore a euro 13.000,00;;;;;;;;;;;;;;;6;0",
 }
 
 
@@ -110,6 +122,56 @@ class ParseRowTest(unittest.TestCase):
         self.assertEqual(entry["a"], 0.008)
         self.assertEqual(entry["e"], 23_000)
         self.assertNotIn("s", entry)
+
+    def test_bardolino_exemptions_survive_rolling_update(self):
+        entry = parse("A650")
+        self.assertEqual(entry["a"], 0.004)
+        self.assertEqual(entry["e"], 28_000)
+        self.assertEqual(entry["ef"], [{"m": 3, "l": 35_000, "i": 10_000}])
+        entries = {"A650": entry}
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "comunali.ts"
+            write_ts(entries, path)
+            self.assertEqual(parse_ts(path), entries)
+
+    def test_child_count_as_digit_with_regulation_reference(self):
+        self.assertEqual(parse("H608")["ef"], [{"m": 4, "l": 50_000, "i": 10_000}])
+
+    def test_employment_exemption_is_kept_apart_from_the_general_one(self):
+        entry = parse("C113")
+        self.assertEqual(entry["e"], 10_000)
+        self.assertEqual(entry["el"], 12_000)
+        entries = {"C113": entry}
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "comunali.ts"
+            write_ts(entries, path)
+            self.assertEqual(parse_ts(path), entries)
+
+    def test_employment_exemptions_with_pension_shares_keep_the_lowest_limit(self):
+        entry = parse("H996")
+        self.assertEqual(entry["els"], 8_000)
+        self.assertNotIn("e", entry)
+        self.assertNotIn("el", entry)
+
+    def test_exemption_for_other_income_stays_unhandled(self):
+        row = next(csv.DictReader(io.StringIO(HEADER + "\n" + ROWS["F686"]), delimiter=";"))
+        with contextlib.redirect_stderr(io.StringIO()) as warnings:
+            _, entry = parse_row(row)
+        self.assertEqual(entry["el"], 14_000)
+        self.assertNotIn("e", entry)
+        self.assertIn("diverso da quello da pensione", warnings.getvalue())
+        self.assertNotIn("annuo non superiore a euro 14.000,00", warnings.getvalue())
+
+    def test_unhandled_exemption_is_reported_without_using_its_amount(self):
+        row = next(csv.DictReader(io.StringIO(HEADER + "\n" + ROWS["F205"]), delimiter=";"))
+        fascia = "Esenzione per redditi imponibili fino a euro 23.000,00 con almeno due figli minori"
+        row["FASCIA"] = fascia
+        with contextlib.redirect_stderr(io.StringIO()) as warnings:
+            _, entry = parse_row(row)
+        self.assertNotIn("e", entry)
+        self.assertNotIn("ef", entry)
+        self.assertIn("F205", warnings.getvalue())
+        self.assertIn(fascia, warnings.getvalue())
 
     def test_scaglioni_ascend_with_one_open_bracket(self):
         for codice in ROWS:

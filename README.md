@@ -181,14 +181,18 @@ Se RC > €50.000:
 
 | Fascia di Reddito | Formula                                      |
 | ----------------- | -------------------------------------------- |
-| ≤ €15.000         | €1.955 (min €690 T.I. / €1.380 T.D.)         |
+| ≤ €15.000         | €1.955                                       |
 | €15.001 − €28.000 | €1.910 + €1.190 × [(€28.000 − RC) / €13.000] |
 | €28.001 − €50.000 | €1.910 × [(€50.000 − RC) / €22.000]          |
 | > €50.000         | €0                                           |
 
 **Maggiorazione:** +€65 per redditi tra €25.001 e €35.000, non rapportata al periodo di lavoro (Circ. AdE 4/E/2022, par. 1.2)
 
-**Rapporto ai giorni:** `Detrazione Effettiva = Detrazione × (Giorni Lavorati / 365) + Maggiorazione`
+Nel calcolo annuo la detrazione è il maggiore tra l'importo ragguagliato ai giorni (`Detrazione × Giorni lavorati / 365`) e il minimo applicabile, con l'eventuale maggiorazione. Fino a €15.000 di reddito complessivo il minimo è €1.380 se almeno un rapporto è a tempo determinato e €690 negli altri casi. La detrazione riduce l'IRPEF fino a capienza dell'imposta lorda. [Art. 13, comma 1, TUIR](https://www.normattiva.it/atto/caricaDettaglioAtto?atto.articolo.numero=13&atto.codiceRedazionale=086U0917&atto.dataPubblicazioneGazzetta=1986-12-31)
+
+Per stimare le ritenute di un rapporto breve, usa i dati a disposizione del datore e attiva **Ragguaglia il minimo della detrazione come in busta paga** se il datore applica il minimo in proporzione ai giorni. Per 90 giorni a termine e un reddito complessivo fino a €15.000, la detrazione ragguagliata è €482,05. Il minimo intero di €1.380 può essere riconosciuto in busta se dichiari di avere solo il reddito erogato dal datore, in conguaglio su richiesta oppure in dichiarazione, secondo i dati disponibili e la capienza. [Agenzia delle Entrate, Circolare 15/E/2007, § 2.3](https://def.finanze.it/DocTribFrontend/getPrassiDetail.do?id=%7BD20F6A55-3E47-44DC-A55F-A88025D3249C%7D)
+
+Per il calcolo fiscale con più rapporti, indica il loro imponibile in **Redditi di altri rapporti di lavoro** e segnala se almeno uno è a termine. In **Giorni aggiuntivi** conta i giorni utili alla detrazione che si aggiungono a quelli del rapporto principale. Ogni giorno di sovrapposizione conta una volta sola, fino a 365 giorni complessivi. Le imposte sono calcolate sul reddito complessivo e la stima dello stipendio usa la retribuzione e i contributi del rapporto principale. [Agenzia delle Entrate, Istruzioni di liquidazione del 730/2025, § 18.9.1](https://www.fiscoetasse.com/files/19794/allegato-c-circolare-liquidazione-730-2025.pdf#page=314) · [Agenzia delle Entrate, Lavoro dipendente e pensioni](https://infoprecompilata.agenziaentrate.gov.it/portale/semplificata-mod-lavoro-dipendente-e-pensioni)
 
 ##### 3.2 Detrazioni Carichi Familiari
 
@@ -254,17 +258,19 @@ Il cuneo fiscale 2025 sostituisce l'esonero contributivo 6-7% con un sistema dua
 
 ##### Per Redditi ≤ €20.000: Indennità Esente
 
-| Fascia di Reddito | Percentuale |
-| ----------------- | ----------- |
-| ≤ €8.500          | 7,1%        |
-| €8.501 − €15.000  | 5,3%        |
-| €15.001 − €20.000 | 4,8%        |
+L'indennità spetta se il reddito complessivo effettivo non supera €20.000.
+
+| Reddito di lavoro dipendente annualizzato | Percentuale |
+| ----------------------------------------- | ----------- |
+| ≤ €8.500                                  | 7,1%        |
+| > €8.500 e ≤ €15.000                      | 5,3%        |
+| > €15.000                                 | 4,8%        |
 
 ```
 Indennità = Reddito Lavoro Dipendente × Percentuale
 ```
 
-> L'indennità è **esente** da IRPEF e contributi. La fascia percentuale si individua sul reddito di lavoro dipendente rapportato all'intero anno (`Reddito × 365 / Giorni Lavorati`, art. 1, c. 4, L. 207/2024), mentre la percentuale si applica al reddito effettivo.
+> L'indennità è **esente** da IRPEF e contributi. La fascia percentuale si individua sul reddito di lavoro dipendente rapportato all'intero anno (`Reddito × 365 / Giorni Lavorati`). La percentuale si applica al reddito di lavoro dipendente effettivo. [L. 207/2024, art. 1, commi 4–5](https://www.normattiva.it/eli/id/2024/12/31/24G00229/ORIGINAL)
 
 ##### Per Redditi €20.001 − €40.000: Detrazione Fiscale
 
@@ -283,13 +289,15 @@ Ex "Bonus Renzi" - Importo massimo: **€1.200/anno** (€100/mese)
 
 ##### Condizioni di Spettanza
 
-| Fascia di Reddito | Condizione                              | Importo                |
-| ----------------- | --------------------------------------- | ---------------------- |
-| ≤ €15.000         | IRPEF Lorda > (Detrazione art.13 − €75) | €1.200                 |
-| €15.001 − €28.000 | Detrazioni > IRPEF Lorda                | MIN(€1.200, Eccedenza) |
-| > €28.000         | —                                       | Non spetta             |
+| Fascia di Reddito | Condizione                                 | Importo                |
+| ----------------- | ------------------------------------------ | ---------------------- |
+| ≤ €15.000         | IRPEF lorda da lavoro > soglia di capienza | Fino a €1.200          |
+| €15.001 − €28.000 | Detrazioni ammesse > IRPEF lorda           | MIN(€1.200, Eccedenza) |
+| > €28.000         | —                                          | Non spetta             |
 
-Nella fascia ≤ €15.000 l'IRPEF lorda è calcolata sui soli redditi di lavoro dipendente e assimilati (artt. 49 e 50 TUIR), e sia l'importo di €1.200 sia i €75 sono rapportati al periodo di lavoro (art. 1, c. 1, D.L. 3/2020): `Importo = €1.200 × (Giorni Lavorati / 365)`. Nella fascia €15.001 − €28.000 si usa l'IRPEF lorda ordinaria (art. 1, c. 1-bis).
+Nella fascia fino a €15.000 l'IRPEF lorda è calcolata sui soli redditi di lavoro dipendente e assimilati. La soglia di capienza è il maggiore tra `(€1.955 − €75) × Giorni Lavorati / 365` e il minimo applicabile. Se l'IRPEF lorda da lavoro supera la soglia, l'importo spettante è `€1.200 × Giorni Lavorati / 365`. Nella fascia da €15.001 a €28.000 si usa l'IRPEF lorda ordinaria. [D.L. 3/2020, art. 1](https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legge:2020-02-05;3~art1) · [Agenzia delle Entrate, Circolare 2/E/2024, § 1.3](https://def.finanze.it/DocTribFrontend/getPrassiDetail.do?id=%7B23D0BF97-6D5F-4E15-94C6-1ACE353AED90%7D)
+
+Nella seconda fascia concorrono le detrazioni per lavoro dipendente e familiari a carico, gli interessi detraibili su prestiti agrari e mutui per l’abitazione principale contratti entro il 31 dicembre 2021 e le rate di detrazione ammesse per spese sostenute e rateizzate entro la stessa data. In **Altri redditi e detrazioni**, inserisci la quota di detrazione dell’anno simulato nel campo **Rate di detrazioni per spese fino al 2021**, ad esempio per una ristrutturazione. Sposta qui le rate ammesse già inserite tra le altre detrazioni. [D.L. 3/2020, art. 1](https://www.normattiva.it/eli/id/2020/02/05/20G00013/CONSOLIDATED)
 
 ---
 
@@ -299,7 +307,7 @@ Le addizionali regionale e comunale sono dovute solo se l'IRPEF annuale, al nett
 
 ##### Addizionale Regionale
 
-Calcolata sull'imponibile IRPEF con aliquote variabili per regione.
+Calcolata sull'imponibile IRPEF con aliquote ordinarie variabili per regione. [Elenco MEF 2026, aggiornato il 19/06/2026](https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/download/tabella.htm)
 
 | Regione        | Aliquota Min | Aliquota Max |
 | -------------- | ------------ | ------------ |
@@ -307,9 +315,11 @@ Calcolata sull'imponibile IRPEF con aliquote variabili per regione.
 | Lazio          | 1,73%        | 3,33%        |
 | Campania       | 1,73%        | 3,33%        |
 | Piemonte       | 1,62%        | 3,33%        |
-| Veneto         | 1,23%        | 2,23%        |
-| Emilia-Romagna | 1,33%        | 2,23%        |
-| Toscana        | 1,42%        | 2,33%        |
+| Veneto         | 1,23%        | 1,23%        |
+| Emilia-Romagna | 1,33%        | 3,33%        |
+| Molise         | 2,03%        | 3,63%        |
+| Puglia         | 1,33%        | 3,33%        |
+| Toscana        | 1,42%        | 3,33%        |
 
 Agevolazioni regionali applicate:
 
@@ -319,6 +329,10 @@ Agevolazioni regionali applicate:
 - **Umbria:** 1,23% sull'intero imponibile fino a €28.000; oltre tale limite, aliquote progressive 1,73%, 3,02%, 3,12% e 3,33%, con detrazione di €150 tra €28.001 e €50.000
 - **Trento:** deduzione di €30.000 fino a €30.000 di imponibile, detrazione di €246 per figlio a carico fino a €50.000
 - **Bolzano:** detrazione base di €430,50 e di €340 per figlio a carico fino a €90.000, detrazione supplementare fino a €125 oltre €50.000. Il limite di €90.000 include cedolare secca, mance con imposta sostitutiva e regime forfettario
+- In **Veneto** si applica lo 0,90% fino a €50.000 di imponibile per i contribuenti con disabilità o con un familiare con disabilità fiscalmente a carico. [MEF Veneto](https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/addregirpef.php?anno=2026&reg=21)
+- Nelle **Marche** si applica l'1,23% fino a €50.000 di imponibile per chi ha almeno un figlio con disabilità fiscalmente a carico. [MEF Marche](https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/addregirpef.php?anno=2026&reg=11)
+
+In Veneto e nelle Marche, se la stessa persona è fiscalmente a carico di più contribuenti, la soglia si applica alla somma dei loro imponibili annui. Per verificare l'agevolazione nel calcolatore, indica la somma degli imponibili degli altri contribuenti. L'agevolazione si calcola sul tuo imponibile.
 
 Le detrazioni per figli sono proporzionate alla percentuale e ai mesi di carico.
 
@@ -327,7 +341,13 @@ Le detrazioni per figli sono proporzionate alla percentuale e ai mesi di carico.
 ##### Addizionale Comunale
 
 - **Range:** 0% − 0,8%
-- **Esenzioni:** variabili per comune (es. Roma: esenzione ≤€14.000)
+- **Esenzioni:** variabili per comune (es. Roma: esenzione ≤€14.000). Il calcolatore applica tre tipi di soglia:
+  - generale, per qualsiasi reddito;
+  - riservata ai redditi di lavoro dipendente, assimilati e pensione. Vale se non indichi altri redditi, cedolare secca o reddito forfettario. I redditi di altri rapporti di lavoro non la escludono;
+  - per le famiglie con un numero minimo di figli a carico, con l'aumento previsto per ogni figlio in più.
+
+  Le esenzioni con altri requisiti, come età, ISEE, disabilità o cassa integrazione, non sono applicate. L'importatore dei dati MEF le segnala.
+
 - **Trattenuta:** Acconto 30% (9 rate mar-nov) + Saldo 70% (11 rate gen-nov anno successivo)
 
 ---
@@ -360,10 +380,11 @@ Compensi in natura erogati dal datore di lavoro.
 **Formula:**
 
 ```
-Fringe Benefit = (Costo €/km ACI × 15.000 km × Percentuale) × (Mesi / 12) − Trattenuta
+Valore auto = max(0, Costo €/km ACI × 15.000 km × Percentuale base
+                    × Fattore anzianità × Fattore accessori × (Mesi / 12) − Trattenuta)
 ```
 
-**Percentuali dal 2025 (per tipo alimentazione):**
+**Percentuali ordinarie per tipo di alimentazione**
 
 | Alimentazione                        | Percentuale |
 | ------------------------------------ | ----------- |
@@ -371,7 +392,7 @@ Fringe Benefit = (Costo €/km ACI × 15.000 km × Percentuale) × (Mesi / 12) �
 | Ibrido Plug-in (PHEV)                | 20%         |
 | Altri (benzina, diesel, GPL, metano) | 50%         |
 
-**Percentuali pre-2025 (per emissioni CO₂):**
+**Percentuali in salvaguardia per emissioni CO₂**
 
 | Emissioni CO₂  | Percentuale |
 | -------------- | ----------- |
@@ -379,6 +400,14 @@ Fringe Benefit = (Costo €/km ACI × 15.000 km × Percentuale) × (Mesi / 12) �
 | 61 − 160 g/km  | 30%         |
 | 161 − 190 g/km | 50%         |
 | > 190 g/km     | 60%         |
+
+La salvaguardia riguarda i veicoli concessi in uso promiscuo dal 1° luglio 2020 al 31 dicembre 2024 e quelli ordinati entro il 31 dicembre 2024 e concessi in uso promiscuo nel 2025. La percentuale CO₂ si applica anche se il veicolo è riassegnato a un altro dipendente.
+
+- **Anzianità.** Il fattore passa da 1 a 1,50 dal 1° gennaio del sesto anno successivo a quello di prima immatricolazione.
+- **Accessori e allestimenti.** Il fattore è 1,05 se il veicolo ha accessori o allestimenti fuori tabella ACI che il dipendente non ha acquistato direttamente, altrimenti è 1.
+- **Trattenuta.** Si sottrae il totale trattenuto al dipendente nell’anno, inclusi gli importi addebitati per accessori e allestimenti.
+
+Per i contratti ancora in corso stipulati entro il 30 giugno 2020 si applica la percentuale fissa del 30% senza le maggiorazioni del correttivo. [D.Lgs. 148/2026, art. 2](https://www.gazzettaufficiale.it/eli/id/2026/09/04/26A04702/SG) · [L. 160/2019, art. 1, c. 633, nella risoluzione 46/E](https://def.finanze.it/DocTribFrontend/getPrassiDetail.do?id=%7B31D30D20-87BF-4F37-912B-F04287131F5B%7D)
 
 ---
 
