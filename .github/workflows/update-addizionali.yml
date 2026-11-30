@@ -1,0 +1,100 @@
+name: Aggiorna addizionali comunali
+
+on:
+  schedule:
+    # 04:17 UTC, cioè 05:17 (inverno) o 06:17 (estate) ora italiana
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+    inputs:
+      year:
+        description: Anno del CSV (vuoto = ultimo anno letto da generate-comunali.sh)
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-addizionali
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Scarica CSV
+        env:
+          YEAR: ${{ inputs.year }}
+        run: |
+          # Default to the newest year the generator consumes, so January runs
+          # keep refreshing the current dataset until the next year is wired in.
+          latest="$(grep -o 'Add_comunale_irpef[0-9]\{4\}\.csv' data/generate-comunali.sh | tail -1 | grep -o '[0-9]\{4\}')"
+          year="${YEAR:-$latest}"
+          url="https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/nuova_addcomirpef/download/download.php?anno=${year}"
+          tmp="$(mktemp)"
+
+          echo "Scarico $url"
+          curl -fsSL --retry 3 --retry-delay 30 --max-time 180 -A 'stipendio-bot' -o "$tmp" "$url"
+
+          if ! head -c 200 "$tmp" | grep -q CODICE_CATASTALE; then
+            echo "::error::Il file scaricato non è il CSV atteso"
+            head -c 500 "$tmp"
+            exit 1
+          fi
+          mv "$tmp" "data/Add_comunale_irpef${year}.csv"
+
+      - name: Rigenera dataset
+        working-directory: data
+        run: bash generate-comunali.sh
+
+      - name: Rileva modifiche
+        id: diff
+        run: |
+          if [ -n "$(git status --porcelain -- data src/calculator/addizionali)" ]; then
+            git status --short -- data src/calculator/addizionali
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nessuna modifica ai dati"
+          fi
+
+      - name: Test parser
+        if: steps.diff.outputs.changed == 'true'
+        run: python3 -m unittest discover -s data
+
+      - name: Test calcolatore
+        if: steps.diff.outputs.changed == 'true'
+        run: npx ng test --watch=false
+
+      - name: Commit e push
+        id: commit
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          git config user.name 'BernardoGiordano'
+          git config user.email '17624378+BernardoGiordano@users.noreply.github.com'
+          git add -A -- data src/calculator/addizionali
+          git commit -m "chore: update addizionali comunali $(date -u +%F)"
+          git push origin HEAD:main
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: update
+    if: needs.update.outputs.sha != ''
+    uses: ./.github/workflows/deploy.yml
+    with:
+      ref: ${{ needs.update.outputs.sha }}
+    secrets: inherit
