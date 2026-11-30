@@ -4069,6 +4069,34 @@ describe('Addizionali', () => {
     expect(result.addizionali.esenzioneComunaleApplicata).toBe(true);
   });
 
+  it('esenzione comunale a Bardolino: conta solo i figli fiscalmente a carico', () => {
+    const figlio = { eta: 10, disabile: false };
+    const input = {
+      ...baseInput,
+      regione: 'VE',
+      comune: 'A650',
+      ral: 40_000,
+      figli: [figlio, figlio, figlio],
+    };
+    const quartoACarico = calc.calcolaStipendioNetto({ ...input, figli: [...input.figli, figlio] });
+    const quartoConReddito = calc.calcolaStipendioNetto({
+      ...input,
+      figli: [...input.figli, { ...figlio, redditoAnnuo: 4_001 }],
+    });
+    const quartoSenzaMesi = calc.calcolaStipendioNetto({
+      ...input,
+      figli: [...input.figli, { ...figlio, mesiCarico: 0 }],
+    });
+    const imponibile = quartoACarico.irpef.imponibileIrpef;
+
+    expect(imponibile).toBeGreaterThan(35_000);
+    expect(imponibile).toBeLessThan(45_000);
+    expect(quartoACarico.irpefFinale).toBeGreaterThan(0);
+    expect(quartoACarico.addizionali.addizionaleComunale).toBe(0);
+    expect(quartoConReddito.addizionali.addizionaleComunale).toBeCloseTo(imponibile * 0.004, 6);
+    expect(quartoSenzaMesi.addizionali.addizionaleComunale).toBeCloseTo(imponibile * 0.004, 6);
+  });
+
   it('comune sconosciuto: fallback a aliquota default 0.8%', () => {
     const result = calc.calcolaStipendioNetto({
       ...baseInput,

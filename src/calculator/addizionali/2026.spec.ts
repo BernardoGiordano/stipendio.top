@@ -78,6 +78,41 @@ describe('Dataset addizionali regionali', () => {
 });
 
 describe('calcolaAddizionali', () => {
+  it.each([
+    ['A650', 28_000, 0, 0],
+    ['A650', 30_000, 0, 120],
+    ['A650', 30_000, 2, 120],
+    ['A650', 35_000, 3, 0],
+    ['A650', 35_000.01, 3, 140.00004],
+    ['A650', 40_000, 4, 0],
+    ['A650', 45_000, 4, 0],
+    ['A650', 45_000.01, 4, 180.00004],
+    ['A650', 55_000, 5, 0],
+    ['B073', 40_000, 3, 280],
+    ['B073', 40_000, 4, 0],
+    ['B107', 50_000, 4, 0],
+    ['F861', 50_000, 4, 0],
+  ])('%s: imponibile %d e %d figli a carico', (comune, redditoComplessivo, figli, attesa) => {
+    const result = calcolaAddizionali({
+      ...baseInput,
+      regione: 'VE',
+      comune,
+      redditoComplessivo,
+      figliACarico: Array.from({ length: figli }, () => ({ eta: 10, disabile: false })),
+    });
+    expect(result.addizionaleComunale).toBeCloseTo(attesa, 6);
+    expect(result.esenzioneComunaleApplicata).toBe(attesa === 0);
+  });
+
+  it('Vecchiano (L702): esenzione generale per imponibili inferiori a 11.000 euro', () => {
+    const input = { ...baseInput, regione: 'TO', comune: 'L702' };
+    const sottoSoglia = calcolaAddizionali({ ...input, redditoComplessivo: 10_999.99 });
+    const sullaSoglia = calcolaAddizionali({ ...input, redditoComplessivo: 11_000 });
+    expect(sottoSoglia.esenzioneComunaleApplicata).toBe(true);
+    expect(sullaSoglia.addizionaleComunale).toBeCloseTo(88, 6);
+    expect(sullaSoglia.esenzioneComunaleApplicata).toBe(false);
+  });
+
   it('Adro (A060): scaglioni scritti senza "euro" ("da 0 a 15.000,00")', () => {
     // 15.000 × 0,5% + 13.000 × 0,6% + 12.000 × 0,7%
     const result = calcolaAddizionali({ ...baseInput, comune: 'A060' });

@@ -10,7 +10,13 @@ export type AddizionaleComunale = {
   n: string; // nome
   p: string; // provincia
   r: string; // regione
-  e?: number; // esenzione
+  e?: number; // soglia di esenzione generale
+  esenzioneSotto?: number; // soglia di esenzione generale, esclusa la soglia stessa
+  esenzioniFigli?: Array<{
+    minimoFigli: number;
+    limiteReddito: number;
+    incrementoPerFiglio: number; // per ogni figlio a carico oltre il minimo
+  }>;
 } & (
   | {
       a: number; // aliquota
@@ -88,7 +94,7 @@ export interface InputAddizionali {
 
 export function calcolaAddizionali(input: InputAddizionali): DettaglioAddizionali {
   const regionale = calcolaAddizionaleRegionale(input);
-  const comunale = calcolaAddizionaleComunale(input.redditoComplessivo, input.comune);
+  const comunale = calcolaAddizionaleComunale(input);
   const dovute = input.irpefDovuta;
 
   return {
@@ -266,10 +272,11 @@ function calcolaDetrazioneFigli(
   return detrazione;
 }
 
-function calcolaAddizionaleComunale(
-  imponibile: number,
-  comune: string,
-): { addizionale: number; aliquota: number; esenzioneApplicata: boolean } {
+function calcolaAddizionaleComunale({
+  redditoComplessivo: imponibile,
+  comune,
+  figliACarico,
+}: InputAddizionali): { addizionale: number; aliquota: number; esenzioneApplicata: boolean } {
   const config = ADDIZIONALI_COMUNALI[comune.toUpperCase()];
 
   if (config == null) {
@@ -277,7 +284,21 @@ function calcolaAddizionaleComunale(
     return { addizionale, aliquota: ADDIZIONALE_DEFAULT, esenzioneApplicata: false };
   }
 
-  if (config.e && imponibile <= config.e) {
+  let sogliaEsenzione = config.e;
+  if (config.esenzioniFigli) {
+    const numeroFigli = figliACarico.filter((figlio) => (figlio.mesiCarico ?? 12) > 0).length;
+    for (const { minimoFigli, limiteReddito, incrementoPerFiglio } of config.esenzioniFigli) {
+      if (numeroFigli >= minimoFigli) {
+        const sogliaFigli = limiteReddito + incrementoPerFiglio * (numeroFigli - minimoFigli);
+        sogliaEsenzione = Math.max(sogliaEsenzione ?? 0, sogliaFigli);
+      }
+    }
+  }
+
+  if (
+    (sogliaEsenzione !== undefined && imponibile <= sogliaEsenzione) ||
+    (config.esenzioneSotto !== undefined && imponibile < config.esenzioneSotto)
+  ) {
     const aliquotaDefault = 'a' in config ? config.a : config.s[0].a;
     return { addizionale: 0, aliquota: aliquotaDefault, esenzioneApplicata: true };
   }

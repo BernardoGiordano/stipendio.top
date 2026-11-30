@@ -4,9 +4,11 @@ import contextlib
 import csv
 import io
 import math
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
-from convert_addizionali_comunali import parse_bracket_limit, parse_row
+from convert_addizionali_comunali import parse_bracket_limit, parse_row, parse_ts, write_ts
 
 HEADER = (
     "CODICE_CATASTALE;COMUNE;PR;NUMERO_DELIBERA;DATA_DELIBERA;DATA_PUBBLICAZIONE;NOTE;MULTIALIQ;"
@@ -32,6 +34,8 @@ ROWS = {
     "A112": "A112;AIRUNO;LC;41;22/12/2025;13/01/2026;DELIBERA ADOTTATA EX ART. 1, COMMA 751, L. 207/2024;SI;0,33;Applicabile a scaglione di reddito fino a euro 15.000,00;,35;Applicabile a scaglione di reddito da euro 15.000,01 fino a euro 28.000,00;,5;Applicabile a scaglione di reddito da euro 15.000,01 fino a euro 28.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;;;;;;;;;;;;;;;;;0;0",
     # 2025: flat rate with exemption in IMPORTO_ESENTE
     "F205": "F205;MILANO;MI;46;28/09/2020;20/12/2025;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 23.000,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;23000",
+    # 2026: separate unconditional and dependent-child exemptions
+    "A650": "A650;BARDOLINO;VR;41;22/12/2025;29/01/2026;CONFERMA;SI;0,4;Aliquota unica;0;Esenzione per redditi fino a 28.000,00 euro;0;Esenzione per  famiglie con reddito complessivo imponibile non superiore a 35.000,00 euro  - ed aventi fiscalmente a carico tre o più figli, con innalzamento di euro 10.000,00 - per ogni figlio a carico oltre il terzo;;;;;;;;;;;;;;;;;;;5;0",
 }
 
 
@@ -110,6 +114,32 @@ class ParseRowTest(unittest.TestCase):
         self.assertEqual(entry["a"], 0.008)
         self.assertEqual(entry["e"], 23_000)
         self.assertNotIn("s", entry)
+
+    def test_bardolino_exemptions_survive_rolling_update(self):
+        entry = parse("A650")
+        self.assertEqual(entry["a"], 0.004)
+        self.assertEqual(entry["e"], 28_000)
+        self.assertEqual(entry["esenzioniFigli"], [{
+            "minimoFigli": 3,
+            "limiteReddito": 35_000,
+            "incrementoPerFiglio": 10_000,
+        }])
+        entries = {"A650": entry}
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "comunali.ts"
+            write_ts(entries, path)
+            self.assertEqual(parse_ts(path), entries)
+
+    def test_unhandled_exemption_is_reported_without_using_its_amount(self):
+        row = next(csv.DictReader(io.StringIO(HEADER + "\n" + ROWS["F205"]), delimiter=";"))
+        fascia = "Esenzione per redditi imponibili fino a euro 23.000,00 con almeno due figli minori"
+        row["FASCIA"] = fascia
+        with contextlib.redirect_stderr(io.StringIO()) as warnings:
+            _, entry = parse_row(row)
+        self.assertNotIn("e", entry)
+        self.assertNotIn("esenzioniFigli", entry)
+        self.assertIn("F205", warnings.getvalue())
+        self.assertIn(fascia, warnings.getvalue())
 
     def test_scaglioni_ascend_with_one_open_bracket(self):
         for codice in ROWS:
