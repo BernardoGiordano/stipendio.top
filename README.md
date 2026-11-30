@@ -31,6 +31,7 @@ Eventuali incongruenze, correzioni, imprecisioni o suggerimenti sono ben accetti
 ### Indice
 
 - [Formula Generale](#formula-generale)
+- [Casi particolari: part-time, assunzione o cessazione in corso d'anno](#casi-particolari-part-time-assunzione-o-cessazione-in-corso-danno)
 - [Componenti del Calcolo](#componenti-del-calcolo)
   - [Contributi INPS](#1-contributi-inps)
     - [Agevolazioni per le lavoratrici madri](#agevolazioni-per-le-lavoratrici-madri)
@@ -45,13 +46,14 @@ Eventuali incongruenze, correzioni, imprecisioni o suggerimenti sono ben accetti
     - [Rimborso Affitto Neoassunti 2025](#rimborso-affitto-neoassunti-2025-l-2072024-art-1-c-386-389)
   - [Fondi Contrattuali (CCNL)](#10-fondi-contrattuali-ccnl)
   - [Previdenza Complementare](#11-previdenza-complementare-fondo-pensione-integrativo)
-  - [Regime Impatriati](#12-regime-impatriati-rientro-cervelli)
+  - [Regimi per il rientro in Italia](#12-regimi-per-il-rientro-in-italia)
   - [Costo Aziendale](#13-costo-aziendale)
   - [Borse di Studio](#14-borse-di-studio-dottoratopost-laurea)
   - [Borsa di Studio come Tipo di Contratto](#15-borsa-di-studio-come-tipo-di-contratto-dottorato-di-ricerca)
   - [Mensilità Ordinaria, Tredicesima e Quattordicesima](#16-mensilità-ordinaria-tredicesima-e-quattordicesima)
   - [TFR Netto](#17-tfr-netto-tassazione-separata-e-rivalutazione)
   - [Premi di Risultato](#18-premi-di-risultato)
+  - [Componenti con imposta sostitutiva](#19-componenti-con-imposta-sostitutiva)
 - [Sequenza di Calcolo](#sequenza-di-calcolo)
 - [Riferimenti Normativi](#riferimenti-normativi)
 
@@ -60,16 +62,16 @@ Eventuali incongruenze, correzioni, imprecisioni o suggerimenti sono ben accetti
 ### Formula Generale
 
 ```
-STIPENDIO NETTO = Imponibile − Contributi INPS − IRPEF Finale − Imposta Sostitutiva Premio − Addizionali − Contributi obbligatori per qualifica + Bonus
+STIPENDIO NETTO = Imponibile + Mance agevolate − Contributi INPS − IRPEF Finale − Imposte Sostitutive − Addizionali − Contributi obbligatori per qualifica + Bonus
 ```
 
 Dove:
 
-- `IMPONIBILE = RAL + Retribuzione Variabile + Fringe Benefit Tassabili + Rimborsi Tassati + Benefit Eccedenti + Rimborso Affitto Neoassunti + Premio di Risultato in denaro`
-- `IMPONIBILE IRPEF = IMPONIBILE − Contributi INPS − Contributi obbligatori per qualifica − Rimborso Affitto Neoassunti Esente − Quota premio a imposta sostitutiva`
+- `IMPONIBILE = RAL + Retribuzione Variabile + Fringe Benefit Tassabili + Rimborsi Tassati + Benefit Eccedenti + Rimborso Affitto Neoassunti + Premio di Risultato in denaro + Maggiorazioni per turni + Mance ordinarie`
+- `IMPONIBILE IRPEF = IMPONIBILE − Contributi INPS − Contributi obbligatori per qualifica − Rimborso Affitto Neoassunti Esente − Quote a imposta sostitutiva già incluse nell'imponibile`
 - `IRPEF NETTA = IRPEF Lorda − Detrazioni Lavoro − Detrazioni Familiari − Altre Detrazioni`
 - `IRPEF FINALE = MAX(0, IRPEF Netta − Detrazione Cuneo Fiscale)`
-- `BONUS = Indennità Cuneo Fiscale + Trattamento Integrativo`
+- `BONUS = Indennità Cuneo Fiscale + Trattamento Integrativo + Trattamento Integrativo Speciale Turismo`
 
 Il **Totale percepito** include anche le componenti esenti:
 
@@ -82,6 +84,20 @@ Il **Netto mensile** è quello della mensilità ordinaria, stimato sulla retribu
 ```
 NETTO ANNUO = 12 × Netto Mensilità Ordinaria + (Mensilità − 12) × Netto Mensilità Aggiuntiva + Effetto Netto della Retribuzione Variabile
 ```
+
+---
+
+### Casi particolari: part-time, assunzione o cessazione in corso d'anno
+
+- Se lavori **part-time**, inserisci la RAL effettiva del contratto. Per esempio, per un part-time al 60% con un lordo fisso di €18.000 per tutto l'anno, inserisci **€18.000** e **365 giorni**. In questo esempio l'equivalente a tempo pieno è €30.000.
+- Se il rapporto **inizia o finisce in corso d'anno**, inserisci nel campo RAL il lordo fisso percepito nell'anno per quel periodo. Per esempio, per un rapporto dal 1° luglio al 31 dicembre 2026 con €12.000 di lordo fisso, inserisci **€12.000** e **184 giorni**.
+- Per ciascun **familiare a carico**, indica i mesi dell'anno in cui è stato fiscalmente a carico. Indica **12 mesi** se lo è stato tutto l'anno, anche se il rapporto di lavoro è durato meno. [Agenzia delle Entrate, Familiari a carico](https://infoprecompilata.agenziaentrate.gov.it/portale/semplificata-mod-familiari)
+
+In **Giorni lavorati** conta i giorni di calendario del rapporto nell'anno, dal primo all'ultimo incluso. Includi festivi, riposi settimanali e ferie retribuite. Sottrai le assenze senza diritto a retribuzione, come l'aspettativa non retribuita. Se hai una sola Certificazione Unica per il periodo, puoi usare il numero indicato al punto 6. [Agenzia delle Entrate, Giorni di lavoro](https://infoprecompilata.agenziaentrate.gov.it/portale/approfondimento-giorni-lavoro)
+
+Il calcolatore usa questi giorni per la detrazione per lavoro dipendente e il trattamento integrativo. Per il cuneo fiscale, rapporta l'ulteriore detrazione al periodo di lavoro oppure, se spetta l'indennità, usa i giorni per individuare la percentuale da applicare al reddito effettivo. [Cuneo fiscale](#4-cuneo-fiscale) · [Trattamento integrativo](#5-trattamento-integrativo)
+
+Per un rapporto che copre solo una parte dell'anno, il **netto annuo** stima il totale del periodo inserito. Il **netto mensile** è una stima su dodici mensilità ordinarie. [Calcolo delle mensilità](#16-mensilità-ordinaria-tredicesima-e-quattordicesima)
 
 ---
 
@@ -642,51 +658,38 @@ Il contributo azienda spetta solo se il lavoratore versa la propria quota minima
 
 ---
 
-#### 12. Regime Impatriati (Rientro Cervelli)
+#### 12. Regimi per il rientro in Italia
 
-Agevolazione fiscale per i lavoratori che trasferiscono la residenza fiscale in Italia, disciplinata dall'art. 5 del D.Lgs. 209/2023 (in vigore dal 1° gennaio 2024).
+In **Opzioni contrattuali**, scegli il regime che ti spetta per l'anno fiscale selezionato. Il calcolo applica il regime al reddito da lavoro dipendente inserito.
 
-##### Percentuali di Esenzione
+| Regime                               | Reddito esente | Tetto annuo del reddito agevolabile |
+| ------------------------------------ | -------------- | ----------------------------------- |
+| Impatriati 2024+                     | 50% o 60%      | €600.000                            |
+| Impatriati, regime precedente        | 70%            | Nessuno                             |
+| Impatriati, regime precedente al Sud | 90%            | Nessuno                             |
+| Impatriati, proroga                  | 50%            | Nessuno                             |
+| Impatriati, proroga                  | 90%            | Nessuno                             |
+| Docenti e ricercatori                | 90%            | Nessuno                             |
 
-| Condizione                                         | Reddito Esente | Reddito Tassabile |
-| -------------------------------------------------- | -------------- | ----------------- |
-| Standard (senza figli minorenni)                   | 50%            | 50%               |
-| Con almeno un figlio minorenne residente in Italia | 60%            | 40%               |
-
-##### Parametri
-
-| Parametro                 | Valore                            |
-| ------------------------- | --------------------------------- |
-| Tetto reddito agevolabile | €600.000/anno                     |
-| Durata                    | 5 anni fiscali                    |
-| Proroga                   | Non prevista (nuovo regime 2024+) |
+- **Impatriati 2024+.** Il regime ordinario dura cinque periodi d'imposta. L'esenzione sale al 60% con almeno un figlio minorenne residente in Italia, alle condizioni di legge. [D.Lgs. 209/2023, art. 5](https://www.normattiva.it/atto/caricaDettaglioAtto?atto.articolo.numero=5&atto.codiceRedazionale=23G00222&atto.dataPubblicazioneGazzetta=2023-12-28)
+- **Impatriati, regime precedente.** La disciplina transitoria consente di continuare a fruire dell'art. 16 del D.Lgs. 147/2015 per i trasferimenti di residenza anagrafica entro il 31 dicembre 2023. Le opzioni al 70% e al 90% al Sud si riferiscono ai primi cinque periodi d'imposta. La proroga, se spettante, dura altri cinque periodi con esenzione del 50%, che sale al 90% nei casi previsti per chi ha almeno tre figli minorenni o a carico. [Circolare AdE 33/E/2020](https://def.finanze.it/DocTribFrontend/getPrassiDetail.do?id=%7B832395BE-1984-446E-845F-6F052A6A0B93%7D) · [D.Lgs. 209/2023, art. 5, c. 9](https://www.normattiva.it/atto/caricaDettaglioAtto?atto.articolo.numero=5&atto.codiceRedazionale=23G00222&atto.dataPubblicazioneGazzetta=2023-12-28)
+- **Docenti e ricercatori.** L'esenzione del 90% si applica ai redditi agevolabili di docenza o ricerca. Per chi rientra dal 2020, la durata ordinaria è di sei periodi d'imposta. Sale a otto con un figlio minorenne o a carico oppure con l'acquisto di un'abitazione alle condizioni previste, a undici con due figli e a tredici con almeno tre. [Camera dei deputati, dossier sulla fiscalità internazionale](https://documenti.camera.it/leg19/dossier/pdf/FI0043.pdf)
 
 ##### Effetto sul Calcolo
 
-- **IRPEF:** La base imponibile viene ridotta della percentuale di esenzione (50% o 60%)
-- **Addizionali regionali e comunali:** Calcolate sulla base imponibile ridotta
-- **Contributi INPS:** Calcolati sull'imponibile previdenziale **pieno** (nessuna riduzione)
-- **Detrazioni lavoro dipendente e familiari:** Calcolate sul reddito complessivo ridotto
-- **Cuneo fiscale:** Per le soglie di reddito complessivo e per la fascia del reddito di lavoro dipendente rileva la quota esente impatriati (L. 207/2024, art. 1, c. 9), mentre la percentuale dell'indennità si applica alla sola quota imponibile (Circ. AdE 4/E/2025, par. 1.2, esempio 3)
-- **Trattamento integrativo:** Ai fini della verifica delle soglie di reddito complessivo rileva la quota esente impatriati (art. 3, c. 2, D.L. 3/2020; Circ. AdE 29/E/2020; [Agenzia delle Entrate, Quadro C](https://infoprecompilata.agenziaentrate.gov.it/portale/web/guest/quadro-c-lavoro-dipendente)). IRPEF e detrazioni utilizzate nel calcolo restano determinate sul reddito imponibile ridotto.
+- L'importo esente riduce la base imponibile di IRPEF e addizionali. Le detrazioni per lavoro dipendente e carichi familiari usano il reddito complessivo ridotto. I contributi INPS si calcolano sull'intero imponibile previdenziale.
+- Per il **cuneo fiscale**, la quota esente di ogni regime concorre alle soglie di reddito complessivo e alla fascia del reddito di lavoro dipendente. La percentuale dell'indennità si applica al reddito di lavoro imponibile. [L. 207/2024, art. 1, c. 9](https://www.normattiva.it/eli/id/2024/12/31/24G00229/CONSOLIDATED/20251219) · [Circolare AdE 4/E/2025, par. 1.2, esempio 3](https://def.finanze.it/DocTribFrontend/getPrassiDetail.do?id=%7BCEEFD3BC-3B00-42D7-AED1-5AFB7C40827E%7D)
+- Per il **trattamento integrativo**, la quota esente di ogni regime concorre alle soglie di reddito complessivo. L'IRPEF lorda e le detrazioni usate nella verifica si calcolano sul reddito ridotto. [Agenzia delle Entrate, Quadro C, rigo C14](https://infoprecompilata.agenziaentrate.gov.it/portale/quadro-c-lavoro-dipendente)
 
 ##### Formula
 
 ```
-Reddito Agevolabile = MIN(Reddito Lavoro Dipendente, €600.000)
+Reddito Agevolabile = MAX(0, Reddito Lavoro Dipendente)
+Se regime 2024+, Reddito Agevolabile = MIN(Reddito Agevolabile, €600.000)
 Importo Esente = Reddito Agevolabile × Percentuale Esenzione
 Reddito Tassabile = Reddito Lavoro Dipendente − Importo Esente
 Reddito Complessivo = Reddito Tassabile + Altri Redditi
 ```
-
-##### Requisiti di Accesso
-
-1. Non essere stati residenti fiscali in Italia nei 3 periodi d'imposta precedenti (6 se stesso datore/gruppo, 7 se già lavorato in Italia per lo stesso gruppo)
-2. Impegno a mantenere la residenza fiscale in Italia per almeno 4 anni consecutivi
-3. Attività lavorativa prevalentemente in territorio italiano (>183 giorni/anno)
-4. Possesso di laurea (almeno triennale) o esperienza professionale documentata
-
-> Il vecchio regime (art. 16 D.Lgs. 147/2015), con esenzione 70% (90% per il Sud Italia), si applica solo a chi ha trasferito la residenza entro il 31 dicembre 2023.
 
 ---
 
@@ -942,7 +945,7 @@ Quando si seleziona "Borsa di studio" come tipo di contratto, il calcolo è dras
 | TFR                                       | No          |
 | Tredicesima / Quattordicesima             | No          |
 | CCNL, fondi dirigenti, Fondo EST          | No          |
-| Regime impatriati                         | No          |
+| Regime per il rientro in Italia           | No          |
 | Previdenza complementare (fondo pensione) | No          |
 
 ##### INPS Gestione Separata
@@ -996,7 +999,7 @@ Le mensilità ordinarie e aggiuntive sono stimate ricalcolando il netto con gli 
 Lordo             = RAL / Mensilità
 Contributi INPS   = Lordo × (Contributi INPS annui / Imponibile previdenziale annuo)
 Fondo pensione    = Contributo lavoratore annuo / Mensilità   (solo se ripartito per mensilità)
-Imponibile IRPEF  = (Lordo − Contributi − Quota dedotta fondo) × (1 − Quota esente impatriati)
+Imponibile IRPEF  = (Lordo − Contributi − Quota dedotta fondo) × (1 − Quota esente del regime di rientro)
 IRPEF lorda       = IRPEF(Imponibile × 12) / 12                (scaglioni mensili)
 IRPEF trattenuta  = MIN(IRPEF lorda, IRPEF Finale annua / Mensilità aggiuntive)
 Netto             = Lordo − Contributi − Fondo pensione − IRPEF trattenuta
@@ -1196,6 +1199,17 @@ Con tassazione ordinaria gli stessi €2.724,30 avrebbero pagato IRPEF al 23%, a
 
 ---
 
+#### 19. Componenti con imposta sostitutiva
+
+Le soglie di accesso si confrontano con il reddito di lavoro dipendente dell'anno precedente, sommando i diversi rapporti di lavoro. Il cedolino indica il lordo di ogni voce, l'imponibile agevolato e l'eventuale quota a tassazione ordinaria. I premi di risultato hanno una sezione e un limite propri. Con un regime per il rientro in Italia, incrementi CCNL e maggiorazioni godono della stessa esenzione e l'imposta sostitutiva si applica alla sola quota imponibile. [Circolare AdE 2/E/2026](https://www.agenziaentrate.gov.it/portale/documents/d/guest/circolare-n-2-del-24-febbraio-2026)
+
+- **Incrementi da rinnovi CCNL.** Per il 2026, aliquota del 5% sul lordo al netto dei contributi del lavoratore, con reddito 2025 fino a €33.000. Indica la quota per i rinnovi nazionali del privato sottoscritti dal 2024 al 2026, già compresa nella RAL. [L. 199/2025, art. 1, c. 7](https://www.normattiva.it/eli/stato/LEGGE/2025/12/30/199/CONSOLIDATED) · [Circolare AdE 3/E/2026](https://def.finanze.it/DocTribFrontend/getPrassiDetail.do?id=%7B2080FF9E-0000-CE18-BAED-912F2697ABB1%7D)
+- **Notturno, festivo e turni.** Per il 2026, aliquota del 15% fino a €1.500 di imponibile, con reddito 2025 fino a €40.000. Indica gli importi lordi oltre la RAL nel privato, escluse le attività turistiche, termali e di somministrazione di alimenti e bevande. [L. 199/2025, art. 1, c. 10-11](https://www.normattiva.it/eli/stato/LEGGE/2025/12/30/199/CONSOLIDATED)
+- **Mance.** Dal 2025, aliquota del 5% fino al 30% del reddito dell'anno nel settore ricettivo e della ristorazione, mance incluse, con reddito dell'anno precedente fino a €75.000. La quota agevolata è esente da INPS e INAIL e conta per le detrazioni e i benefici con requisiti reddituali. L'eccedenza segue le regole ordinarie. Le mance provengono dai clienti e concorrono al netto del lavoratore. [Circolare AdE 4/E/2025](https://def.finanze.it/DocTribFrontend/getContent.do?id=%7B7CC565F8-09C0-4BC6-B725-9E556F578021%7D) · [Circolare INPS 156/2025](https://www.inps.it/it/it/inps-comunica/atti/circolari-messaggi-e-normativa/dettaglio.circolari-e-messaggi.2025.12.circolare-numero-156-del-30-12-2025_15125.html)
+- **Trattamento integrativo speciale turismo.** Per il 2026, spetta su richiesta e vale il 15% della retribuzione lorda per lavoro notturno e straordinario festivo dal 1° gennaio al 30 settembre, con reddito 2025 fino a €40.000. Indica la retribuzione del periodo già conteggiata nella RAL o nella retribuzione variabile. Il trattamento si aggiunge al netto come bonus esente. [L. 199/2025, art. 1, c. 18-21](https://www.normattiva.it/eli/stato/LEGGE/2025/12/30/199/CONSOLIDATED)
+
+---
+
 ### Sequenza di Calcolo
 
 ```
@@ -1276,10 +1290,10 @@ Con tassazione ordinaria gli stessi €2.724,30 avrebbero pagato IRPEF al 23%, a
                               │
                               ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│  6f. REGIME IMPATRIATI (se attivo)                              │
-│      → Reddito agevolabile = MIN(Reddito lavoro, €600.000)      │
-│      → Importo esente = Agevolabile × 50% (o 60%)               │
-│      → Riduce imponibile IRPEF e addizionali, NON INPS          │
+│  6f. REGIME PER IL RIENTRO IN ITALIA (se attivo)                 │
+│      → Reddito agevolabile fino a €600.000 nel regime 2024+     │
+│      → Importo esente = Agevolabile × Percentuale del regime    │
+│      → Riduce l'imponibile IRPEF e delle addizionali            │
 └─────────────────────────────────────────────────────────────────┘
                               │
                               ▼
@@ -1289,7 +1303,7 @@ Con tassazione ordinaria gli stessi €2.724,30 avrebbero pagato IRPEF al 23%, a
 │       − Contributi obbligatori per qualifica                    │
 │       − Deduzione previdenza complementare (max €5.300)         │
 │       − Quota premio a imposta sostitutiva                      │
-│       − Importo esente impatriati (se attivo)                   │
+│       − Importo esente per il rientro in Italia (se attivo)     │
 └─────────────────────────────────────────────────────────────────┘
                               │
                               ▼
@@ -1389,7 +1403,9 @@ Con tassazione ordinaria gli stessi €2.724,30 avrebbero pagato IRPEF al 23%, a
 | **Circ. AE 15/E/2025**      | Rimborsi trasferta e tracciabilità       |
 | **D.Lgs. 252/2005**         | Previdenza complementare                 |
 | **Art. 10 TUIR**            | Deduzioni dal reddito complessivo        |
-| **D.Lgs. 209/2023**         | Regime impatriati (rientro cervelli)     |
+| **Art. 5 D.Lgs. 209/2023**  | Regime impatriati 2024+                  |
+| **Art. 16 D.Lgs. 147/2015** | Regime impatriati precedente e proroghe  |
+| **Art. 44 D.L. 78/2010**    | Regime per docenti e ricercatori         |
 | **Art. 2120 c.c.**          | Trattamento di Fine Rapporto (TFR)       |
 | **L. 297/1982**             | Contributo 0,50% IVS recuperato sul TFR  |
 | **Art. 17 e 19 TUIR**       | Tassazione separata del TFR              |
