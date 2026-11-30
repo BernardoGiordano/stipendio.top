@@ -172,13 +172,20 @@ export class FormContainer {
     ...elencoComuni(this.selectedRegione()).map((c) => ({ value: c.codice, label: c.nome })),
   ]);
 
+  readonly totaleRedditiSostitutivi = computed(() => {
+    const { redditiSostitutivi, altriRedditiSogliaAddizionale = 0 } = this.formModel()();
+    return [...Object.values(redditiSostitutivi), altriRedditiSogliaAddizionale]
+      .filter((reddito) => reddito > 0)
+      .reduce((totale, reddito) => totale + reddito, 0);
+  });
+
   readonly altriRedditiAttivi = computed(() => {
     const m = this.formModel()();
     return (
       m.altriRedditi > 0 ||
       m.altriRapporti.redditoImponibile > 0 ||
       m.altreDetrazioni > 0 ||
-      m.altriRedditiSogliaAddizionale > 0 ||
+      this.totaleRedditiSostitutivi() > 0 ||
       m.oneriDetraibili.some((onere) => onere.spesa > 0)
     );
   });
@@ -319,6 +326,7 @@ export class FormContainer {
     const esoneroMadre = r.contributiInps.esoneroLavoratriceMadre;
     const bonusMamme = r.ripartizione.entrate.find((voce) => voce.descrizione === VOCE_BONUS_MAMME);
     const bonusTurismo = r.ripartizione.entrate.find((voce) => voce.descrizione === VOCE_TURISMO);
+    const redditiSostitutivi = this.totaleRedditiSostitutivi();
     const impostaComponenti = r.componentiSostitutive.reduce(
       (totale, voce) => totale + voce.impostaSostitutiva,
       0,
@@ -329,9 +337,7 @@ export class FormContainer {
         m.altriRapporti.redditoImponibile > 0
           ? `${eur(m.altriRapporti.redditoImponibile)} da altri rapporti`
           : '',
-        m.altriRedditiSogliaAddizionale > 0
-          ? `${eur(m.altriRedditiSogliaAddizionale)} a imposta sostitutiva`
-          : '',
+        redditiSostitutivi > 0 ? `${eur(redditiSostitutivi)} a imposta sostitutiva` : '',
         r.riepilogoDetrazioni.altre > 0 || r.riepilogoDetrazioni.oneri
           ? `${eur(r.riepilogoDetrazioni.altre)} detrazioni`
           : '',

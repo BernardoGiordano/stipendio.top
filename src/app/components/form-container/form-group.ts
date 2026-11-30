@@ -238,7 +238,7 @@ export interface StipendioFormModel extends Record<FondoContrattualeId, boolean>
   aziendaConCigs: boolean;
   iscrittoPost1996: boolean;
   altriRedditi: number;
-  altriRedditiSogliaAddizionale: number;
+  altriRedditiSogliaAddizionale: number | undefined;
   contribuenteDisabile: boolean;
   altreDetrazioni: number;
   haFigliACarico: boolean;
@@ -248,6 +248,7 @@ export interface StipendioFormModel extends Record<FondoContrattualeId, boolean>
 
   // Optional nested objects
   altriRapporti: Required<NonNullable<InputCalcoloStipendio['altriRapporti']>>;
+  redditiSostitutivi: Required<NonNullable<InputCalcoloStipendio['redditiSostitutivi']>>;
   borsaDiStudio: BorsaDiStudioFormModel;
   premioRisultato: PremioRisultatoFormModel;
   componentiSostitutive: ComponentiSostitutiveFormModel;
@@ -455,7 +456,8 @@ export function createDefaultFormModel(): StipendioFormModel {
     iscrittoPost1996: true,
     altriRedditi: 0,
     altriRapporti: { redditoImponibile: 0, giorniAggiuntivi: 0, aTempoDeterminato: false },
-    altriRedditiSogliaAddizionale: 0,
+    altriRedditiSogliaAddizionale: undefined,
+    redditiSostitutivi: { cedolareSecca: 0, regimeForfettario: 0, mance: 0 },
     contribuenteDisabile: false,
     altreDetrazioni: 0,
     oneriDetraibili: [],
@@ -781,7 +783,11 @@ export const stipendioFormSchema = schema<StipendioFormModel>((path) => {
       });
     },
   );
-  min(path.altriRedditiSogliaAddizionale, 0, { message: 'Valore non valido' });
+  const redditoPrecedente = path.altriRedditiSogliaAddizionale;
+  if (redditoPrecedente) min(redditoPrecedente, 0, { message: 'Valore non valido' });
+  min(path.redditiSostitutivi.cedolareSecca, 0, { message: 'Valore non valido' });
+  min(path.redditiSostitutivi.regimeForfettario, 0, { message: 'Valore non valido' });
+  min(path.redditiSostitutivi.mance, 0, { message: 'Valore non valido' });
   min(path.altreDetrazioni, 0, { message: 'Valore non valido' });
 
   // Nested objects
@@ -1171,6 +1177,7 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
     ...datiMadre
   } = model.lavoratriceMadre;
   const oneriDetraibili = model.oneriDetraibili.filter((onere) => onere.spesa > 0);
+  const { redditiSostitutivi, altriRedditiSogliaAddizionale = 0 } = model;
   const { enabled: componentiAttive, ...componenti } = model.componentiSostitutive;
   const regole = regoleComponentiSostitutive(Number(model.annoFiscale));
   return {
@@ -1202,9 +1209,8 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
         ...(model.altriRapporti.aTempoDeterminato && { aTempoDeterminato: true }),
       },
     }),
-    ...(model.altriRedditiSogliaAddizionale > 0 && {
-      altriRedditiSogliaAddizionale: model.altriRedditiSogliaAddizionale,
-    }),
+    ...(altriRedditiSogliaAddizionale > 0 && { altriRedditiSogliaAddizionale }),
+    ...(Object.values(redditiSostitutivi).some((reddito) => reddito > 0) && { redditiSostitutivi }),
     ...(haAgevolazioneContribuenteDisabile(model.regione) &&
       model.contribuenteDisabile && { contribuenteDisabile: true }),
     ...(model.altreDetrazioni > 0 && { altreDetrazioni: model.altreDetrazioni }),

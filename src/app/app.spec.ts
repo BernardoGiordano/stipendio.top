@@ -182,18 +182,20 @@ describe('App form memory', () => {
     window.history.replaceState({}, '', `/?s=${encoded}`);
     const { fixture, app } = render();
     const page: HTMLElement = fixture.nativeElement;
-    const control = (label: string) =>
-      [...page.querySelectorAll('label')].find((element) =>
+    const toggle = [...page.querySelectorAll('label')].find(
+      (label) => label.textContent.trim() === 'Componenti con imposta sostitutiva',
+    )!.control!;
+    const section = toggle.closest('app-section')!;
+    const enter = (label: string, value: string) => {
+      const input = [...section.querySelectorAll('label')].find((element) =>
         element.textContent.trim().startsWith(label),
       )!.control as HTMLInputElement;
-    const enter = (label: string, value: string) => {
-      const input = control(label);
       input.value = value;
       input.dispatchEvent(new Event('input'));
       fixture.detectChanges();
     };
 
-    control('Componenti con imposta sostitutiva').click();
+    toggle.click();
     fixture.detectChanges();
     enter('Incrementi da rinnovi CCNL', '30001');
     expect(app.calculationResult()).toBeNull();
@@ -213,10 +215,69 @@ describe('App form memory', () => {
     );
     expect(share.serializeFormState(createDefaultFormModel())).toBe('');
 
-    control('Componenti con imposta sostitutiva').click();
+    toggle.click();
     fixture.detectChanges();
     expect(app.calculationResult()?.componentiSostitutive).toEqual([]);
   });
+
+  it('applies cedolare secca from the form and includes it in shared links', () => {
+    const { fixture, app } = render();
+    app.formModel.update((model) => ({ ...model, annoFiscale: '2026', ral: 30_000 / 0.9081 }));
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    [...page.querySelectorAll('button')]
+      .find((button) => button.textContent.trim() === 'Altri redditi e detrazioni')!
+      .click();
+    fixture.detectChanges();
+    const cedolare = [...page.querySelectorAll('label')].find(
+      (label) => label.textContent.trim() === 'Redditi da cedolare secca',
+    )!.control as HTMLInputElement;
+
+    const irpef = app.calculationResult()!.irpef;
+    cedolare.value = '-1';
+    cedolare.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(app.calculationResult()).toBeNull();
+
+    cedolare.value = '20000';
+    cedolare.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const result = app.calculationResult()!;
+    expect(result.detrazioniLavoro.detrazioneEffettiva).toBe(0);
+    expect(result.cuneoFiscale.detrazioneAggiuntiva).toBe(0);
+    expect(result.irpef).toEqual(irpef);
+    const share = TestBed.inject(FormStateShare);
+    const partial = share.deserializeFormState(share.serializeFormState(app.formModel()));
+    expect(partial?.redditiSostitutivi).toEqual({ cedolareSecca: 20_000 });
+  });
+
+  it.each(['shared link', 'saved form'])(
+    'restores substitute-tax income from a legacy %s',
+    (source) => {
+      const encoded = btoa(
+        JSON.stringify({
+          annoFiscale: '2026',
+          ral: 30_000 / 0.9081,
+          altriRedditiSogliaAddizionale: 20_000,
+        }),
+      ).replace(/=+$/, '');
+      if (source === 'shared link') window.history.replaceState({}, '', `/?s=${encoded}`);
+      else sessionStorage.setItem(KEY, `v1:${encoded}`);
+
+      const { fixture, app } = render();
+      const page: HTMLElement = fixture.nativeElement;
+      const importo = [...page.querySelectorAll('label')].find(
+        (label) => label.textContent.trim() === 'Redditi a sostitutiva (dato precedente)',
+      )!.control as HTMLInputElement;
+      expect(importo.valueAsNumber).toBe(20_000);
+      expect(app.calculationResult()?.detrazioniLavoro.detrazioneEffettiva).toBe(0);
+
+      importo.value = '0';
+      importo.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(app.calculationResult()?.cuneoFiscale.detrazioneAggiuntiva).toBe(1_000);
+    },
+  );
 
   it('restores legacy impatriati links and shares the selected return regime', async () => {
     const legacy = { ral: 50_000, regimeImpatriati: true, regimeImpatriatiMinorenni: true };

@@ -1355,8 +1355,8 @@ interface ContestoImposte {
   ascendenti: AscendenteACarico[] | undefined;
   regione: string;
   comune: string;
-  altriRedditiSogliaAddizionale: number;
-  manceAgevolate: number;
+  redditiSostitutiviDiRiferimento: number;
+  manceSostitutive: number;
   /** Quota di incrementi CCNL e maggiorazioni tassata con imposta sostitutiva, dopo l'esenzione */
   imponibileSostitutivaRetribuzione: number;
   contribuenteDisabile: boolean;
@@ -1393,8 +1393,8 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     ascendenti,
     regione,
     comune,
-    altriRedditiSogliaAddizionale,
-    manceAgevolate,
+    redditiSostitutiviDiRiferimento,
+    manceSostitutive,
     imponibileSostitutivaRetribuzione,
     contribuenteDisabile,
   } = ctx;
@@ -1416,15 +1416,16 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
   const redditoLavoroComplessivo =
     redditoLavoroDipendente + (altriRapporti?.redditoImponibile ?? 0);
   const redditoComplessivo = redditoLavoroComplessivo + altriRedditi + borsaCalcolo.imponibileBorsa;
-  // L. 197/2022, art. 1, c. 59: le mance detassate rilevano per detrazioni e benefici.
-  const redditoPerDetrazioni = redditoComplessivo + manceAgevolate;
+  // Circ. AdE 4/E/2025, §§ 1.1-1.3: cedolare, forfettario e mance a sostitutiva
+  // concorrono al reddito di riferimento per le agevolazioni.
+  const redditoDiRiferimento = redditoComplessivo + redditiSostitutiviDiRiferimento;
 
   // 8. CALCOLO IRPEF LORDA
   const irpef = calcolaIrpefLorda(redditoComplessivo);
 
   // 9. CALCOLO DETRAZIONI LAVORO DIPENDENTE
   const detrazioniLavoro = calcolaDetrazioniLavoroDipendente(
-    redditoPerDetrazioni,
+    redditoDiRiferimento,
     Math.min(365, giorniLavorati + (altriRapporti?.giorniAggiuntivi ?? 0)),
     tipoContratto === 'determinato' || altriRapporti?.aTempoDeterminato === true,
     ragguagliaMinimoDetrazioneLavoro,
@@ -1432,13 +1433,13 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
 
   // 10. CALCOLO DETRAZIONI CARICHI FAMILIARI
   const figliACarico = (figli ?? []).filter(isFiglioACarico);
-  const detrazioneConiuge = calcolaDetrazioneConiuge(redditoPerDetrazioni, coniuge);
+  const detrazioneConiuge = calcolaDetrazioneConiuge(redditoDiRiferimento, coniuge);
   const { detrazione: detrazioneFigli, numeroFigli } = calcolaDetrazioneFigli(
-    redditoPerDetrazioni,
+    redditoDiRiferimento,
     figliACarico,
   );
   const { detrazione: detrazioneAscendenti, numeroAscendenti } = calcolaDetrazioneAscendenti(
-    redditoPerDetrazioni,
+    redditoDiRiferimento,
     ascendenti,
   );
 
@@ -1453,8 +1454,8 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
 
   // 11. CALCOLO CUNEO FISCALE
   const cuneoFiscale = calcolaCuneoFiscale(
-    redditoPerDetrazioni,
-    redditoLavoroComplessivo + manceAgevolate,
+    redditoDiRiferimento,
+    redditoLavoroComplessivo + manceSostitutive,
     detrazioniLavoro.coefficienteGiorni,
     importoEsenteRegime,
   );
@@ -1462,7 +1463,7 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
   // 12. CALCOLO TOTALE DETRAZIONI
   const oneri = calcolaDetrazioniOneri(
     ctx.oneriDetraibili,
-    redditoPerDetrazioni + altriRedditiSogliaAddizionale,
+    redditoDiRiferimento,
     figliACarico,
     ctx.annoFiscale,
   );
@@ -1475,14 +1476,15 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
   // Tra le spese classificate rilevano solo gli interessi sui mutui contratti entro il 2021.
   // La capienza usa l'imposta lorda sui soli redditi di lavoro dipendente e assimilati
   // (artt. 49 e 50 TUIR, inclusa la borsa di studio, art. 50, c. 1, lett. c).
+  // Incrementi CCNL e maggiorazioni a sostitutiva rilevano per questa verifica (circ. AdE 2/E/2026).
   const irpefLordaRedditiLavoro = calcolaIrpefLorda(
     redditoLavoroComplessivo +
       borsaCalcolo.imponibileBorsa +
-      manceAgevolate +
+      manceSostitutive +
       imponibileSostitutivaRetribuzione,
   ).irpefLorda;
   const trattamentoIntegrativo = calcolaTrattamentoIntegrativo(
-    redditoPerDetrazioni,
+    redditoDiRiferimento,
     irpef.irpefLorda,
     irpefLordaRedditiLavoro,
     detrazioniLavoro,
@@ -1508,7 +1510,7 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     regione,
     comune,
     figliACarico,
-    altriRedditiSogliaAddizionale: altriRedditiSogliaAddizionale + manceAgevolate,
+    altriRedditiSogliaAddizionale: redditiSostitutiviDiRiferimento,
     irpefDovuta: irpefFinale > 0,
     contribuenteDisabile,
   });
@@ -1701,7 +1703,6 @@ export class Calculator2026 implements StipendioCalculator {
       figli,
       ascendenti,
       altriRedditi = 0,
-      altriRedditiSogliaAddizionale = 0,
       contribuenteDisabile = false,
       altreDetrazioni = 0,
       oneriDetraibili = [],
@@ -1896,12 +1897,23 @@ export class Calculator2026 implements StipendioCalculator {
     const imponibileSostitutivaRetribuzione =
       incrementiCcnl.imponibileSostitutiva + maggiorazioniTurni.imponibileSostitutiva;
 
-    // La soglia del Bonus mamme somma i redditi da lavoro rilevanti per le imposte
-    // (circ. INPS 139/2025). Conta il premio a imposta sostitutiva, non le somme esenti.
+    const importoPositivo = (valore = 0) => (Number.isFinite(valore) && valore > 0 ? valore : 0);
+    const manceSostitutive =
+      componenti.manceAgevolate + importoPositivo(input.redditiSostitutivi?.mance);
+    const redditoForfettario = importoPositivo(input.redditiSostitutivi?.regimeForfettario);
+    const redditiSostitutiviDiRiferimento =
+      importoPositivo(input.redditiSostitutivi?.cedolareSecca) +
+      redditoForfettario +
+      manceSostitutive +
+      importoPositivo(input.altriRedditiSogliaAddizionale);
+
+    // La soglia del Bonus mamme somma i redditi da lavoro, compresi quelli a sostitutiva
+    // (circ. INPS 106/2026, § 2).
     const redditoLavoroBonusMamme =
       redditoLavoroDipendenteLordo +
       imponibileSostitutivaPremio +
-      componenti.manceAgevolate +
+      manceSostitutive +
+      redditoForfettario +
       (input.lavoratriceMadre?.altriRedditiLavoro ?? 0);
     const bonusMamme =
       agevolazioneMadre?.tipo === 'bonus' && spettaBonusMamme(redditoLavoroBonusMamme)
@@ -1928,8 +1940,8 @@ export class Calculator2026 implements StipendioCalculator {
       ascendenti,
       regione,
       comune,
-      altriRedditiSogliaAddizionale,
-      manceAgevolate: componenti.manceAgevolate,
+      redditiSostitutiviDiRiferimento,
+      manceSostitutive,
       imponibileSostitutivaRetribuzione,
       contribuenteDisabile,
     };

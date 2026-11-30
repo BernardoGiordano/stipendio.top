@@ -452,7 +452,13 @@ export interface InputCalcoloStipendio extends Partial<Record<FondoContrattualeI
     giorniAggiuntivi?: number;
     aTempoDeterminato?: boolean;
   };
-  /** Redditi sostitutivi rilevanti per i limiti delle detrazioni per oneri e delle agevolazioni regionali */
+  /** Redditi già assoggettati a imposta sostitutiva fuori dal rapporto simulato */
+  redditiSostitutivi?: {
+    cedolareSecca?: number;
+    regimeForfettario?: number;
+    mance?: number;
+  };
+  /** Importo aggregato dei salvataggi precedenti, rilevante per le verifiche sul reddito complessivo */
   altriRedditiSogliaAddizionale?: number;
   /** Contribuente con disabilità (art. 3, L. 104/1992): aliquota agevolata dell'addizionale regionale in Veneto */
   contribuenteDisabile?: boolean;

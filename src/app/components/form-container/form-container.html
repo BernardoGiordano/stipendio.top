@@ -227,20 +227,70 @@
         >
           <input appControl type="number" [formField]="form.altreDetrazioni" placeholder="0" />
         </app-field>
+      </div>
 
+      <div class="mt-3 flex flex-wrap items-end gap-3">
         <app-field
-          label="Redditi con imposta sostitutiva"
+          label="Redditi da cedolare secca"
           unit="€ / anno"
-          info="Redditi da cedolare secca, mance con imposta sostitutiva e regime forfettario. Rilevano per i limiti delle detrazioni per oneri e per le agevolazioni regionali di Bolzano, Campania e Marche. Non inserirli anche in Altri redditi."
+          info="Indica l’imponibile degli affitti in cedolare secca. Conta per le detrazioni, il cuneo fiscale, il trattamento integrativo e le agevolazioni regionali che lo prevedono."
           class="flex-[1_1_150px]"
         >
           <input
             appControl
             type="number"
-            [formField]="form.altriRedditiSogliaAddizionale"
+            step="0.01"
+            [formField]="form.redditiSostitutivi.cedolareSecca"
             placeholder="0"
           />
         </app-field>
+        <app-field
+          label="Reddito in regime forfettario"
+          unit="€ / anno"
+          info="Indica il reddito netto del regime forfettario dopo la deduzione dei contributi obbligatori. Conta per le detrazioni, il cuneo fiscale, il trattamento integrativo e il Bonus mamme."
+          class="flex-[1_1_150px]"
+        >
+          <input
+            appControl
+            type="number"
+            step="0.01"
+            [formField]="form.redditiSostitutivi.regimeForfettario"
+            placeholder="0"
+          />
+        </app-field>
+        <app-field
+          label="Mance a sostitutiva da altri rapporti"
+          unit="€ / anno"
+          info="Indica le mance già assoggettate a imposta sostitutiva in altri rapporti. Le mance del rapporto simulato si inseriscono in Componenti con imposta sostitutiva."
+          class="flex-[1_1_150px]"
+        >
+          <input
+            appControl
+            type="number"
+            step="0.01"
+            [formField]="form.redditiSostitutivi.mance"
+            placeholder="0"
+          />
+        </app-field>
+        @if (
+          model.altriRedditiSogliaAddizionale !== undefined && form.altriRedditiSogliaAddizionale;
+          as campoPrecedente
+        ) {
+          <app-field
+            label="Redditi a sostitutiva (dato precedente)"
+            unit="€ / anno"
+            info="Importo totale di un calcolo salvato con il campo precedente. Per specificare i singoli redditi, azzera questo importo e compila i campi dedicati."
+            class="flex-[1_1_150px]"
+          >
+            <input
+              appControl
+              type="number"
+              step="0.01"
+              [formField]="campoPrecedente"
+              placeholder="0"
+            />
+          </app-field>
+        }
       </div>
 
       <div class="mt-3 flex flex-wrap items-end gap-3">
@@ -657,7 +707,7 @@
             <app-field
               label="Altri redditi da lavoro"
               unit="€ / anno"
-              info="Indica i redditi di altri rapporti di lavoro o attività autonome, al netto dei contributi obbligatori. Questo campo serve a verificare la soglia di 40.000 euro del Bonus mamme."
+              info="Indica i redditi di altri rapporti di lavoro o attività autonome, al netto dei contributi obbligatori, per la soglia di 40.000 euro del Bonus mamme. Il calcolo aggiunge già il forfettario e le mance dei campi dedicati."
               class="flex-[1_1_135px]"
             >
               <input

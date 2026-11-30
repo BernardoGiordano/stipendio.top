@@ -41,6 +41,106 @@ const baseInput: InputCalcoloStipendio = {
   comune: 'F205',
 };
 
+describe('Redditi a imposta sostitutiva per le agevolazioni', () => {
+  const conImponibile = (imponibile: number) => ({ ...baseInput, ral: imponibile / 0.9081 });
+
+  it('a 30.000 € di lavoro e 20.000 € di cedolare azzera le due detrazioni senza variare l’IRPEF lorda', () => {
+    const input = { ...conImponibile(30_000), coniuge: { redditoAnnuo: 0 } };
+    const senzaCedolare = calc.calcolaStipendioNetto(input);
+    const alLimite = calc.calcolaStipendioNetto({
+      ...input,
+      redditiSostitutivi: { cedolareSecca: 20_000 },
+    });
+    const sottoIlLimite = calc.calcolaStipendioNetto({
+      ...input,
+      redditiSostitutivi: { cedolareSecca: 19_999.99 },
+    });
+
+    expect(sottoIlLimite.detrazioniLavoro.detrazioneEffettiva).toBeGreaterThan(0);
+    expect(alLimite.detrazioniLavoro.detrazioneEffettiva).toBe(0);
+    expect(alLimite.cuneoFiscale.detrazioneAggiuntiva).toBe(0);
+    expect(alLimite.detrazioniFamiliari.detrazioneConiuge).toBeCloseTo(517.5);
+    expect(alLimite.irpef).toEqual(senzaCedolare.irpef);
+    expect(alLimite.irpef.imponibileIrpef).toBeCloseTo(30_000);
+    expect(alLimite.irpef.irpefLorda).toBeCloseTo(7_100);
+  });
+
+  it.each([
+    [20_000, true, false, 0],
+    [20_000.01, false, true, 1_000],
+    [32_000, false, true, 1_000],
+    [32_000.01, false, true, 999.99875],
+    [40_000, false, true, 0],
+    [40_000.01, false, false, 0],
+  ] as const)(
+    'verifica le soglie del cuneo con €%d di reddito di riferimento',
+    (reddito, indennita, detrazione, importo) => {
+      const result = calc.calcolaStipendioNetto({
+        ...conImponibile(12_000),
+        redditiSostitutivi: { cedolareSecca: reddito - 12_000 },
+      });
+
+      expect(result.cuneoFiscale.spettaIndennita).toBe(indennita);
+      expect(result.cuneoFiscale.spettaDetrazione).toBe(detrazione);
+      expect(result.cuneoFiscale.indennitaEsente).toBeCloseTo(indennita ? 636 : 0);
+      expect(result.cuneoFiscale.detrazioneAggiuntiva).toBeCloseTo(importo, 6);
+    },
+  );
+
+  it.each([
+    [15_000, true, true, 1_200],
+    [15_000.01, true, false, 1_200],
+    [28_000, true, false, 205],
+    [28_000.01, false, false, 0],
+  ] as const)(
+    'verifica il trattamento integrativo con €%d di reddito di riferimento',
+    (reddito, spetta, importoPieno, importo) => {
+      const result = calc.calcolaStipendioNetto({
+        ...conImponibile(11_000),
+        redditiSostitutivi: { regimeForfettario: reddito - 11_000 },
+        oneriDetraibili: [{ tipo: 'mutuiFinoAl2021', spesa: 4_000 }],
+      });
+
+      expect(result.trattamentoIntegrativo).toMatchObject({ spetta, importoPieno });
+      expect(result.trattamentoIntegrativo.importo).toBeCloseTo(importo);
+    },
+  );
+
+  it.each([
+    ['cedolareSecca', 0.071, 568, false],
+    ['regimeForfettario', 0.071, 568, false],
+    ['mance', 0.053, 477, true],
+  ] as const)(
+    'distingue %s dal reddito di lavoro ai fini di cuneo e capienza',
+    (tipo, percentuale, indennita, capiente) => {
+      const result = calc.calcolaStipendioNetto({
+        ...conImponibile(8_000),
+        redditiSostitutivi: { [tipo]: 1_000 },
+      });
+
+      expect(result.irpef.imponibileIrpef).toBeCloseTo(8_000);
+      expect(result.cuneoFiscale.percentualeIndennita).toBe(percentuale);
+      expect(result.cuneoFiscale.indennitaEsente).toBeCloseTo(indennita);
+      expect(result.trattamentoIntegrativo.spetta).toBe(capiente);
+    },
+  );
+
+  it('esclude premi, incrementi CCNL e maggiorazioni a sostitutiva dalla soglia del cuneo', () => {
+    const result = calc.calcolaStipendioNetto({
+      ...conImponibile(20_100),
+      premioRisultato: { importo: 1_000 },
+      componentiSostitutive: {
+        incrementiCcnl: 1_000,
+        maggiorazioniTurni: 500,
+        redditoAnnoPrecedente: 30_000,
+      },
+    });
+
+    expect(result.cuneoFiscale.spettaIndennita).toBe(true);
+    expect(result.cuneoFiscale.indennitaEsente).toBeCloseTo(result.irpef.imponibileIrpef * 0.048);
+  });
+});
+
 describe('Componenti con imposta sostitutiva', () => {
   it('scorpora gli aumenti già nella RAL e applica il 5% fino alla soglia del reddito precedente', () => {
     const input = { ...baseInput, ral: 50_000 };
@@ -304,6 +404,21 @@ describe('Agevolazioni per le lavoratrici madri', () => {
     expect(
       bonusMamme(calc.calcolaStipendioNetto({ ...input, premioRisultato: { importo: 500 } })),
     ).toBeUndefined();
+  });
+
+  it.each([
+    ['cedolareSecca', 720],
+    ['regimeForfettario', undefined],
+    ['mance', undefined],
+  ] as const)('verifica la soglia del Bonus mamme con il reddito %s', (tipo, importo) => {
+    const result = calc.calcolaStipendioNetto({
+      ...baseInput,
+      ral: 44_000,
+      lavoratriceMadre: dueFigli,
+      redditiSostitutivi: { [tipo]: 100 },
+    });
+
+    expect(bonusMamme(result)?.importo).toBe(importo);
   });
 
   it('esclude dalla soglia le somme esenti, come i buoni pasto', () => {
@@ -3674,7 +3789,7 @@ describe('Addizionali', () => {
       const senzaRedditiSostitutivi = calc.calcolaStipendioNetto(input);
       const result = calc.calcolaStipendioNetto({
         ...input,
-        altriRedditiSogliaAddizionale: redditiSostitutivi,
+        redditiSostitutivi: { cedolareSecca: redditiSostitutivi },
       });
       expect(result.addizionali.addizionaleRegionale).toBeCloseTo(attesa, 4);
       expect(result.irpef.imponibileIrpef).toBe(80_000);
@@ -5222,7 +5337,10 @@ describe('Limiti alle detrazioni per oneri', () => {
 
   it('usa i redditi a imposta sostitutiva ai fini del massimale anche fuori dalle regioni agevolate', () => {
     const input = conReddito(74_000);
-    const result = calc.calcolaStipendioNetto({ ...input, altriRedditiSogliaAddizionale: 2_000 });
+    const result = calc.calcolaStipendioNetto({
+      ...input,
+      redditiSostitutivi: { cedolareSecca: 1_000, regimeForfettario: 500, mance: 500 },
+    });
 
     expect(result.irpef.imponibileIrpef).toBe(74_000);
     expect(result.riepilogoDetrazioni.oneri?.massimale?.spesa).toBe(7_000);
