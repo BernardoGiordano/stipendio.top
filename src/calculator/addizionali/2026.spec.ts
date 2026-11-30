@@ -103,6 +103,38 @@ describe('calcolaAddizionali', () => {
   });
 });
 
+describe('Aliquote 2026 di Puglia, Molise ed Emilia-Romagna', () => {
+  it.each([
+    ['PU', 864],
+    ['MO', 1_030],
+    ['ER', 784],
+  ])('%s: addizionale su 40.000 euro senza agevolazioni', (regione, attesa) => {
+    const result = calcolaAddizionali({ ...baseInput, regione, comune: 'DEFAULT' });
+    expect(result.addizionaleRegionale).toBeCloseTo(attesa, 6);
+    expect(result.aliquotaRegionale).toBeCloseTo(attesa / 40_000, 10);
+  });
+
+  it.each([
+    ['PU', 15_000, 199.5, 0.0133, 0.0213],
+    ['PU', 28_000, 476.4, 0.0213, 0.0323],
+    ['PU', 50_000, 1_187, 0.0323, 0.0333],
+    ['MO', 15_000, 304.5, 0.0203, 0.0223],
+    ['MO', 28_000, 594.4, 0.0223, 0.0363],
+    ['MO', 50_000, 1_393, 0.0363, 0.0363],
+    ['ER', 15_000, 199.5, 0.0133, 0.0193],
+    ['ER', 28_000, 450.4, 0.0193, 0.0278],
+    ['ER', 50_000, 1_062, 0.0278, 0.0333],
+  ])('%s: addizionale al confine di %d euro', (regione, limite, attesa, prima, dopo) => {
+    const regionale = (redditoComplessivo: number) =>
+      calcolaAddizionali({ ...baseInput, regione, comune: 'DEFAULT', redditoComplessivo })
+        .addizionaleRegionale;
+
+    expect(regionale(limite - 0.01)).toBeCloseTo(attesa - 0.01 * prima, 6);
+    expect(regionale(limite)).toBeCloseTo(attesa, 6);
+    expect(regionale(limite + 0.01)).toBeCloseTo(attesa + 0.01 * dopo, 6);
+  });
+});
+
 describe('Agevolazioni regionali per figli e disabili', () => {
   const figlio = (eta: number, extra: Partial<FiglioACarico> = {}): FiglioACarico => ({
     eta,
@@ -248,8 +280,8 @@ describe('Agevolazioni regionali per figli e disabili', () => {
 
   describe('Puglia: 20 euro a figlio con più di tre figli, +375 euro a figlio disabile', () => {
     const puglia = { regione: 'PU', redditoComplessivo: 40_000 };
-    // 15.000 × 1,33% + 13.000 × 1,43% + 12.000 × 1,63%
-    const lorda = 199.5 + 185.9 + 195.6;
+    // 15.000 × 1,33% + 13.000 × 2,13% + 12.000 × 3,23%
+    const lorda = 199.5 + 276.9 + 387.6;
     // (95.000 + 3 × 15.000 − 40.000) / 140.000
     const quoziente = 100_000 / 140_000;
 

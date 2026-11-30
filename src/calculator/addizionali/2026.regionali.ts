@@ -24,6 +24,8 @@ export const REGIONE_LABELS: Record<string, string> = {
   VE: 'Veneto',
 };
 
+// Fonte delle aliquote: elenco MEF 2026, ultimo aggiornamento 19/06/2026.
+// https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/download/tabella.htm
 export const ADDIZIONALI_REGIONALI: Record<string, AddizionaleRegionale> = {
   AB: {
     scaglioni: [
@@ -54,10 +56,11 @@ export const ADDIZIONALI_REGIONALI: Record<string, AddizionaleRegionale> = {
     redditiSostitutiviInSoglia: true,
   },
   ER: {
+    // Pubblicazione MEF n. 2170 del 19/01/2026 (L.R. 9/2025).
     scaglioni: [
       { limite: 15_000, aliquota: 0.0133 },
       { limite: 28_000, aliquota: 0.0193 },
-      { limite: 50_000, aliquota: 0.0293 },
+      { limite: 50_000, aliquota: 0.0278 },
       { limite: Infinity, aliquota: 0.0333 },
     ],
   },
@@ -103,11 +106,12 @@ export const ADDIZIONALI_REGIONALI: Record<string, AddizionaleRegionale> = {
     redditiSostitutiviInSoglia: true,
   },
   MO: {
+    // Pubblicazione MEF n. 2227 del 19/06/2026, in sostituzione della n. 2186.
     scaglioni: [
-      { limite: 15_000, aliquota: 0.0173 },
-      { limite: 28_000, aliquota: 0.0193 },
-      { limite: 50_000, aliquota: 0.0333 },
-      { limite: Infinity, aliquota: 0.0333 },
+      { limite: 15_000, aliquota: 0.0203 },
+      { limite: 28_000, aliquota: 0.0223 },
+      { limite: 50_000, aliquota: 0.0363 },
+      { limite: Infinity, aliquota: 0.0363 },
     ],
   },
   PI: {
@@ -127,11 +131,12 @@ export const ADDIZIONALI_REGIONALI: Record<string, AddizionaleRegionale> = {
     ],
   },
   PU: {
+    // Pubblicazione MEF n. 2207 del 29/05/2026, in sostituzione della n. 2178.
     scaglioni: [
       { limite: 15_000, aliquota: 0.0133 },
-      { limite: 28_000, aliquota: 0.0143 },
-      { limite: 50_000, aliquota: 0.0163 },
-      { limite: Infinity, aliquota: 0.0185 },
+      { limite: 28_000, aliquota: 0.0213 },
+      { limite: 50_000, aliquota: 0.0323 },
+      { limite: Infinity, aliquota: 0.0333 },
     ],
     // L.R. 29 dicembre 2015, n. 40, art. 3: con più di tre figli a carico, 20 euro per ciascun figlio
     // a partire dal primo, aumentati di 375 euro per ogni figlio disabile. Maggiorazione delle

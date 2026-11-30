@@ -305,7 +305,7 @@ Le addizionali regionale e comunale sono dovute solo se l'IRPEF annuale, al nett
 
 ##### Addizionale Regionale
 
-Calcolata sull'imponibile IRPEF con aliquote variabili per regione.
+Calcolata sull'imponibile IRPEF con aliquote ordinarie variabili per regione. [Elenco MEF 2026, aggiornato il 19/06/2026](https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/download/tabella.htm)
 
 | Regione        | Aliquota Min | Aliquota Max |
 | -------------- | ------------ | ------------ |
@@ -313,9 +313,11 @@ Calcolata sull'imponibile IRPEF con aliquote variabili per regione.
 | Lazio          | 1,73%        | 3,33%        |
 | Campania       | 1,73%        | 3,33%        |
 | Piemonte       | 1,62%        | 3,33%        |
-| Veneto         | 1,23%        | 2,23%        |
-| Emilia-Romagna | 1,33%        | 2,23%        |
-| Toscana        | 1,42%        | 2,33%        |
+| Veneto         | 1,23%        | 1,23%        |
+| Emilia-Romagna | 1,33%        | 3,33%        |
+| Molise         | 2,03%        | 3,63%        |
+| Puglia         | 1,33%        | 3,33%        |
+| Toscana        | 1,42%        | 3,33%        |
 
 Agevolazioni regionali applicate:
 
