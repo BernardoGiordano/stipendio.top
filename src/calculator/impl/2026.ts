@@ -1371,6 +1371,8 @@ interface ContestoImposte {
   imponibileSostitutivaRetribuzione: number;
   contribuenteDisabile: boolean;
   altroFamiliareDisabileACarico: InputCalcoloStipendio['altroFamiliareDisabileACarico'];
+  /** Nessun reddito oltre a lavoro dipendente, assimilati e pensione */
+  soloRedditiDiLavoro: boolean;
 }
 
 interface RisultatoImposte {
@@ -1409,6 +1411,7 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     imponibileSostitutivaRetribuzione,
     contribuenteDisabile,
     altroFamiliareDisabileACarico,
+    soloRedditiDiLavoro,
   } = ctx;
 
   // 7b. AGEVOLAZIONE PER IL RIENTRO IN ITALIA
@@ -1535,6 +1538,7 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     figliACarico,
     altriRedditiSogliaAddizionale: redditiSostitutiviDiRiferimento,
     irpefDovuta: irpefFinale > 0,
+    soloRedditiDiLavoro,
     contribuenteDisabile,
     coniugeACarico,
     altroFamiliareDisabileACarico,
@@ -1937,6 +1941,14 @@ export class Calculator2026 implements StipendioCalculator {
       manceSostitutive +
       importoPositivo(input.altriRedditiSogliaAddizionale);
 
+    // Altri rapporti, borsa e mance restano redditi di lavoro. Il campo precedente per i redditi
+    // a sostitutiva non distingue le mance, quindi esclude le esenzioni riservate.
+    const soloRedditiDiLavoro =
+      importoPositivo(altriRedditi) === 0 &&
+      importoPositivo(input.redditiSostitutivi?.cedolareSecca) === 0 &&
+      redditoForfettario === 0 &&
+      importoPositivo(input.altriRedditiSogliaAddizionale) === 0;
+
     // La soglia del Bonus mamme somma i redditi da lavoro, compresi quelli a sostitutiva
     // (circ. INPS 106/2026, § 2).
     const redditoLavoroBonusMamme =
@@ -1976,6 +1988,7 @@ export class Calculator2026 implements StipendioCalculator {
       imponibileSostitutivaRetribuzione,
       contribuenteDisabile,
       altroFamiliareDisabileACarico,
+      soloRedditiDiLavoro,
     };
     const imposte = calcolaImposte(contestoImposte);
     const {

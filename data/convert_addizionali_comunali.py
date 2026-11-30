@@ -8,9 +8,11 @@ matching the `AddizionaleComunale` type, keyed by CODICE_CATASTALE.
 Output format (TypeScript):
   { n: string; p: string; r: string; a: number; e?: number }
   | { n: string; p: string; r: string; s: Array<{ l: number; a: number }>; e?: number }
-  Either entry can also have esenzioniFigli, with a minimum child count,
-  an income limit and an increase per additional dependent child, or
-  esenzioneSotto for a strictly lower income limit.
+  Either entry can also have:
+    es   general income limit, excluding the limit itself
+    el   income limit that applies only when all income comes from employment,
+         assimilated income or pensions (els excludes the limit itself)
+    ef   Array<{ m: minimum children, l: income limit, i: increase per extra child }>
 
 Usage:
   # Generate a new .ts from a CSV:
@@ -204,10 +206,28 @@ GENERAL_EXEMPTION = re.compile(
 DEPENDENT_CHILD_EXEMPTION = re.compile(
     r"esenzione per (?:per )?(?:(?:le )?famiglie|nuclei familiari) "
     r"con reddito complessivo imponibile non superiore ad? "
-    rf"({AMOUNT_PATTERN}),? ed aventi fiscalmente a carico (tre(?: o più)?|quattro) figli,? "
+    rf"({AMOUNT_PATTERN}),? ed aventi fiscalmente a carico (tre(?: o più)?|3|quattro|4) figli,? "
     rf"con (?:l')?innalzamento di ({AMOUNT_PATTERN}) per ogni figlio a carico "
     r"(oltre il terzo|oltre il quarto|a partire dal quarto)"
-    r"(?: \(art\. 3 c\. 1 reg\.\))?"
+    r"(?: a partire dall['’]anno \d{4})?"
+    r"(?: \(art\.[^()]*\))?"
+)
+
+# Exemptions for taxpayers whose income comes only from employment, assimilated income or
+# pensions. Lines for other categories or with further requirements stay unhandled.
+EMPLOYMENT_INCOME = re.compile(r"lavoro dipendente|lavoratori dipendenti")
+ASSIMILATED_INCOME = re.compile(r"assimilat[oi] (?:al|a|a quell[oi] di) lavoro dipendente")
+EMPLOYMENT_REQUIREMENTS = re.compile(
+    r"figli|famigli|nucle|isee|handicap|disabil|invalid|ultrasessant|anzian|giovan|studen"
+    r"|\bet[aà]\b|residen|stagional|apprendist|tempo determinato|disoccupazion"
+    r"|cassa.integrazione|mobilit"
+    r"|intero anno|partita iva|divers[oi] da|altri redditi|restanti"
+)
+EMPLOYMENT_LIMIT = re.compile(
+    r"\b(non superior[ei]|inferior[ei] o ugual[ei]|pari o inferior[ei]|inferior[ei]"
+    r"|fino|sino|pari|soglia di esenzione)"
+    r"(?: ad?| alla soglia di)?(?: complessiv[io])?[\s.:]*"
+    rf"({AMOUNT_PATTERN})"
 )
 
 
@@ -216,20 +236,37 @@ def normalize_exemption(fascia: str) -> str:
     return " ".join(text.split()).rstrip(".")
 
 
+def parse_employment_exemption(text: str) -> tuple[str, float] | None:
+    """Return the key and limit of an exemption reserved to employment and pension income.
+
+    The text must name employment income itself, not only income assimilated to it,
+    carry no other requirement, and state a single limit of at least 1.000 euro.
+    Smaller amounts are side limits, such as 185,92 euro of land income.
+    """
+    if not EMPLOYMENT_INCOME.search(ASSIMILATED_INCOME.sub("", text)):
+        return None
+    if EMPLOYMENT_REQUIREMENTS.search(text):
+        return None
+    limits = set()
+    for comparator, raw_amount in EMPLOYMENT_LIMIT.findall(text):
+        amount = parse_amount(raw_amount)
+        if amount < 1_000:
+            continue
+        strict = comparator.startswith("inferior") and "ugual" not in comparator
+        limits.add(("els" if strict else "el", amount))
+    return limits.pop() if len(limits) == 1 else None
+
+
 def parse_child_exemption(text: str) -> dict | None:
     match = DEPENDENT_CHILD_EXEMPTION.fullmatch(text)
     if not match:
         return None
     limite, figli, incremento, progressione = match.groups()
-    minimo = 4 if figli == "quattro" else 3
+    minimo = 4 if figli in {"quattro", "4"} else 3
     minimo_progressione = 4 if progressione == "oltre il quarto" else 3
     if minimo != minimo_progressione:
         return None
-    return {
-        "minimoFigli": minimo,
-        "limiteReddito": parse_amount(limite),
-        "incrementoPerFiglio": parse_amount(incremento),
-    }
+    return {"m": minimo, "l": parse_amount(limite), "i": parse_amount(incremento)}
 
 
 def is_bracket_fascia(fascia: str) -> bool:
@@ -301,12 +338,19 @@ def parse_row(row: dict) -> tuple[str, dict] | None:
                 comparator, raw_amount = general.groups()
                 amount = parse_amount(raw_amount)
                 if amount > 0:
-                    key = "esenzioneSotto" if comparator in {"inferiore", "inferiori"} else "e"
+                    key = "es" if comparator in {"inferiore", "inferiori"} else "e"
                     result[key] = max(result.get(key, 0), amount)
                 continue
             child_exemption = parse_child_exemption(text)
             if child_exemption:
-                result.setdefault("esenzioniFigli", []).append(child_exemption)
+                result.setdefault("ef", []).append(child_exemption)
+                continue
+            employment = parse_employment_exemption(text)
+            if employment:
+                # Several employment limits differ only in conditions the calculator cannot
+                # check, such as the pension share, so the lowest one is safe.
+                key, amount = employment
+                result[key] = min(result.get(key, amount), amount)
             else:
                 print(f"Warning: {codice} unhandled exemption: {fascia}", file=sys.stderr)
         elif rate is not None and rate > 0:
@@ -418,16 +462,16 @@ def entry_to_ts(entry: dict) -> str:
     else:
         parts.append(f"a: {format_ts_number(entry['a'])}")
 
-    for key in ("e", "esenzioneSotto"):
+    for key in ("e", "es", "el", "els"):
         if key in entry:
             parts.append(f"{key}: {format_ts_number(entry[key])}")
 
-    if "esenzioniFigli" in entry:
+    if "ef" in entry:
         rules = [
             "{ " + ", ".join(f"{key}: {format_ts_number(value)}" for key, value in rule.items()) + " }"
-            for rule in entry["esenzioniFigli"]
+            for rule in entry["ef"]
         ]
-        parts.append(f"esenzioniFigli: [{', '.join(rules)}]")
+        parts.append(f"ef: [{', '.join(rules)}]")
 
     return "{ " + ", ".join(parts) + " }"
 

@@ -4242,6 +4242,32 @@ describe('Addizionali', () => {
     expect(quartoSenzaMesi.addizionali.addizionaleComunale).toBeCloseTo(imponibile * 0.004, 6);
   });
 
+  it('esenzione comunale per i soli redditi di lavoro a Castelfranco di Sotto', () => {
+    const input = { ...baseInput, regione: 'TO', comune: 'C113', ral: 11_500 / 0.9081 };
+    const soloLavoro = calc.calcolaStipendioNetto(input);
+    const conAltroRapporto = calc.calcolaStipendioNetto({
+      ...input,
+      altriRapporti: { redditoImponibile: 100 },
+    });
+    const conAltriRedditi = calc.calcolaStipendioNetto({ ...input, altriRedditi: 100 });
+    const conCedolare = calc.calcolaStipendioNetto({
+      ...input,
+      redditiSostitutivi: { cedolareSecca: 100 },
+    });
+
+    expect(soloLavoro.irpefFinale).toBeGreaterThan(0);
+    expect(soloLavoro.addizionali.esenzioneComunaleApplicata).toBe(true);
+    expect(conAltroRapporto.addizionali.esenzioneComunaleApplicata).toBe(true);
+    expect(conAltriRedditi.addizionali.addizionaleComunale).toBeCloseTo(
+      conAltriRedditi.irpef.imponibileIrpef * 0.008,
+      6,
+    );
+    expect(conCedolare.addizionali.addizionaleComunale).toBeCloseTo(
+      conCedolare.irpef.imponibileIrpef * 0.008,
+      6,
+    );
+  });
+
   it('comune sconosciuto: fallback a aliquota default 0.8%', () => {
     const result = calc.calcolaStipendioNetto({
       ...baseInput,

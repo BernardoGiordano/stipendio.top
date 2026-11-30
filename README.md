@@ -341,7 +341,13 @@ Le detrazioni per figli sono proporzionate alla percentuale e ai mesi di carico.
 ##### Addizionale Comunale
 
 - **Range:** 0% − 0,8%
-- **Esenzioni:** variabili per comune (es. Roma: esenzione ≤€14.000)
+- **Esenzioni:** variabili per comune (es. Roma: esenzione ≤€14.000). Il calcolatore applica tre tipi di soglia:
+  - generale, per qualsiasi reddito;
+  - riservata ai redditi di lavoro dipendente, assimilati e pensione. Vale se non indichi altri redditi, cedolare secca o reddito forfettario. I redditi di altri rapporti di lavoro non la escludono;
+  - per le famiglie con un numero minimo di figli a carico, con l'aumento previsto per ogni figlio in più.
+
+  Le esenzioni con altri requisiti, come età, ISEE, disabilità o cassa integrazione, non sono applicate. L'importatore dei dati MEF le segnala.
+
 - **Trattenuta:** Acconto 30% (9 rate mar-nov) + Saldo 70% (11 rate gen-nov anno successivo)
 
 ---

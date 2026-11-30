@@ -17,11 +17,15 @@ export type AddizionaleComunale = {
   p: string; // provincia
   r: string; // regione
   e?: number; // soglia di esenzione generale
-  esenzioneSotto?: number; // soglia di esenzione generale, esclusa la soglia stessa
-  esenzioniFigli?: Array<{
-    minimoFigli: number;
-    limiteReddito: number;
-    incrementoPerFiglio: number; // per ogni figlio a carico oltre il minimo
+  es?: number; // soglia di esenzione generale, esclusa la soglia stessa
+  // Soglie riservate a chi ha solo redditi di lavoro dipendente, assimilati o pensione
+  el?: number;
+  els?: number; // esclusa la soglia stessa
+  // Esenzioni per famiglie con figli a carico
+  ef?: Array<{
+    m: number; // minimo di figli
+    l: number; // limite di reddito con il minimo di figli
+    i: number; // incremento del limite per ogni figlio oltre il minimo
   }>;
 } & (
   | {
@@ -94,6 +98,8 @@ export interface InputAddizionali {
   altriRedditiSogliaAddizionale: number;
   /** Le addizionali sono dovute solo se risulta dovuta l'IRPEF */
   irpefDovuta: boolean;
+  /** Redditi solo di lavoro dipendente, assimilati o pensione, per le esenzioni comunali riservate */
+  soloRedditiDiLavoro?: boolean;
   /** Contribuente con disabilità (art. 3, L. 104/1992), per l'aliquota agevolata del Veneto */
   contribuenteDisabile?: boolean;
   /** Coniuge entro il limite di reddito dell'art. 12, comma 2, TUIR */
@@ -312,6 +318,7 @@ function calcolaAddizionaleComunale({
   redditoComplessivo: imponibile,
   comune,
   figliACarico,
+  soloRedditiDiLavoro = false,
 }: InputAddizionali): { addizionale: number; aliquota: number; esenzioneApplicata: boolean } {
   const config = ADDIZIONALI_COMUNALI[comune.toUpperCase()];
 
@@ -321,19 +328,24 @@ function calcolaAddizionaleComunale({
   }
 
   let sogliaEsenzione = config.e;
-  if (config.esenzioniFigli) {
+  if (config.ef) {
     const numeroFigli = figliACarico.filter((figlio) => (figlio.mesiCarico ?? 12) > 0).length;
-    for (const { minimoFigli, limiteReddito, incrementoPerFiglio } of config.esenzioniFigli) {
+    for (const { m: minimoFigli, l: limiteReddito, i: incremento } of config.ef) {
       if (numeroFigli >= minimoFigli) {
-        const sogliaFigli = limiteReddito + incrementoPerFiglio * (numeroFigli - minimoFigli);
+        const sogliaFigli = limiteReddito + incremento * (numeroFigli - minimoFigli);
         sogliaEsenzione = Math.max(sogliaEsenzione ?? 0, sogliaFigli);
       }
     }
   }
 
+  if (soloRedditiDiLavoro && config.el !== undefined) {
+    sogliaEsenzione = Math.max(sogliaEsenzione ?? 0, config.el);
+  }
+  const sogliaSotto = Math.max(config.es ?? 0, (soloRedditiDiLavoro && config.els) || 0);
+
   if (
     (sogliaEsenzione !== undefined && imponibile <= sogliaEsenzione) ||
-    (config.esenzioneSotto !== undefined && imponibile < config.esenzioneSotto)
+    imponibile < sogliaSotto
   ) {
     const aliquotaDefault = 'a' in config ? config.a : config.s[0].a;
     return { addizionale: 0, aliquota: aliquotaDefault, esenzioneApplicata: true };

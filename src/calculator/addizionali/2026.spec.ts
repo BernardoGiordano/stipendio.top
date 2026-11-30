@@ -92,6 +92,9 @@ describe('calcolaAddizionali', () => {
     ['B073', 40_000, 4, 0],
     ['B107', 50_000, 4, 0],
     ['F861', 50_000, 4, 0],
+    ['H608', 50_000, 3, 400],
+    ['H608', 50_000, 4, 0],
+    ['H608', 60_000, 5, 0],
   ])('%s: imponibile %d e %d figli a carico', (comune, redditoComplessivo, figli, attesa) => {
     const result = calcolaAddizionali({
       ...baseInput,
@@ -110,6 +113,35 @@ describe('calcolaAddizionali', () => {
     const sullaSoglia = calcolaAddizionali({ ...input, redditoComplessivo: 11_000 });
     expect(sottoSoglia.esenzioneComunaleApplicata).toBe(true);
     expect(sullaSoglia.addizionaleComunale).toBeCloseTo(88, 6);
+    expect(sullaSoglia.esenzioneComunaleApplicata).toBe(false);
+  });
+
+  it.each([
+    { redditoComplessivo: 10_000, soloRedditiDiLavoro: false, attesa: 0 },
+    { redditoComplessivo: 12_000, soloRedditiDiLavoro: true, attesa: 0 },
+    { redditoComplessivo: 12_000, soloRedditiDiLavoro: false, attesa: 96 },
+    { redditoComplessivo: 12_000.01, soloRedditiDiLavoro: true, attesa: 96.00008 },
+  ])(
+    'Castelfranco di Sotto (C113): $redditoComplessivo euro, solo redditi di lavoro $soloRedditiDiLavoro',
+    ({ redditoComplessivo, soloRedditiDiLavoro, attesa }) => {
+      const result = calcolaAddizionali({
+        ...baseInput,
+        regione: 'TO',
+        comune: 'C113',
+        redditoComplessivo,
+        soloRedditiDiLavoro,
+      });
+      expect(result.addizionaleComunale).toBeCloseTo(attesa, 6);
+      expect(result.esenzioneComunaleApplicata).toBe(attesa === 0);
+    },
+  );
+
+  it('Terricciola (L138): la soglia per i redditi di lavoro esclude il limite stesso', () => {
+    const input = { ...baseInput, regione: 'TO', comune: 'L138', soloRedditiDiLavoro: true };
+    const sottoSoglia = calcolaAddizionali({ ...input, redditoComplessivo: 9_999.99 });
+    const sullaSoglia = calcolaAddizionali({ ...input, redditoComplessivo: 10_000 });
+    expect(sottoSoglia.esenzioneComunaleApplicata).toBe(true);
+    expect(sullaSoglia.addizionaleComunale).toBeCloseTo(65, 6);
     expect(sullaSoglia.esenzioneComunaleApplicata).toBe(false);
   });
 
