@@ -65,7 +65,7 @@ STIPENDIO NETTO = Imponibile − Contributi INPS − IRPEF Finale − Imposta So
 
 Dove:
 
-- `IMPONIBILE = RAL + Fringe Benefit Tassabili + Rimborsi Tassati + Benefit Eccedenti + Rimborso Affitto Neoassunti + Premio di Risultato in denaro`
+- `IMPONIBILE = RAL + Retribuzione Variabile + Fringe Benefit Tassabili + Rimborsi Tassati + Benefit Eccedenti + Rimborso Affitto Neoassunti + Premio di Risultato in denaro`
 - `IMPONIBILE IRPEF = IMPONIBILE − Contributi INPS − Contributi obbligatori per qualifica − Rimborso Affitto Neoassunti Esente − Quota premio a imposta sostitutiva`
 - `IRPEF NETTA = IRPEF Lorda − Detrazioni Lavoro − Detrazioni Familiari − Altre Detrazioni`
 - `IRPEF FINALE = MAX(0, IRPEF Netta − Detrazione Cuneo Fiscale)`
@@ -77,10 +77,10 @@ Il **Totale percepito** include anche le componenti esenti:
 TOTALE PERCEPITO = Stipendio Netto + Fringe Benefit Esenti + Rimborsi Esenti + Welfare Esente + Rimborso Affitto Neoassunti Esente + Premio convertito in Welfare + Bonus mamme INPS
 ```
 
-Il **Netto mensile** è quello della mensilità ordinaria, non la media sulle mensilità: con tredicesima e quattordicesima il mese ordinario è più alto della media e la mensilità aggiuntiva più bassa, perché detrazioni, bonus e addizionali competono alle sole dodici mensilità ordinarie (vedi [sezione 16](#16-mensilità-ordinaria-tredicesima-e-quattordicesima)).
+Il **Netto mensile** è quello della mensilità ordinaria, stimato sulla retribuzione fissa. Le detrazioni, i bonus e le addizionali sono ripartiti sulle dodici mensilità ordinarie. [Calcolo delle mensilità](#16-mensilità-ordinaria-tredicesima-e-quattordicesima)
 
 ```
-NETTO ANNUO = 12 × Netto Mensilità Ordinaria + (Mensilità − 12) × Netto Mensilità Aggiuntiva
+NETTO ANNUO = 12 × Netto Mensilità Ordinaria + (Mensilità − 12) × Netto Mensilità Aggiuntiva + Effetto Netto della Retribuzione Variabile
 ```
 
 ---
@@ -124,7 +124,7 @@ Totale Contributi = Contributi Base + Contributo Aggiuntivo − Esonero IVS Lavo
 ##### Agevolazioni per le lavoratrici madri
 
 - L'esonero IVS per almeno tre figli si applica dal 2024 al 2026 alle dipendenti a tempo indeterminato, incluse le apprendiste, fino al mese in cui il figlio più piccolo compie 18 anni. Riduce i contributi IVS fino a 250 euro al mese e aumenta l'imponibile IRPEF. Per la stima, ogni mensilità aggiuntiva condivide il tetto con una mensilità ordinaria distinta. Nei periodi parziali, il calcolo usa mesi interi e ripartisce proporzionalmente la quota delle mensilità aggiuntive. [Circolare INPS 27/2024](https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2024/01/Circolare_14458/Allegati/14718_Circolare-numero-27-del-31-01-2024.pdf)
-- Il Bonus mamme spetta con redditi da lavoro fino a 40.000 euro. Con due figli spetta fino al mese del decimo compleanno del più piccolo. Con almeno tre figli spetta fino al mese del diciottesimo compleanno del più piccolo, per i mesi senza contratto a tempo indeterminato. L'INPS eroga 40 euro per mese spettante nel 2025 e 60 nel 2026. Il bonus entra nel totale percepito come somma esente. Il percepito mensile ne mostra la media su 12 mesi. [Circolare INPS 139/2025](https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2025/10/Circolare_15059/Allegati/16384_Circolare-numero-139-del-28-10-2025.pdf) · [Circolare INPS 106/2026](https://www.inps.it/it/it/inps-comunica/atti/circolari-messaggi-e-normativa/dettaglio.circolari-e-messaggi.2026.10.circolare-numero-106-del-16-10-2026_16394.html)
+- Il Bonus mamme spetta se la somma dei redditi da lavoro rilevanti ai fini delle imposte non supera 40.000 euro. Il calcolatore somma il reddito di lavoro dipendente al netto dei contributi, il premio di risultato a imposta sostitutiva e gli altri redditi da lavoro indicati. Le somme esenti, come buoni pasto, fringe benefit e welfare, non contano. Con due figli spetta fino al mese del decimo compleanno del più piccolo. Con almeno tre figli spetta fino al mese del diciottesimo compleanno del più piccolo, per i mesi senza contratto a tempo indeterminato. L'INPS eroga 40 euro per mese spettante nel 2025 e 60 nel 2026. Il bonus entra nel totale percepito come somma esente. Il percepito mensile ne mostra la media su 12 mesi. [Circolare INPS 139/2025](https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2025/10/Circolare_15059/Allegati/16384_Circolare-numero-139-del-28-10-2025.pdf) · [Circolare INPS 106/2026](https://www.inps.it/it/it/inps-comunica/atti/circolari-messaggi-e-normativa/dettaglio.circolari-e-messaggi.2026.10.circolare-numero-106-del-16-10-2026_16394.html)
 
 ---
 
@@ -187,19 +187,16 @@ Se RC > €50.000:
 
 ###### Figli a Carico (dal 2025)
 
-Spetta solo per figli dai 21 ai 29 anni (compiuti) non disabili, oppure figli disabili di qualsiasi età.
+La detrazione spetta per i figli fiscalmente a carico dai 21 ai 29 anni. Dai 30 anni spetta in caso di disabilità accertata. [Art. 12, comma 1, lett. c, TUIR](https://www.normattiva.it/uri-res/N2Ls?urn:nir:presidente.repubblica:decreto:1986-12-22;917~art12!vig=2026-11-30)
 
 ```
-Detrazione per figlio = Importo Teorico × [(Coefficiente − RC) / Coefficiente]
-
-Importo Teorico = €950
-                + €400 se il figlio è disabile
-                + €200 per ciascun figlio, se i figli a carico sono più di tre
-
-Coefficiente = €95.000 + €15.000 × (N. figli a carico − 1)
+Detrazione annua per figlio = €950 × MAX(0, (Coefficiente − RC) / Coefficiente)
+Coefficiente = €95.000 + €15.000 × (N. figli con diritto alla detrazione − 1)
 ```
 
-Il coefficiente è lo stesso per tutti i figli. Nel numero di figli a carico rientrano anche quelli con meno di 21 anni, per i quali la detrazione non spetta ma che rilevano per il coefficiente e per la maggiorazione oltre tre figli (art. 12, c. 1, lett. c, TUIR; Circ. AdE 4/E/2022, par. 1.1).
+Il coefficiente è comune a tutti i figli che soddisfano i requisiti per almeno un mese nell'anno, a prescindere dalla quota di detrazione attribuita al genitore. Con un figlio a carico di 25 anni e uno di 18 anni, il coefficiente è €95.000. [Istruzioni di liquidazione del 730/2026, § 19.7.1](https://www.agenziaentrate.gov.it/portale/documents/20143/9772565/Allegato+C+-+Circolare+di+liquidazione+mod+730+2026_agg_12_05_2026.pdf/bae8856c-0022-a0d9-5acc-2f894029e56d?t=1778603298571#page=333)
+
+Dal 1° marzo 2022 il D.Lgs. 230/2021 ha soppresso la maggiorazione di €200 per ciascun figlio in presenza di più di tre figli a carico e quella di €400 per i figli con disabilità. I figli sotto i 21 anni possono essere fiscalmente a carico ai fini di altre agevolazioni. [D.Lgs. 230/2021, art. 10](https://www.gazzettaufficiale.it/eli/id/2021/12/30/21G00252/sg) · [Circolare AdE 4/E/2022, § 1.4](https://www.difesa.it/assets/allegati/29488/ade_circolare_n.4_del_18_febbraio_2022_tassazione_irpef.pdf#page=23)
 
 ###### Ascendenti a Carico (conviventi)
 
@@ -222,6 +219,16 @@ Detrazione Effettiva = Detrazione × (Mesi a Carico / 12)
 | Coniuge / Altri | €2.840,51      |
 | Figli ≤ 24 anni | €4.000,00      |
 | Figli > 24 anni | €2.840,51      |
+
+##### 3.3 Detrazioni per oneri (artt. 15 e 16-ter TUIR)
+
+In **Altri redditi e detrazioni**, aggiungi le spese per categoria. Inserisci la spesa o la rata annua ammissibile dopo le franchigie e i limiti specifici della singola agevolazione. Per le detrazioni escluse da tutte le riduzioni, come quelle per spese sanitarie, o per gli importi già calcolati, inserisci direttamente la detrazione dall’IRPEF.
+
+1. Dal 2025, oltre €75.000 di reddito di riferimento, il massimale di spesa è pari a €14.000 fino a €100.000 di reddito e a €8.000 oltre, moltiplicati per il coefficiente familiare. Il coefficiente è 0,50 senza figli, 0,70 con uno, 0,85 con due e 1 con almeno tre figli o almeno un figlio con disabilità. Contano i figli fiscalmente a carico di ogni età, anche per parte dell’anno. Nel massimale il calcolatore dà precedenza alle aliquote di detrazione più alte, come nella precompilata. [Agenzia delle Entrate, circolare 6/E](https://def.finanze.it/DocTribFrontend/getContent.do?id=%7B78575186-A645-49A5-BB54-4A0B6C37416A%7D) · [Riordino nella precompilata](https://infoprecompilata.agenziaentrate.gov.it/portale/riordino-detrazioni3)
+2. Oltre €120.000, le detrazioni soggette all’art. 15, comma 3-bis, si riducono in proporzione a `(240.000 − reddito) / 120.000` e si azzerano da €240.000. Gli interessi ammissibili sui mutui conservano la detrazione dopo l’eventuale massimale di spesa. [Agenzia delle Entrate, circolare 6/E](https://def.finanze.it/DocTribFrontend/getContent.do?id=%7B78575186-A645-49A5-BB54-4A0B6C37416A%7D)
+3. Dal 2026, oltre €200.000, si sottraggono fino a €440 dal totale delle detrazioni residue per oneri al 19% (escluse le spese sanitarie), donazioni ai partiti politici e premi assicurativi per rischio calamità associati alla cessione del Superbonus. [Legge 199/2025, art. 1, comma 4](https://www.normattiva.it/atto/caricaDettaglioAtto?atto.codiceRedazionale=25G00212&atto.dataPubblicazioneGazzetta=2025-12-30)
+
+Nel dettaglio IRPEF sono riportati il massimale di spesa e le riduzioni delle detrazioni. I valori già presenti nei link condivisi e nei salvataggi rimangono detrazioni già calcolate.
 
 ---
 
@@ -690,7 +697,7 @@ Il costo aziendale rappresenta la spesa complessiva che l'azienda sostiene per u
 ##### Formula
 
 ```
-COSTO AZIENDALE = RAL + Contributi INPS Datore − Esonero Contributivo
+COSTO AZIENDALE = RAL + Retribuzione Variabile + Contributi INPS Datore − Esonero Contributivo
                 + Addizionale NASpI (tempo determinato)
                 + Contributo di Solidarietà + Premio INAIL
                 + TFR (al netto dello 0,50% IVS)
@@ -758,7 +765,7 @@ Non si applica ai contributi del lavoratore, al TFR conferito al fondo pensione 
 ##### TFR (Trattamento di Fine Rapporto)
 
 ```
-TFR Annuo = (RAL + Indennità Trasfertista) / 13,5 − 0,50% × MIN(Imponibile, Massimale)
+TFR Annuo = (RAL + Indennità Trasfertista + Quota Variabile Utile al TFR) / 13,5 − 0,50% × MIN(Imponibile, Massimale)
 ```
 
 Il TFR è un accantonamento obbligatorio a carico del datore (Art. 2120 c.c.), indipendentemente da dove viene destinato (azienda, INPS o fondo pensione). La quota annua si riduce del contributo aggiuntivo IVS dello 0,50% (art. 3, c. 15-16, L. 297/1982): il datore lo versa all'INPS insieme agli altri contributi, già compreso nel 23,81% IVS, e lo recupera sul TFR. Contare il TFR pieno conterebbe due volte lo 0,50%.
@@ -979,7 +986,9 @@ Il netto annuo non si distribuisce in parti uguali tra le mensilità. In busta p
 - le **addizionali** regionale e comunale sono trattenute a rate sulle mensilità ordinarie (dell'anno successivo, per il saldo);
 - **tredicesima e quattordicesima** subiscono contributi e IRPEF, ma senza detrazioni, addizionali né bonus. L'IRPEF è calcolata applicando gli scaglioni mensili (scaglioni annui / 12) all'imponibile della sola mensilità aggiuntiva.
 
-Il mese ordinario reale è quindi più alto della media `Netto Annuo / Mensilità` e la tredicesima più bassa. Il calcolatore mostra entrambi i valori: il **Netto mensile** è quello della mensilità ordinaria, accanto compare il netto della tredicesima (o di tredicesima e quattordicesima).
+Il calcolatore mostra il **Netto mensile** della mensilità ordinaria e il netto di ogni mensilità aggiuntiva. Inserisci gli straordinari, i bonus non agevolati e le una tantum come **Retribuzione variabile** lorda annua, oltre alla RAL. L'importo entra negli imponibili INPS e IRPEF e nel costo aziendale. Per il TFR, indica la quota utile prevista dalle regole del tuo CCNL. La quota è inizialmente pari a zero. [Art. 2120 c.c.](https://www.normattiva.it/atto/caricaDettaglioAtto?atto.codiceRedazionale=082U0297&atto.dataPubblicazioneGazzetta=1982-05-31)
+
+Le mensilità ordinarie e aggiuntive sono stimate ricalcolando il netto con gli stessi dati e la retribuzione variabile a zero. Nel riepilogo, l’**effetto netto stimato della retribuzione variabile** è la differenza tra i due netti annui. La stima tiene conto anche dei cambiamenti di scaglioni e di eventuali soglie per detrazioni e bonus.
 
 ##### Mensilità aggiuntiva
 
@@ -997,7 +1006,7 @@ Il minimo sull'IRPEF riproduce il conguaglio di fine anno: quando le detrazioni 
 
 ##### Mensilità ordinaria
 
-Ogni voce annua è ripartita per differenza, così che `12 × ordinaria + aggiuntive = importo annuo` per ogni voce e per il netto:
+Ogni voce annua nello scenario con retribuzione variabile a zero è ripartita per differenza.
 
 ```
 Voce ordinaria = (Voce annua − Mensilità aggiuntive × Voce aggiuntiva) / 12
@@ -1192,7 +1201,7 @@ Con tassazione ordinaria gli stessi €2.724,30 avrebbero pagato IRPEF al 23%, a
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │  1. INPUT                                                       │
-│     RAL + Fringe Benefit + Rimborsi + Welfare + Premio          │
+│     RAL + Variabile + Fringe, Rimborsi, Welfare e Premio        │
 └─────────────────────────────────────────────────────────────────┘
                               │
                               ▼
@@ -1229,7 +1238,7 @@ Con tassazione ordinaria gli stessi €2.724,30 avrebbero pagato IRPEF al 23%, a
                               ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │  5. IMPONIBILE PREVIDENZIALE                                    │
-│     = RAL + Fringe Imponibili + Rimborsi Tassati + Eccedenze    │
+│     = RAL + Variabile + Fringe, Rimborsi ed Eccedenze tassati   │
 │       + Rimborso Affitto Neoassunti (per intero)                │
 │       + Premio in denaro (− €800 decontribuiti, lavoratore)     │
 └─────────────────────────────────────────────────────────────────┘
@@ -1335,6 +1344,7 @@ Con tassazione ordinaria gli stessi €2.724,30 avrebbero pagato IRPEF al 23%, a
                               ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │  13b. MENSILITÀ                                                 │
+│      Stima sullo scenario con il solo fisso                     │
 │      Tredicesima/quattordicesima: lordo, contributi, IRPEF      │
 │      sugli scaglioni mensili senza detrazioni, né addizionali   │
 │      né bonus. Ordinaria = (annuo − aggiuntive) / 12            │
@@ -1344,7 +1354,7 @@ Con tassazione ordinaria gli stessi €2.724,30 avrebbero pagato IRPEF al 23%, a
                               ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │  14. COSTO AZIENDALE                                            │
-│      = RAL + INPS Datore − Esonero + Addizionale NASpI          │
+│      = RAL + Variabile + INPS Datore − Esonero + NASpI          │
 │        + Solidarietà 10% + INAIL + TFR (− 0,50% IVS)            │
 │        + Fondi Contrattuali (datore) + Fondo Pensione (datore)  │
 │        + Fringe Benefit + Rimborsi Trasferta + Benefit Non Tass.│
