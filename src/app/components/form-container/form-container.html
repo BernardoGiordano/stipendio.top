@@ -151,17 +151,22 @@
           <input appControl type="checkbox" [formField]="form.iscrittoPost1996" />
         </app-check>
 
-        <app-check
-          label="Regime impatriati (rientro cervelli)"
-          info="D.Lgs. 209/2023, art. 5. Per lavoratori che trasferiscono la residenza fiscale in Italia. Il 50% del reddito da lavoro dipendente è esente IRPEF (60% con figli minorenni). Tetto: 600.000 euro. Non riduce i contributi INPS."
+        <app-field
+          label="Regime per il rientro in Italia"
+          info="Seleziona il regime che ti spetta per l'anno fiscale scelto. Per gli impatriati 2024+ l'esenzione è del 50% (60% con figli minorenni) su un massimo di 600.000 euro di reddito agevolabile. I regimi precedenti e quello per docenti e ricercatori si applicano all'intero reddito agevolabile."
+          class="mt-2.5"
         >
-          <input appControl type="checkbox" [formField]="form.regimeImpatriati" />
-        </app-check>
+          <select appControl [formField]="form.regimeImpatriati">
+            @for (regime of regimiImpatriati; track regime.value) {
+              <option [value]="regime.value">{{ regime.label }}</option>
+            }
+          </select>
+        </app-field>
 
-        @if (model.regimeImpatriati) {
+        @if (model.regimeImpatriati === 'nuovo') {
           <app-check
             label="Ho almeno un figlio minorenne residente in Italia"
-            info="Se hai almeno un figlio minorenne residente in Italia, l'esenzione sale dal 50% al 60% del reddito agevolabile."
+            info="L'esenzione sale al 60% se ti trasferisci con un figlio minore o se durante il regime nasce un figlio o adotti un minore. Il minore deve risiedere in Italia."
             class="ml-[26px]"
           >
             <input appControl type="checkbox" [formField]="form.regimeImpatriatiMinorenni" />

@@ -201,31 +201,29 @@
           }
         </app-ledger-card>
 
-        <!-- Regime impatriati -->
-        @if (r.regimeImpatriati) {
-          <app-ledger-card heading="Regime impatriati" [total]="r.regimeImpatriati.importoEsente">
+        <!-- Regime per il rientro in Italia -->
+        @if (r.regimeImpatriati; as regime) {
+          <app-ledger-card
+            [heading]="regimiImpatriati[regime.regime].label"
+            [total]="regime.importoEsente"
+          >
             <dl>
               <div
                 appLedgerRow
                 label="Esenzione applicata"
                 [value]="
-                  formatPercent(r.regimeImpatriati.percentualeEsenzione) +
-                  ' ' +
-                  (r.regimeImpatriati.haFigliMinorenni ? '(figli minorenni)' : '(standard)')
+                  formatPercent(regime.percentualeEsenzione, 0) +
+                  (regime.haFigliMinorenni ? ' (figli minorenni)' : '')
                 "
               ></div>
               <div
                 appLedgerRow
                 label="Reddito agevolabile"
-                [amount]="r.regimeImpatriati.redditoAgevolabile"
+                [amount]="regime.redditoAgevolabile"
               ></div>
-              <div
-                appLedgerRow
-                label="Importo esente IRPEF"
-                [amount]="r.regimeImpatriati.importoEsente"
-              ></div>
+              <div appLedgerRow label="Importo esente IRPEF" [amount]="regime.importoEsente"></div>
             </dl>
-            <p [class]="note">Riduce imponibile IRPEF e addizionali, non INPS</p>
+            <p [class]="note">Riduce l'imponibile IRPEF e quello delle addizionali</p>
           </app-ledger-card>
         }
 

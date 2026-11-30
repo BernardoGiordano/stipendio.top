@@ -1238,6 +1238,14 @@ describe('Borsa di Studio (Dottorato/Post-laurea)', () => {
 });
 
 describe('Regime Impatriati (Rientro Cervelli)', () => {
+  const regimiSenzaTetto = [
+    ['precedente70', 0.7],
+    ['precedente90Sud', 0.9],
+    ['proroga50', 0.5],
+    ['proroga90', 0.9],
+    ['docentiRicercatori', 0.9],
+  ] as const;
+
   const baseImpatriati: InputCalcoloStipendio = {
     ral: 50_000,
     mensilita: 13,
@@ -1247,15 +1255,15 @@ describe('Regime Impatriati (Rientro Cervelli)', () => {
     comune: 'F205',
   };
 
-  it('senza flag regimeImpatriati, il campo regimeImpatriati deve essere null', () => {
-    const result = calc.calcolaStipendioNetto(baseImpatriati);
+  it.each([undefined, 'nessuno', false] as const)('nessuna esenzione con regime %s', (regime) => {
+    const result = calc.calcolaStipendioNetto({ ...baseImpatriati, regimeImpatriati: regime });
     expect(result.regimeImpatriati).toBeNull();
   });
 
-  it('con flag regimeImpatriati, il dettaglio deve essere presente con esenzione 50%', () => {
+  it.each(['nuovo', true] as const)('regime 2024+ con esenzione 50% (%s)', (regime) => {
     const result = calc.calcolaStipendioNetto({
       ...baseImpatriati,
-      regimeImpatriati: true,
+      regimeImpatriati: regime,
     });
 
     expect(result.regimeImpatriati).not.toBeNull();
@@ -1349,17 +1357,75 @@ describe('Regime Impatriati (Rientro Cervelli)', () => {
     expect(differenza).toBeGreaterThan(3_000);
   });
 
-  it('il tetto di €600.000 deve limitare il reddito agevolabile', () => {
+  it('il tetto di €600.000 limita il reddito agevolabile nel regime 2024+', () => {
     const resultAlto = calc.calcolaStipendioNetto({
       ...baseImpatriati,
       ral: 800_000,
-      regimeImpatriati: true,
+      regimeImpatriati: 'nuovo',
     });
 
-    expect(resultAlto.regimeImpatriati).not.toBeNull();
-    // Il reddito agevolabile è capped al reddito di lavoro dipendente (< 800k post INPS),
-    // ma in ogni caso non più di €600.000
-    expect(resultAlto.regimeImpatriati!.redditoAgevolabile).toBeLessThanOrEqual(600_000);
+    expect(resultAlto.regimeImpatriati).toMatchObject({
+      redditoAgevolabile: 600_000,
+      importoEsente: 300_000,
+    });
+  });
+
+  it.each(regimiSenzaTetto)('%s esenta il reddito agevolabile senza tetto', (regime, quota) => {
+    const input = { ...baseImpatriati, ral: 800_000 };
+    const senza = calc.calcolaStipendioNetto(input);
+    const conRegime = calc.calcolaStipendioNetto({
+      ...input,
+      regimeImpatriati: regime,
+      regimeImpatriatiMinorenni: true,
+    });
+
+    const redditoAgevolabile = senza.irpef.imponibileIrpef;
+    expect(redditoAgevolabile).toBeGreaterThan(600_000);
+    expect(conRegime.regimeImpatriati).toEqual({
+      regime,
+      percentualeEsenzione: quota,
+      redditoAgevolabile,
+      importoEsente: redditoAgevolabile * quota,
+      haFigliMinorenni: false,
+    });
+    expect(conRegime.contributiInps).toEqual(senza.contributiInps);
+    expect(conRegime.irpef.imponibileIrpef).toBeCloseTo(redditoAgevolabile * (1 - quota), 2);
+    expect(conRegime.addizionali.totaleAddizionali).toBeLessThan(
+      senza.addizionali.totaleAddizionali,
+    );
+    expect(conRegime.bustePaga.aggiuntiva!.imponibileIrpef).toBeCloseTo(
+      senza.bustePaga.aggiuntiva!.imponibileIrpef * (1 - quota),
+      2,
+    );
+  });
+
+  it.each(regimiSenzaTetto)('%s include la quota esente nel cuneo fiscale', (regime, quota) => {
+    const result = calc.calcolaStipendioNetto({
+      ...baseImpatriati,
+      ral: 12_000,
+      regimeImpatriati: regime,
+    });
+
+    // €10.897,20 prima dell'esenzione: fascia del 5,3%, applicata al reddito imponibile.
+    expect(result.cuneoFiscale.percentualeIndennita).toBe(0.053);
+    expect(result.cuneoFiscale.indennitaEsente).toBeCloseTo(10_897.2 * (1 - quota) * 0.053, 2);
+  });
+
+  it.each(regimiSenzaTetto)('%s include la quota esente nelle soglie dei bonus', (regime) => {
+    const input = {
+      ...baseImpatriati,
+      ral: 25_000,
+      altreDetrazioni: 10_000,
+      regimeImpatriati: regime,
+    };
+    const alLimite = calc.calcolaStipendioNetto({ ...input, altriRedditi: 5_297.5 });
+    const oltre28mila = calc.calcolaStipendioNetto({ ...input, altriRedditi: 5_297.51 });
+    const oltre40mila = calc.calcolaStipendioNetto({ ...input, altriRedditi: 17_297.51 });
+
+    expect(alLimite.trattamentoIntegrativo.importo).toBe(1_200);
+    expect(oltre28mila.trattamentoIntegrativo.importo).toBe(0);
+    expect(oltre28mila.cuneoFiscale.detrazioneAggiuntiva).toBe(1_000);
+    expect(oltre40mila.cuneoFiscale.spettaDetrazione).toBe(false);
   });
 
   it('il regime è compatibile con Fondo Mario Negri', () => {
@@ -2922,7 +2988,7 @@ describe('Trattamento integrativo con regime impatriati', () => {
       expect(result.trattamentoIntegrativo.spetta).toBe(false);
       expect(result.trattamentoIntegrativo.importo).toBe(0);
       expect(result.trattamentoIntegrativo.motivoNonSpettanza).toBe(
-        'Reddito complessivo (inclusa quota esente impatriati) superiore a €28.000',
+        'Reddito complessivo (inclusa la quota esente del regime) superiore a €28.000',
       );
 
       if (regimeImpatriatiMinorenni) {

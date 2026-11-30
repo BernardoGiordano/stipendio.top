@@ -33,6 +33,7 @@ import {
   OpzioniDatore,
   OpzioniTfr,
   PremioRisultato,
+  RegimeImpatriati,
   RimborsiTrasferta,
   RimborsoAffittoNeoassunto,
   TipoAlimentazioneAuto,
@@ -228,7 +229,7 @@ export interface StipendioFormModel extends Record<FondoContrattualeId, boolean>
   contribuenteDisabile: boolean;
   altreDetrazioni: number;
   haFigliACarico: boolean;
-  regimeImpatriati: boolean;
+  regimeImpatriati: RegimeImpatriati;
   regimeImpatriatiMinorenni: boolean;
   altraCoperturaPensionistica: boolean;
 
@@ -446,7 +447,7 @@ export function createDefaultFormModel(): StipendioFormModel {
       FondoContrattualeId,
       boolean
     >),
-    regimeImpatriati: false,
+    regimeImpatriati: 'nessuno',
     regimeImpatriatiMinorenni: false,
     altraCoperturaPensionistica: false,
     borsaDiStudio: createDefaultBorsaDiStudio(),
@@ -1104,8 +1105,8 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
     ...Object.fromEntries(
       FONDI_CONTRATTUALI.filter((fondo) => model[fondo.id]).map((fondo) => [fondo.id, true]),
     ),
-    ...(model.regimeImpatriati && { regimeImpatriati: true }),
-    ...(model.regimeImpatriati &&
+    ...(model.regimeImpatriati !== 'nessuno' && { regimeImpatriati: model.regimeImpatriati }),
+    ...(model.regimeImpatriati === 'nuovo' &&
       model.regimeImpatriatiMinorenni && { regimeImpatriatiMinorenni: true }),
 
     // Nested objects

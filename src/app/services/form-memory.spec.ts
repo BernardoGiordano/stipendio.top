@@ -79,6 +79,19 @@ describe('FormMemory', () => {
     expect(memory.load()?.figli[0].eta).toBeNaN();
   });
 
+  it.each([
+    [true, 'nuovo'],
+    [false, 'nessuno'],
+  ])('restores the legacy impatriati flag %s as %s', (flag, regime) => {
+    const encoded = btoa(JSON.stringify({ ral: 42_000, regimeImpatriati: flag }));
+    localStorage.setItem(KEY, `v1:${encoded}`);
+
+    expect(TestBed.inject(FormMemory).load()).toMatchObject({
+      ral: 42_000,
+      regimeImpatriati: regime,
+    });
+  });
+
   it('discards a value from another version, keeping the option on', () => {
     localStorage.setItem(KEY, 'v0:eyJyYWwiOjQyMDAwfQ');
     const memory = TestBed.inject(FormMemory);

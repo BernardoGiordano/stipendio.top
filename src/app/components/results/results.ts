@@ -21,6 +21,7 @@ import {
 import { REGIONE_LABELS } from '../../../calculator/addizionali/2026.regionali';
 import { QUOTA_IMPONIBILE_TRASFERTISTA } from '../../../calculator/impl/2026';
 import { VOCE_BONUS_MAMME } from '../../../calculator/lavoratrice-madre';
+import { REGIMI_IMPATRIATI } from '../../../calculator/regime-impatriati';
 import { PLAFOND_PREVIDENZA_COMPLEMENTARE } from '../../../calculator/fondi/2026';
 import { VOCE_INPS_DATORE } from '../../../calculator/datore/2026';
 import { ALIQUOTA_FONDO_PENSIONE } from '../../../calculator/tfr/2026';
@@ -76,6 +77,7 @@ const TABS: readonly { id: TabId; label: string }[] = [
 export class Results {
   readonly formatPercent = formatPercent;
   readonly formatCurrency = formatCurrency;
+  readonly regimiImpatriati = REGIMI_IMPATRIATI;
   readonly plafond = PLAFOND_PREVIDENZA_COMPLEMENTARE;
   /** Shares of the trasfertista allowance, for the ledger labels */
   readonly quoteTrasfertista = {

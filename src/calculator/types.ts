@@ -1,6 +1,16 @@
 /** Tipologia di contratto */
 export type TipoContratto = 'indeterminato' | 'determinato' | 'apprendistato' | 'borsaDiStudio';
 
+/** Regime fiscale per il rientro in Italia */
+export type RegimeImpatriati =
+  | 'nessuno'
+  | 'nuovo'
+  | 'precedente70'
+  | 'precedente90Sud'
+  | 'proroga50'
+  | 'proroga90'
+  | 'docentiRicercatori';
+
 /** Tipologia alimentazione auto aziendale */
 export type TipoAlimentazioneAuto = 'elettrico' | 'ibrido_plugin' | 'altro';
 
@@ -435,10 +445,10 @@ export interface InputCalcoloStipendio extends Partial<Record<FondoContrattualeI
   /** Premio di risultato con imposta sostitutiva - L. 208/2015, art. 1, c. 182-190 */
   premioRisultato?: PremioRisultato;
 
-  /** Regime impatriati (rientro cervelli) - D.Lgs. 209/2023, art. 5 */
-  regimeImpatriati?: boolean;
+  /** Regime fiscale per il rientro in Italia. Gli input precedenti usano true per il regime 2024+ e false per nessuno. */
+  regimeImpatriati?: RegimeImpatriati | boolean;
 
-  /** Indica se il lavoratore ha almeno un figlio minorenne residente in Italia (esenzione 60% invece di 50%) */
+  /** Applica l'esenzione del 60% del regime 2024+ se spettante per un figlio minorenne. */
   regimeImpatriatiMinorenni?: boolean;
 
   /** Previdenza complementare (fondo pensione integrativo) - D.Lgs. 252/2005 */
@@ -912,15 +922,16 @@ export interface Ripartizione {
   trattenute: VoceTrattenuta[];
 }
 
-/** Dettaglio regime impatriati (rientro cervelli) */
+/** Dettaglio dell'agevolazione per il rientro in Italia */
 export interface DettaglioRegimeImpatriati {
-  /** Percentuale di esenzione applicata (0.50 o 0.60) */
+  regime: Exclude<RegimeImpatriati, 'nessuno'>;
+  /** Quota esente del reddito agevolabile (da 0,50 a 0,90) */
   percentualeEsenzione: number;
-  /** Reddito su cui si applica l'agevolazione (max €600.000) */
+  /** Reddito su cui si applica l'agevolazione, dopo l'eventuale tetto */
   redditoAgevolabile: number;
   /** Importo esente da IRPEF */
   importoEsente: number;
-  /** Indica se ha figli minorenni (per esenzione 60%) */
+  /** Indica se è stata applicata l'esenzione del 60% del regime 2024+ */
   haFigliMinorenni: boolean;
 }
 
@@ -1029,7 +1040,7 @@ export interface OutputCalcoloStipendio {
   /** Contributi di assistenza sanitaria e limite di esenzione (se presenti) */
   assistenzaSanitaria: DettaglioAssistenzaSanitaria | null;
 
-  /** Dettaglio regime impatriati (se applicabile) */
+  /** Dettaglio del regime fiscale per il rientro in Italia (se applicabile) */
   regimeImpatriati: DettaglioRegimeImpatriati | null;
 
   /** Dettaglio borsa di studio (se presente) */

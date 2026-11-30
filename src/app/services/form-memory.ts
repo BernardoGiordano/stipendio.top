@@ -4,8 +4,8 @@ import { FormStateShare } from './form-state-share';
 
 const STORAGE_KEY = 'form-state';
 /**
- * Prefix of the saved value. Increase it when a field of StipendioFormModel is renamed or changes
- * type: new fields are filled in by mergeWithDefaults, but these would be copied as they are.
+ * Prefix of the saved value. Increase it for changes to StipendioFormModel that
+ * mergeWithDefaults cannot migrate.
  */
 const STORAGE_VERSION = 'v1:';
 

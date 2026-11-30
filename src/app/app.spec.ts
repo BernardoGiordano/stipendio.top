@@ -131,6 +131,44 @@ describe('App form memory', () => {
     expect(page.querySelector('app-results')?.textContent).not.toContain('Bonus mamme');
   });
 
+  it('restores legacy impatriati links and shares the selected return regime', async () => {
+    const legacy = { ral: 50_000, regimeImpatriati: true, regimeImpatriatiMinorenni: true };
+    const params = new URLSearchParams({ s: btoa(JSON.stringify(legacy)) });
+    window.history.replaceState({}, '', `/?${params}`);
+    const { fixture, app } = render();
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    const select = [...page.querySelectorAll('label')].find(
+      (label) => label.textContent.trim() === 'Regime per il rientro in Italia',
+    )!.control as HTMLSelectElement;
+    const minorenni = () =>
+      [...page.querySelectorAll('label')].find(
+        (label) => label.textContent.trim() === 'Ho almeno un figlio minorenne residente in Italia',
+      )?.control as HTMLInputElement | undefined;
+
+    expect(select.value).toBe('nuovo');
+    expect(minorenni()?.checked).toBe(true);
+    expect(app.calculationResult()?.regimeImpatriati?.percentualeEsenzione).toBe(0.6);
+
+    select.value = 'docentiRicercatori';
+    select.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(minorenni()).toBeUndefined();
+    expect(app.calculationResult()?.regimeImpatriati).toMatchObject({
+      regime: 'docentiRicercatori',
+      percentualeEsenzione: 0.9,
+      haFigliMinorenni: false,
+    });
+    expect(page.querySelector('app-results')?.textContent).toContain('Docenti e ricercatori');
+
+    const share = TestBed.inject(FormStateShare);
+    const encoded = share.serializeFormState(app.formModel());
+    expect(share.mergeWithDefaults(share.deserializeFormState(encoded)!).regimeImpatriati).toBe(
+      'docentiRicercatori',
+    );
+  });
+
   it('classifies deductible expenses and shows their reductions while preserving a legacy amount', () => {
     const share = TestBed.inject(FormStateShare);
     const legacy = {

@@ -10,6 +10,7 @@ import {
   StipendioFormModel,
   TrasfertaFormModel,
 } from '../components/form-container/form-group';
+import { normalizzaRegimeImpatriati } from '../../calculator/regime-impatriati';
 import { DestinazioneTrasferta, VittoAlloggioACarico } from '../../calculator/types';
 
 type DeepPartial<T> = T extends object ? { [P in keyof T]?: DeepPartial<T[P]> } : T;
@@ -87,6 +88,7 @@ export class FormStateShare {
   mergeWithDefaults(partial: DeepPartial<StipendioFormModel>): StipendioFormModel {
     const defaults = createDefaultFormModel();
     const model = this.deepMerge(defaults, partial) as StipendioFormModel;
+    model.regimeImpatriati = normalizzaRegimeImpatriati(model.regimeImpatriati);
     model.figli = model.figli.map((figlio) => ({ ...createDefaultFiglio(), ...figlio }));
     model.ascendenti = model.ascendenti.map((ascendente) => ({
       ...createDefaultAscendente(),

@@ -28,6 +28,7 @@ import {
   InputCalcoloStipendio,
   OutputCalcoloStipendio,
   PremioRisultato,
+  RegimeImpatriati,
   RiepilogoDetrazioni,
   ModalitaRimborso,
   RimborsiTrasferta,
@@ -44,6 +45,7 @@ import { calcolaAddizionali } from '../addizionali/2026';
 import { calcolaFondi, dettagliFondi } from '../fondi/2026';
 import { calcolaCostiDatore } from '../datore/2026';
 import { calcolaDetrazioniOneri } from '../detrazioni-oneri';
+import { calcolaRegimeImpatriati, normalizzaRegimeImpatriati } from '../regime-impatriati';
 import { calcolaTfr } from '../tfr/2026';
 import { ripartisci, somma, totali } from '../ripartizione';
 import {
@@ -184,16 +186,6 @@ const BENEFIT_ESENTI = {
   buoniPastoCartacei: 4.0,
   /** Giorni di erogazione buoni pasto se non indicati */
   giorniBuoniPastoDefault: 220,
-} as const;
-
-/** Parametri Regime Impatriati (D.Lgs. 209/2023, art. 5) */
-const REGIME_IMPATRIATI = {
-  /** Percentuale reddito esente (standard) */
-  percentualeEsenzioneStandard: 0.5,
-  /** Percentuale reddito esente (con figli minorenni) */
-  percentualeEsenzioneMinorenni: 0.6,
-  /** Tetto massimo reddito agevolabile */
-  tettoRedditoAgevolabile: 600_000,
 } as const;
 
 /**
@@ -778,13 +770,13 @@ function calcolaCuneoFiscale(
   redditoComplessivoImponibile: number,
   redditoLavoroDipendenteImponibile: number,
   coefficienteGiorni: number,
-  quotaEsenteImpatriati = 0,
+  quotaEsenteRegime = 0,
 ): DettaglioCuneoFiscale {
   const params = CUNEO_FISCALE;
 
-  // Soglie e fascia percentuale includono la quota esente impatriati (L. 207/2024, art. 1, c. 9)
-  const redditoComplessivo = redditoComplessivoImponibile + quotaEsenteImpatriati;
-  const redditoLavoroDipendente = redditoLavoroDipendenteImponibile + quotaEsenteImpatriati;
+  // Soglie e fascia percentuale includono la quota esente dei regimi di rientro (L. 207/2024, art. 1, c. 9)
+  const redditoComplessivo = redditoComplessivoImponibile + quotaEsenteRegime;
+  const redditoLavoroDipendente = redditoLavoroDipendenteImponibile + quotaEsenteRegime;
 
   if (redditoComplessivo <= params.sogliaIndennita) {
     // La fascia percentuale si individua sul reddito di lavoro dipendente rapportato all'intero
@@ -844,19 +836,19 @@ function calcolaTrattamentoIntegrativo(
   irpefLordaRedditiLavoro: number,
   detrazioniLavoro: DettaglioDetrazioniLavoro,
   totaleDetrazioni: number,
-  quotaEsenteImpatriati = 0,
+  quotaEsenteRegime = 0,
 ): DettaglioTrattamentoIntegrativo {
   const params = TRATTAMENTO_INTEGRATIVO;
 
-  // Le soglie includono la quota esente impatriati (art. 3, c. 2, D.L. 3/2020; Circ. AdE 29/E/2020)
-  const redditoComplessivo = redditoComplessivoImponibile + quotaEsenteImpatriati;
+  // Le soglie includono la quota esente dei regimi di rientro (D.L. 3/2020, art. 3, c. 2; istruzioni 730, rigo C14)
+  const redditoComplessivo = redditoComplessivoImponibile + quotaEsenteRegime;
 
   if (redditoComplessivo > params.sogliaParziale) {
     return {
       spetta: false,
       motivoNonSpettanza:
-        quotaEsenteImpatriati > 0
-          ? 'Reddito complessivo (inclusa quota esente impatriati) superiore a €28.000'
+        quotaEsenteRegime > 0
+          ? 'Reddito complessivo (inclusa la quota esente del regime) superiore a €28.000'
           : 'Reddito superiore a €28.000',
       importo: 0,
       importoPieno: false,
@@ -1329,9 +1321,9 @@ function calcolaBorsaDiStudioContratto(input: InputCalcoloStipendio): OutputCalc
 /** Parametri del calcolo di IRPEF, detrazioni, bonus e addizionali */
 interface ContestoImposte {
   annoFiscale: InputCalcoloStipendio['annoFiscale'];
-  /** Reddito di lavoro dipendente al netto di contributi e deduzioni, prima dell'esenzione impatriati */
+  /** Reddito di lavoro dipendente al netto di contributi e deduzioni, prima dell'esenzione per il rientro */
   redditoLavoroDipendenteLordo: number;
-  regimeImpatriati: boolean;
+  regimeImpatriati: RegimeImpatriati;
   regimeImpatriatiMinorenni: boolean;
   borsaDiStudio: BorsaDiStudio | undefined;
   altriRedditi: number;
@@ -1367,6 +1359,7 @@ interface RisultatoImposte {
 function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
   const {
     redditoLavoroDipendenteLordo,
+    regimeImpatriati,
     regimeImpatriatiMinorenni,
     altriRedditi,
     giorniLavorati,
@@ -1380,31 +1373,14 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     contribuenteDisabile,
   } = ctx;
 
-  // 7b. REGIME IMPATRIATI (D.Lgs. 209/2023, art. 5)
-  // Riduce la base imponibile IRPEF e addizionali. Non riduce INPS.
-  let dettaglioRegimeImpatriati: DettaglioRegimeImpatriati | null = null;
-  let importoEsenteImpatriati = 0;
-
-  if (ctx.regimeImpatriati) {
-    const percentualeEsenzione = regimeImpatriatiMinorenni
-      ? REGIME_IMPATRIATI.percentualeEsenzioneMinorenni
-      : REGIME_IMPATRIATI.percentualeEsenzioneStandard;
-
-    const redditoAgevolabile = Math.min(
-      Math.max(0, redditoLavoroDipendenteLordo),
-      REGIME_IMPATRIATI.tettoRedditoAgevolabile,
-    );
-    importoEsenteImpatriati = redditoAgevolabile * percentualeEsenzione;
-
-    dettaglioRegimeImpatriati = {
-      percentualeEsenzione,
-      redditoAgevolabile,
-      importoEsente: importoEsenteImpatriati,
-      haFigliMinorenni: regimeImpatriatiMinorenni,
-    };
-  }
-
-  const redditoLavoroDipendente = redditoLavoroDipendenteLordo - importoEsenteImpatriati;
+  // 7b. AGEVOLAZIONE PER IL RIENTRO IN ITALIA
+  const dettaglioRegimeImpatriati = calcolaRegimeImpatriati(
+    regimeImpatriati,
+    redditoLavoroDipendenteLordo,
+    regimeImpatriatiMinorenni,
+  );
+  const importoEsenteRegime = dettaglioRegimeImpatriati?.importoEsente ?? 0;
+  const redditoLavoroDipendente = redditoLavoroDipendenteLordo - importoEsenteRegime;
 
   // 7c. CALCOLO BORSA DI STUDIO (dottorato/post-laurea tassata)
   // INPS Gestione Separata 35,03%, 1/3 a carico borsista, cumulo IRPEF
@@ -1448,7 +1424,7 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     redditoComplessivo,
     redditoLavoroDipendente,
     detrazioniLavoro.coefficienteGiorni,
-    importoEsenteImpatriati,
+    importoEsenteRegime,
   );
 
   // 12. CALCOLO TOTALE DETRAZIONI
@@ -1463,7 +1439,7 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     detrazioniLavoro.detrazioneEffettiva + detrazioniFamiliari.totaleDetrazioniFamiliari;
 
   // 13. CALCOLO TRATTAMENTO INTEGRATIVO
-  // Le soglie includono la quota esente impatriati; IRPEF e detrazioni restano sul reddito ridotto.
+  // Le soglie includono la quota esente del regime. IRPEF e detrazioni usano il reddito ridotto.
   // Tra le spese classificate rilevano solo gli interessi sui mutui contratti entro il 2021.
   // La capienza usa l'imposta lorda sui soli redditi di lavoro dipendente e assimilati
   // (artt. 49 e 50 TUIR, inclusa la borsa di studio, art. 50, c. 1, lett. c).
@@ -1476,7 +1452,7 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     irpefLordaRedditiLavoro,
     detrazioniLavoro,
     detrazioniLavoroEFamiglia + ctx.altreDetrazioni + (oneri?.detrazioneMutuiFinoAl2021 ?? 0),
-    importoEsenteImpatriati,
+    importoEsenteRegime,
   );
 
   // IRPEF netta
@@ -1551,8 +1527,8 @@ interface ContestoBustePaga {
   fondoPensionePerMensilita: { contributoAnnuo: number; quotaDedotta: number } | null;
   /** Trattenute annue per fondi contrattuali e fondo pensione */
   fondi: number;
-  /** Quota del reddito di lavoro dipendente esente per il regime impatriati (0 se non attivo) */
-  quotaEsenteImpatriati: number;
+  /** Quota del reddito di lavoro dipendente esente per il regime di rientro */
+  quotaEsenteRegime: number;
   imponibileIrpef: number;
   irpefLorda: number;
   irpefFinale: number;
@@ -1603,7 +1579,7 @@ function calcolaBustaAggiuntiva(
   const deduzione = fondi * (ctx.fondoPensionePerMensilita?.quotaDedotta ?? 0);
 
   const imponibileIrpef =
-    Math.max(0, lordo - contributiInps - deduzione) * (1 - ctx.quotaEsenteImpatriati);
+    Math.max(0, lordo - contributiInps - deduzione) * (1 - ctx.quotaEsenteRegime);
   const irpefLorda = calcolaIrpefLorda(imponibileIrpef * 12).irpefLorda / 12;
 
   // Il conguaglio di fine anno restituisce la ritenuta che eccede l'IRPEF dovuta nell'anno:
@@ -1692,7 +1668,7 @@ export class Calculator2026 implements StipendioCalculator {
       rimborsiTrasferta: rimborsiTrasfertaInput,
       benefitNonTassati: benefitNonTassatiInput,
       rimborsoAffittoNeoassunto: rimborsoAffittoNeoassuntoInput,
-      regimeImpatriati: regimeImpatriatiFlag = false,
+      regimeImpatriati,
       regimeImpatriatiMinorenni = false,
       borsaDiStudio: borsaDiStudioInput,
     } = input;
@@ -1817,11 +1793,11 @@ export class Calculator2026 implements StipendioCalculator {
         ? agevolazioneMadre.importo
         : 0;
 
-    // 7b-14. REGIME IMPATRIATI, BORSA DI STUDIO, IRPEF, DETRAZIONI, BONUS E ADDIZIONALI
+    // 7b-14. REGIME DI RIENTRO, BORSA DI STUDIO, IRPEF, DETRAZIONI, BONUS E ADDIZIONALI
     const contestoImposte: ContestoImposte = {
       annoFiscale: input.annoFiscale,
       redditoLavoroDipendenteLordo,
-      regimeImpatriati: regimeImpatriatiFlag,
+      regimeImpatriati: normalizzaRegimeImpatriati(regimeImpatriati),
       regimeImpatriatiMinorenni,
       borsaDiStudio: borsaDiStudioInput,
       altriRedditi,
@@ -2047,7 +2023,7 @@ export class Calculator2026 implements StipendioCalculator {
               }
             : null,
         fondi: somma(ripartizione.trattenute.filter((voce) => voce.categoria === 'fondi')),
-        quotaEsenteImpatriati:
+        quotaEsenteRegime:
           dettaglioRegimeImpatriati && redditoLavoroDipendenteLordo > 0
             ? dettaglioRegimeImpatriati.importoEsente / redditoLavoroDipendenteLordo
             : 0,

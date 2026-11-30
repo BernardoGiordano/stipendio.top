@@ -45,6 +45,7 @@ import {
 } from '../../../calculator/fondi/2026';
 import { ESONERI_CONTRIBUTIVI } from '../../../calculator/datore/2026';
 import { VOCE_BONUS_MAMME } from '../../../calculator/lavoratrice-madre';
+import { REGIMI_IMPATRIATI } from '../../../calculator/regime-impatriati';
 import {
   conIndennitaTrasferta,
   limiteIndennitaTrasferta,
@@ -235,6 +236,15 @@ export class FormContainer {
   ];
 
   readonly anniFiscali = ['2026', '2027', '2028', '2029', '2030'];
+  readonly regimiImpatriati = Object.entries(REGIMI_IMPATRIATI).map(
+    ([value, { label, percentualeEsenzione }]) => ({
+      value,
+      label:
+        value === 'nessuno' || value === 'nuovo'
+          ? label
+          : `${label} (${formatPercent(percentualeEsenzione, 0)})`,
+    }),
+  );
   readonly mostraAgevolazioniMadri = mostraAgevolazioniMadri;
 
   readonly mensilita: SegmentedOption<string>[] = ['12', '13', '14', '15'].map((m) => ({
