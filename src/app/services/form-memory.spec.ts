@@ -1,5 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { createDefaultFormModel } from '../components/form-container/form-group';
+import {
+  createDefaultFiglio,
+  createDefaultFormModel,
+} from '../components/form-container/form-group';
 import { FormMemory } from './form-memory';
 
 const KEY = 'form-state';
@@ -72,7 +75,7 @@ describe('FormMemory', () => {
     memory.save({
       ...createDefaultFormModel(),
       ral: NaN,
-      figli: [{ eta: NaN, disabile: false, percentualeCarico: 100, mesiCarico: 12 }],
+      figli: [{ ...createDefaultFiglio(), eta: NaN }],
     });
 
     expect(memory.load()?.ral).toBeNaN();

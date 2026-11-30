@@ -7074,6 +7074,24 @@ describe('Agevolazioni regionali per disabilità', () => {
     expect(agevolato.nettoAnnuo).toBeGreaterThan(ordinario.nettoAnnuo);
   });
 
+  it.each([
+    { redditoAnnuo: 2_840.51, mesiCarico: 1, aliquota: 0.009 },
+    { redditoAnnuo: 2_840.52, mesiCarico: 12, aliquota: 0.0123 },
+    { redditoAnnuo: 0, mesiCarico: 0, aliquota: 0.0123 },
+  ])(
+    'Veneto: coniuge disabile con reddito $redditoAnnuo e $mesiCarico mesi a carico',
+    ({ redditoAnnuo, mesiCarico, aliquota }) => {
+      const result = calc.calcolaStipendioNetto({
+        ...baseInput,
+        ral: 40_000,
+        regione: 'VE',
+        comune: 'L781',
+        coniuge: { redditoAnnuo, mesiCarico, disabile: true },
+      });
+      expect(result.addizionali.aliquotaRegionale).toBeCloseTo(aliquota, 10);
+    },
+  );
+
   it('Marche: il figlio disabile oltre il limite di reddito a carico non attiva l’aliquota ridotta', () => {
     const input: InputCalcoloStipendio = {
       ...baseInput,

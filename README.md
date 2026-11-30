@@ -329,6 +329,10 @@ Agevolazioni regionali applicate:
 - **Umbria:** 1,23% sull'intero imponibile fino a €28.000; oltre tale limite, aliquote progressive 1,73%, 3,02%, 3,12% e 3,33%, con detrazione di €150 tra €28.001 e €50.000
 - **Trento:** deduzione di €30.000 fino a €30.000 di imponibile, detrazione di €246 per figlio a carico fino a €50.000
 - **Bolzano:** detrazione base di €430,50 e di €340 per figlio a carico fino a €90.000, detrazione supplementare fino a €125 oltre €50.000. Il limite di €90.000 include cedolare secca, mance con imposta sostitutiva e regime forfettario
+- In **Veneto** si applica lo 0,90% fino a €50.000 di imponibile per i contribuenti con disabilità o con un familiare con disabilità fiscalmente a carico. [MEF Veneto](https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/addregirpef.php?anno=2026&reg=21)
+- Nelle **Marche** si applica l'1,23% fino a €50.000 di imponibile per chi ha almeno un figlio con disabilità fiscalmente a carico. [MEF Marche](https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/addregirpef.php?anno=2026&reg=11)
+
+In Veneto e nelle Marche, se la stessa persona è fiscalmente a carico di più contribuenti, la soglia si applica alla somma dei loro imponibili annui. Per verificare l'agevolazione nel calcolatore, indica la somma degli imponibili degli altri contribuenti. L'agevolazione si calcola sul tuo imponibile.
 
 Le detrazioni per figli sono proporzionate alla percentuale e ai mesi di carico.
 

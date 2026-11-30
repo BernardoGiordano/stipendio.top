@@ -250,6 +250,17 @@ describe('Agevolazioni regionali per figli e disabili', () => {
       expect(regionale({ ...marche, figliACarico: [figlio(10)] })).toBeCloseTo(ordinaria, 6);
     });
 
+    it('la disabilità del contribuente, del coniuge o di un altro familiare non basta', () => {
+      expect(
+        regionale({
+          ...marche,
+          contribuenteDisabile: true,
+          coniugeACarico: { redditoAnnuo: 0, disabile: true },
+          altroFamiliareDisabileACarico: {},
+        }),
+      ).toBeCloseTo(ordinaria, 6);
+    });
+
     it('oltre 50.000 euro scaglioni ordinari anche con figlio disabile', () => {
       const figliACarico = [figlio(10, { disabile: true })];
       expect(regionale({ regione: 'MA', redditoComplessivo: 50_000, figliACarico })).toBeCloseTo(
@@ -400,6 +411,9 @@ describe('Agevolazioni regionali per figli e disabili', () => {
 
     it('oltre 50.000 euro: 1,23%', () => {
       expect(
+        regionale({ regione: 'VE', redditoComplessivo: 50_000, contribuenteDisabile: true }),
+      ).toBeCloseTo(450, 6);
+      expect(
         regionale({ regione: 'VE', redditoComplessivo: 50_000.01, contribuenteDisabile: true }),
       ).toBeCloseTo(50_000.01 * 0.0123, 6);
     });
@@ -409,7 +423,108 @@ describe('Agevolazioni regionali per figli e disabili', () => {
         regionale({ regione: 'LO' }),
       );
     });
+
+    it('il requisito personale è indipendente dal reddito degli altri dichiaranti', () => {
+      expect(
+        regionale({
+          ...veneto,
+          contribuenteDisabile: true,
+          figliACarico: [
+            figlio(10, {
+              disabile: true,
+              caricoRipartito: { imponibileAltriDichiaranti: 40_000 },
+            }),
+          ],
+        }),
+      ).toBeCloseTo(360, 6);
+    });
+
+    it.each([
+      { redditoComplessivo: 50_000, attesa: 450 },
+      { redditoComplessivo: 50_000.01, attesa: 615.000123 },
+    ])(
+      'coniuge a carico esclusivo con imponibile $redditoComplessivo',
+      ({ redditoComplessivo, attesa }) => {
+        expect(
+          regionale({
+            ...veneto,
+            redditoComplessivo,
+            coniugeACarico: { redditoAnnuo: 0, disabile: true },
+          }),
+        ).toBeCloseTo(attesa, 6);
+      },
+    );
+
+    it.each([
+      { imponibileAltriDichiaranti: 10_000, attesa: 360 },
+      { imponibileAltriDichiaranti: 10_000.01, attesa: 492 },
+    ])(
+      'altro familiare a carico ripartito con imponibile altrui $imponibileAltriDichiaranti',
+      ({ imponibileAltriDichiaranti, attesa }) => {
+        expect(
+          regionale({
+            ...veneto,
+            altroFamiliareDisabileACarico: { caricoRipartito: { imponibileAltriDichiaranti } },
+          }),
+        ).toBeCloseTo(attesa, 6);
+      },
+    );
   });
+
+  describe.each([
+    { regione: 'VE', ridotta: 270, ordinaria: 369 },
+    { regione: 'MA', ridotta: 369, ordinaria: 417.4 },
+  ])(
+    '$regione: soglia per il figlio disabile a carico ripartito',
+    ({ regione, ridotta, ordinaria }) => {
+      const input = { regione, redditoComplessivo: 30_000 };
+      const figlioDisabile = figlio(10, { disabile: true, percentualeCarico: 50 });
+
+      it.each([
+        { imponibileAltriDichiaranti: 0, agevolata: true },
+        { imponibileAltriDichiaranti: 19_999.99, agevolata: true },
+        { imponibileAltriDichiaranti: 20_000, agevolata: true },
+        { imponibileAltriDichiaranti: 20_000.01, agevolata: false },
+        { imponibileAltriDichiaranti: 30_000, agevolata: false },
+        { imponibileAltriDichiaranti: undefined, agevolata: false },
+      ])(
+        'imponibile degli altri dichiaranti: $imponibileAltriDichiaranti',
+        ({ imponibileAltriDichiaranti, agevolata }) => {
+          const figliACarico = [
+            { ...figlioDisabile, caricoRipartito: { imponibileAltriDichiaranti } },
+          ];
+          expect(regionale({ ...input, figliACarico })).toBeCloseTo(
+            agevolata ? ridotta : ordinaria,
+            6,
+          );
+        },
+      );
+
+      it('usa l’imponibile condiviso anche con la detrazione al 100%', () => {
+        const figliACarico = [
+          {
+            ...figlioDisabile,
+            percentualeCarico: 100,
+            caricoRipartito: { imponibileAltriDichiaranti: 30_000 },
+          },
+        ];
+        expect(regionale({ ...input, figliACarico })).toBeCloseTo(ordinaria, 6);
+      });
+
+      it('verifica ciascun figlio con gli imponibili dei soggetti che lo hanno a carico', () => {
+        const figliACarico = [
+          { ...figlioDisabile, caricoRipartito: { imponibileAltriDichiaranti: 30_000 } },
+          { ...figlioDisabile, caricoRipartito: { imponibileAltriDichiaranti: 20_000 } },
+        ];
+        expect(regionale({ ...input, figliACarico })).toBeCloseTo(ridotta, 6);
+      });
+
+      it('esclude il figlio con zero mesi a carico', () => {
+        const figliACarico = [{ ...figlioDisabile, percentualeCarico: 100, mesiCarico: 0 }];
+        expect(regionale({ ...input, figliACarico })).toBeCloseTo(ordinaria, 6);
+      });
+    },
+  );
 
   it('haAgevolazioneContribuenteDisabile solo per il Veneto', () => {
     const regioni = Object.keys(ADDIZIONALI_REGIONALI).filter(haAgevolazioneContribuenteDisabile);

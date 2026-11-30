@@ -101,7 +101,7 @@ export const ADDIZIONALI_REGIONALI: Record<string, AddizionaleRegionale> = {
       { limite: Infinity, aliquota: 0.0173 },
     ],
     // L.R. 23 marzo 2022, n. 5, art. 1: aliquota unica 1,23% con figli disabili a carico, a
-    // prescindere dall'età, per redditi fino a 50.000 euro
+    // prescindere dall'età, per imponibili fino a 50.000 euro, cumulati se il carico è ripartito
     aliquotaRidotta: { limiteReddito: 50_000, aliquota: 0.0123, requisito: 'figliDisabili' },
     redditiSostitutiviInSoglia: true,
   },
@@ -201,11 +201,11 @@ export const ADDIZIONALI_REGIONALI: Record<string, AddizionaleRegionale> = {
   VE: {
     scaglioni: [{ limite: Infinity, aliquota: 0.0123 }],
     // L.R. 19/2005, art. 1, c. 5 (L.R. 30/2022, art. 9): aliquota 0,90% per i contribuenti disabili o
-    // con un familiare disabile a carico, per redditi fino a 50.000 euro
+    // con un familiare disabile a carico, per imponibili fino a 50.000 euro, cumulati se il carico è ripartito
     aliquotaRidotta: {
       limiteReddito: 50_000,
       aliquota: 0.009,
-      requisito: 'contribuenteOFigliDisabili',
+      requisito: 'contribuenteOFamiliariDisabili',
     },
   },
   // Aliquota di default per regioni non specificate (aliquota base nazionale)

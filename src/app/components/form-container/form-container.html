@@ -4,6 +4,38 @@
   @let model = formModel()();
   @let riepilogo = riepiloghi();
 
+  <ng-template #caricoDisabile let-dati="dati" let-campi="campi">
+    @if ((dati.percentualeCarico ?? 100) === 100) {
+      <app-check
+        label="A carico anche di altri contribuenti"
+        info="Conta chi ha fiscalmente a carico la stessa persona, anche se la detrazione è attribuita al 100% a un solo contribuente."
+        class="mt-2"
+      >
+        <input appControl type="checkbox" [formField]="campi.caricoRipartito" />
+      </app-check>
+    }
+    @if (haCaricoRipartito(dati)) {
+      <app-field
+        label="Imponibile degli altri contribuenti"
+        unit="€ / anno"
+        info="Somma gli imponibili annui per l'addizionale regionale degli altri contribuenti che hanno fiscalmente a carico la stessa persona. Il totale, incluso il tuo imponibile, può arrivare a 50.000 euro."
+        [hint]="
+          dati.imponibileAltriDichiaranti >= 0
+            ? undefined
+            : 'Per verificare l’agevolazione, indica un importo. Inserisci 0 se gli altri imponibili sono pari a zero.'
+        "
+        class="mt-2"
+      >
+        <input
+          appControl
+          type="number"
+          step="0.01"
+          [formField]="campi.imponibileAltriDichiaranti"
+        />
+      </app-field>
+    }
+  </ng-template>
+
   <!-- Dati contrattuali -->
   <app-section heading="Dati contrattuali" class="rounded-t-2xl rounded-b-md">
     <div class="@container">
@@ -112,10 +144,10 @@
           </app-field>
         }
 
-        @if (mostraContribuenteDisabile()) {
+        @if (mostraAgevolazioneDisabilitaVeneto()) {
           <app-check
             label="Contribuente con disabilità (L. 104/92)"
-            info="Il Veneto applica l'aliquota agevolata dello 0,90% ai contribuenti disabili ai sensi dell'art. 3 della L. 104/1992, o con un familiare disabile a carico, con reddito imponibile fino a 50.000 euro. I figli disabili inseriti nella sezione Figli a carico sono già considerati."
+            info="Il Veneto applica l'aliquota agevolata dello 0,90% ai contribuenti con disabilità ai sensi dell'art. 3 della L. 104/1992 e con reddito imponibile fino a 50.000 euro."
             class="@min-[26rem]:col-span-2"
           >
             <input appControl type="checkbox" [formField]="form.contribuenteDisabile" />
@@ -602,6 +634,21 @@
             <input appControl type="number" step="1" [formField]="form.coniuge.mesiCarico" />
           </app-field>
         </div>
+        @if (mostraAgevolazioneDisabilitaVeneto()) {
+          <app-check
+            label="Coniuge con disabilità (L. 104/92)"
+            info="In Veneto l'aliquota agevolata dello 0,90% spetta anche a chi ha un coniuge con disabilità fiscalmente a carico, entro 50.000 euro di imponibile."
+            class="mt-2"
+          >
+            <input appControl type="checkbox" [formField]="form.coniuge.disabile" />
+          </app-check>
+          @if (model.coniuge.disabile) {
+            <ng-container
+              [ngTemplateOutlet]="caricoDisabile"
+              [ngTemplateOutletContext]="{ dati: model.coniuge, campi: form.coniuge }"
+            />
+          }
+        }
       }
     </app-section>
 
@@ -658,7 +705,7 @@
 
             <app-check
               label="Disabile"
-              info="Per i figli con disabilità la detrazione IRPEF spetta dai 21 anni senza limite massimo di età. In alcune regioni la disabilità rileva anche per l'addizionale regionale."
+              info="Per i figli con disabilità ai sensi dell'art. 3 della L. 104/1992 la detrazione IRPEF spetta dai 21 anni senza limite massimo di età. In alcune regioni la disabilità rileva anche per l'addizionale regionale."
               class="h-[34px]"
             >
               <input appControl type="checkbox" [formField]="form.figli[$index].disabile" />
@@ -673,6 +720,12 @@
               <app-icon name="x" class="size-4" />
             </button>
           </div>
+          @if (mostraAgevolazioneFigliDisabili() && figlio.disabile) {
+            <ng-container
+              [ngTemplateOutlet]="caricoDisabile"
+              [ngTemplateOutletContext]="{ dati: figlio, campi: form.figli[$index] }"
+            />
+          }
         </fieldset>
       }
 
@@ -799,6 +852,26 @@
         Aggiungi ascendente
       </button>
     </app-section>
+
+    @if (mostraAgevolazioneDisabilitaVeneto()) {
+      <app-section
+        variant="row"
+        heading="Altro familiare con disabilità a carico"
+        [active]="model.altroFamiliareDisabile.enabled"
+        [toggle]="form.altroFamiliareDisabile.enabled"
+        info="Indica un altro familiare ai sensi dell'art. 12 del TUIR, per esempio un genitore, con disabilità ai sensi dell'art. 3 della L. 104/1992 e fiscalmente a tuo carico. Se hai più familiari idonei, basta indicarne uno che rispetti la soglia di 50.000 euro."
+      >
+        @if (model.altroFamiliareDisabile.enabled) {
+          <ng-container
+            [ngTemplateOutlet]="caricoDisabile"
+            [ngTemplateOutletContext]="{
+              dati: model.altroFamiliareDisabile,
+              campi: form.altroFamiliareDisabile,
+            }"
+          />
+        }
+      </app-section>
+    }
 
     <!-- Fringe benefit -->
     <app-section

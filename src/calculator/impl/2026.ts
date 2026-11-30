@@ -684,10 +684,6 @@ function calcolaDetrazioniLavoroDipendente(
 function calcolaDetrazioneConiuge(redditoComplessivo: number, coniuge?: ConiugeACarico): number {
   if (!coniuge) return 0;
 
-  if (coniuge.redditoAnnuo > DETRAZIONI_FAMILIARI.limiteRedditoCarico) {
-    return 0;
-  }
-
   const percentuale = (coniuge.percentualeCarico ?? 100) / 100;
   const params = DETRAZIONE_CONIUGE;
   let detrazione = 0;
@@ -1374,6 +1370,7 @@ interface ContestoImposte {
   /** Quota di incrementi CCNL e maggiorazioni tassata con imposta sostitutiva, dopo l'esenzione */
   imponibileSostitutivaRetribuzione: number;
   contribuenteDisabile: boolean;
+  altroFamiliareDisabileACarico: InputCalcoloStipendio['altroFamiliareDisabileACarico'];
 }
 
 interface RisultatoImposte {
@@ -1411,6 +1408,7 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     manceSostitutive,
     imponibileSostitutivaRetribuzione,
     contribuenteDisabile,
+    altroFamiliareDisabileACarico,
   } = ctx;
 
   // 7b. AGEVOLAZIONE PER IL RIENTRO IN ITALIA
@@ -1447,7 +1445,11 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
 
   // 10. CALCOLO DETRAZIONI CARICHI FAMILIARI
   const figliACarico = (figli ?? []).filter(isFiglioACarico);
-  const detrazioneConiuge = calcolaDetrazioneConiuge(redditoDiRiferimento, coniuge);
+  const coniugeACarico =
+    coniuge && coniuge.redditoAnnuo <= DETRAZIONI_FAMILIARI.limiteRedditoCarico
+      ? coniuge
+      : undefined;
+  const detrazioneConiuge = calcolaDetrazioneConiuge(redditoDiRiferimento, coniugeACarico);
   const { detrazione: detrazioneFigli, numeroFigli } = calcolaDetrazioneFigli(
     redditoDiRiferimento,
     figliACarico,
@@ -1534,6 +1536,8 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     altriRedditiSogliaAddizionale: redditiSostitutiviDiRiferimento,
     irpefDovuta: irpefFinale > 0,
     contribuenteDisabile,
+    coniugeACarico,
+    altroFamiliareDisabileACarico,
   });
 
   // Riepilogo detrazioni
@@ -1725,6 +1729,7 @@ export class Calculator2026 implements StipendioCalculator {
       ascendenti,
       altriRedditi = 0,
       contribuenteDisabile = false,
+      altroFamiliareDisabileACarico,
       altreDetrazioni = 0,
       oneriDetraibili = [],
       fringeBenefit: fringeBenefitInput,
@@ -1970,6 +1975,7 @@ export class Calculator2026 implements StipendioCalculator {
       manceSostitutive,
       imponibileSostitutivaRetribuzione,
       contribuenteDisabile,
+      altroFamiliareDisabileACarico,
     };
     const imposte = calcolaImposte(contestoImposte);
     const {

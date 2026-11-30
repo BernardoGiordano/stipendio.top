@@ -19,6 +19,7 @@ import {
   AutoAziendale,
   BenefitNonTassati,
   BorsaDiStudio,
+  CaricoRipartito,
   ConiugeACarico,
   DestinazioneTfr,
   DestinazioneTrasferta,
@@ -202,14 +203,25 @@ interface ComponentiSostitutiveFormModel {
   retribuzioneAgevolabileTurismo: number;
 }
 
-export interface ConiugeACaricoFormModel {
+interface CaricoRegionaleFormModel {
+  caricoRipartito: boolean;
+  /** Vuoto (NaN) finché non si conosce l'imponibile degli altri dichiaranti */
+  imponibileAltriDichiaranti: number;
+}
+
+interface AltroFamiliareDisabileFormModel extends CaricoRegionaleFormModel {
+  enabled: boolean;
+}
+
+export interface ConiugeACaricoFormModel extends CaricoRegionaleFormModel {
   enabled: boolean;
   redditoAnnuo: number;
   percentualeCarico: number;
   mesiCarico: number;
+  disabile: boolean;
 }
 
-export interface FiglioACaricoFormModel {
+export interface FiglioACaricoFormModel extends CaricoRegionaleFormModel {
   eta: number;
   disabile: boolean;
   percentualeCarico: number;
@@ -262,6 +274,7 @@ export interface StipendioFormModel extends Record<FondoContrattualeId, boolean>
   componentiSostitutive: ComponentiSostitutiveFormModel;
   fondoPensioneIntegrativo: FondoPensioneIntegrativoFormModel;
   coniuge: ConiugeACaricoFormModel;
+  altroFamiliareDisabile: AltroFamiliareDisabileFormModel;
   lavoratriceMadre: LavoratriceMadreFormModel;
   fringeBenefit: FringeBenefitFormModel;
   rimborsiTrasferta: RimborsiTrasfertaFormModel;
@@ -405,17 +418,25 @@ function createDefaultPremioRisultato(): PremioRisultatoFormModel {
   };
 }
 
+const CARICO_REGIONALE_DEFAULT: CaricoRegionaleFormModel = {
+  caricoRipartito: false,
+  imponibileAltriDichiaranti: NaN,
+};
+
 function createDefaultConiuge(): ConiugeACaricoFormModel {
   return {
+    ...CARICO_REGIONALE_DEFAULT,
     enabled: false,
     redditoAnnuo: 0,
     percentualeCarico: 100,
     mesiCarico: 12,
+    disabile: false,
   };
 }
 
 export function createDefaultFiglio(): FiglioACaricoFormModel {
   return {
+    ...CARICO_REGIONALE_DEFAULT,
     eta: 0,
     disabile: false,
     percentualeCarico: 100,
@@ -494,6 +515,7 @@ export function createDefaultFormModel(): StipendioFormModel {
     },
     fondoPensioneIntegrativo: createDefaultFondoPensioneIntegrativo(),
     coniuge: createDefaultConiuge(),
+    altroFamiliareDisabile: { ...CARICO_REGIONALE_DEFAULT, enabled: false },
     lavoratriceMadre: {
       enabled: false,
       numeroFigli: 0,
@@ -1137,6 +1159,20 @@ function toPremioRisultato(model: PremioRisultatoFormModel): PremioRisultato | u
   };
 }
 
+export function haCaricoRipartito(
+  model: CaricoRegionaleFormModel & { percentualeCarico?: number },
+): boolean {
+  return model.caricoRipartito || (model.percentualeCarico ?? 100) < 100;
+}
+
+function toCaricoRipartito(
+  model: CaricoRegionaleFormModel & { percentualeCarico?: number },
+): CaricoRipartito | undefined {
+  if (!haCaricoRipartito(model)) return undefined;
+  const { imponibileAltriDichiaranti } = model;
+  return Number.isFinite(imponibileAltriDichiaranti) ? { imponibileAltriDichiaranti } : {};
+}
+
 function toConiuge(model: ConiugeACaricoFormModel): ConiugeACarico | undefined {
   if (!model.enabled) return undefined;
 
@@ -1144,6 +1180,7 @@ function toConiuge(model: ConiugeACaricoFormModel): ConiugeACarico | undefined {
     redditoAnnuo: model.redditoAnnuo,
     ...(model.percentualeCarico !== 100 && { percentualeCarico: model.percentualeCarico }),
     ...(model.mesiCarico !== 12 && { mesiCarico: model.mesiCarico }),
+    ...(model.disabile && { disabile: true, caricoRipartito: toCaricoRipartito(model) }),
   };
 }
 
@@ -1155,6 +1192,7 @@ function toFigli(models: FiglioACaricoFormModel[]): FiglioACarico[] | undefined 
     disabile: m.disabile,
     ...((m.percentualeCarico ?? 0) !== 100 && { percentualeCarico: m.percentualeCarico ?? 0 }),
     ...((m.mesiCarico ?? 12) !== 12 && { mesiCarico: m.mesiCarico ?? 12 }),
+    ...(m.disabile && { caricoRipartito: toCaricoRipartito(m) }),
   }));
 }
 
@@ -1219,6 +1257,7 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
   const { redditiSostitutivi, altriRedditiSogliaAddizionale = 0 } = model;
   const { enabled: componentiAttive, ...componenti } = model.componentiSostitutive;
   const regole = regoleComponentiSostitutive(Number(model.annoFiscale));
+  const agevolazioneVeneto = haAgevolazioneContribuenteDisabile(model.regione);
   return {
     ral: model.ral,
     mensilita: Number(model.mensilita) as 12 | 13 | 14 | 15,
@@ -1250,8 +1289,13 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
     }),
     ...(altriRedditiSogliaAddizionale > 0 && { altriRedditiSogliaAddizionale }),
     ...(Object.values(redditiSostitutivi).some((reddito) => reddito > 0) && { redditiSostitutivi }),
-    ...(haAgevolazioneContribuenteDisabile(model.regione) &&
-      model.contribuenteDisabile && { contribuenteDisabile: true }),
+    ...(agevolazioneVeneto && model.contribuenteDisabile && { contribuenteDisabile: true }),
+    ...(agevolazioneVeneto &&
+      model.altroFamiliareDisabile.enabled && {
+        altroFamiliareDisabileACarico: {
+          caricoRipartito: toCaricoRipartito(model.altroFamiliareDisabile),
+        },
+      }),
     ...(model.altreDetrazioni > 0 && { altreDetrazioni: model.altreDetrazioni }),
     ...(model.rateDetrazioniFinoAl2021 > 0 && {
       rateDetrazioniFinoAl2021: model.rateDetrazioniFinoAl2021,

@@ -343,18 +343,29 @@ export interface OpzioniDatore {
   annoApprendistato?: number;
 }
 
+/** Dati dell'addizionale regionale quando più contribuenti hanno a carico lo stesso familiare */
+export interface CaricoRipartito {
+  /** Somma degli imponibili degli altri contribuenti. Assente se ancora da indicare. */
+  imponibileAltriDichiaranti?: number;
+}
+
+export interface FamiliareACarico {
+  /** Percentuale di carico (default 100%) */
+  percentualeCarico?: number;
+  /** Mesi a carico nell'anno (default 12) */
+  mesiCarico?: number;
+  /** Carico condiviso ai fini dell'addizionale, anche con detrazione attribuita al 100% */
+  caricoRipartito?: CaricoRipartito;
+}
+
 /** Informazioni su un figlio a carico */
-export interface FiglioACarico {
+export interface FiglioACarico extends FamiliareACarico {
   /** Età del figlio */
   eta: number;
   /** Indica se il figlio è disabile */
   disabile: boolean;
   /** Reddito annuo del figlio (per verifica limite a carico) */
   redditoAnnuo?: number;
-  /** Percentuale di carico (default 100%, 50% se ripartito) */
-  percentualeCarico?: number;
-  /** Mesi a carico nell'anno (default 12): le detrazioni IRPEF e regionali sono rapportate a mese */
-  mesiCarico?: number;
 }
 
 /** Dati per esonero IVS e Bonus mamme, indipendenti dal carico fiscale dei figli */
@@ -369,13 +380,11 @@ export interface LavoratriceMadre {
 }
 
 /** Dati del coniuge a carico */
-export interface ConiugeACarico {
+export interface ConiugeACarico extends FamiliareACarico {
   /** Reddito annuo del coniuge */
   redditoAnnuo: number;
-  /** Percentuale di carico (default 100%) */
-  percentualeCarico?: number;
-  /** Mesi a carico nell'anno (default 12): la detrazione è rapportata a mese */
-  mesiCarico?: number;
+  /** Disabilità ai sensi dell'art. 3 della L. 104/1992 */
+  disabile?: boolean;
 }
 
 /** Dati di un ascendente a carico */
@@ -475,6 +484,8 @@ export interface InputCalcoloStipendio extends Partial<Record<FondoContrattualeI
   altriRedditiSogliaAddizionale?: number;
   /** Contribuente con disabilità (art. 3, L. 104/1992): aliquota agevolata dell'addizionale regionale in Veneto */
   contribuenteDisabile?: boolean;
+  /** Altro familiare con disabilità (art. 3, L. 104/1992) già verificato come fiscalmente a carico, per il Veneto */
+  altroFamiliareDisabileACarico?: Pick<FamiliareACarico, 'caricoRipartito'>;
 
   /** Detrazioni dall'imposta escluse dai limiti o già calcolate, come nei salvataggi precedenti */
   altreDetrazioni?: number;

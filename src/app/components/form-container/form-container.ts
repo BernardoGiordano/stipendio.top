@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, WritableSignal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FormField } from '@angular/forms/signals';
@@ -8,6 +9,7 @@ import {
   createDefaultFondoPersonalizzato,
   createDefaultOnere,
   createDefaultTrasferta,
+  haCaricoRipartito,
   mostraAgevolazioniMadri,
   RimborsiTrasfertaFormModel,
   StipendioFieldTree,
@@ -33,6 +35,7 @@ import {
   elencoComuni,
   elencoRegioni,
   haAgevolazioneContribuenteDisabile,
+  haAgevolazioneFigliDisabili,
 } from '../../../calculator/addizionali/2026';
 import {
   FONDI_CONTRATTUALI,
@@ -146,6 +149,7 @@ function tooltipFondo(fondo: FondoContrattuale): string {
     FormField,
     FormsModule,
     NgSelectComponent,
+    NgTemplateOutlet,
     Field,
     Check,
     Control,
@@ -204,9 +208,13 @@ export class FormContainer {
     altri: 'Altri oneri soggetti al massimale (es. ristrutturazioni)',
   } satisfies Record<TipoOnereDetraibile, string>);
 
-  readonly mostraContribuenteDisabile = computed(() =>
+  readonly mostraAgevolazioneDisabilitaVeneto = computed(() =>
     haAgevolazioneContribuenteDisabile(this.selectedRegione()),
   );
+  readonly mostraAgevolazioneFigliDisabili = computed(() =>
+    haAgevolazioneFigliDisabili(this.selectedRegione()),
+  );
+  readonly haCaricoRipartito = haCaricoRipartito;
 
   /** One row per CCNL, with its funds */
   readonly gruppiFondi = GRUPPI_FONDI.map((gruppo) => ({ ...gruppo, fondi: vociFondi(gruppo.id) }));

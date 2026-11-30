@@ -326,6 +326,78 @@ describe('App form memory', () => {
     expect(partial?.redditiSostitutivi).toEqual({ cedolareSecca: 20_000 });
   });
 
+  it.each([
+    { regione: 'VE', ordinaria: 369, ridotta: 270 },
+    { regione: 'MA', ordinaria: 417.4, ridotta: 369 },
+  ])(
+    '$regione: restores a legacy shared dependent and edits the other taxable income',
+    ({ regione, ordinaria, ridotta }) => {
+      const encoded = btoa(
+        JSON.stringify({
+          annoFiscale: '2026',
+          ral: 30_000 / 0.9081,
+          regione,
+          figli: [{ eta: 10, disabile: true, percentualeCarico: 50 }],
+        }),
+      ).replace(/=+$/, '');
+      window.history.replaceState({}, '', `/?s=${encoded}`);
+      const { fixture, app } = render();
+      const page: HTMLElement = fixture.nativeElement;
+      const label = [...page.querySelectorAll('label')].find(
+        (element) => element.textContent.trim() === 'Imponibile degli altri contribuenti',
+      );
+      const imponibile = label!.control as HTMLInputElement;
+      const addizionale = () => app.calculationResult()?.addizionali.addizionaleRegionale;
+      const enter = (value: string) => {
+        imponibile.value = value;
+        imponibile.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+      };
+
+      expect(imponibile.value).toBe('');
+      expect(addizionale()).toBeCloseTo(ordinaria, 6);
+      enter('20000');
+      expect(app.formModel().figli[0].imponibileAltriDichiaranti).toBe(20_000);
+      expect(addizionale()).toBeCloseTo(ridotta, 6);
+      enter('30000');
+      expect(addizionale()).toBeCloseTo(ordinaria, 6);
+      enter('');
+      expect(addizionale()).toBeCloseTo(ordinaria, 6);
+      enter('0');
+      expect(addizionale()).toBeCloseTo(ridotta, 6);
+
+      const share = TestBed.inject(FormStateShare);
+      const partial = share.deserializeFormState(share.serializeFormState(app.formModel()));
+      expect(share.mergeWithDefaults(partial!).figli[0].imponibileAltriDichiaranti).toBe(0);
+    },
+  );
+
+  it('applies the Veneto disability rate when the spouse is marked disabled in the form', () => {
+    const { fixture, app } = render();
+    app.formModel.update((model) => ({
+      ...model,
+      annoFiscale: '2026',
+      ral: 30_000 / 0.9081,
+      regione: 'VE',
+    }));
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const click = (label: string) => {
+      const element = [...page.querySelectorAll('label')].find(
+        (element) => element.textContent.trim() === label,
+      );
+      element!.control!.click();
+      fixture.detectChanges();
+    };
+
+    click('Coniuge a carico');
+    expect(app.calculationResult()?.addizionali.addizionaleRegionale).toBeCloseTo(369, 6);
+    click('Coniuge con disabilità (L. 104/92)');
+    expect(app.calculationResult()?.addizionali.addizionaleRegionale).toBeCloseTo(270, 6);
+    click('A carico anche di altri contribuenti');
+    expect(app.calculationResult()?.addizionali.addizionaleRegionale).toBeCloseTo(369, 6);
+  });
+
   it.each(['shared link', 'saved form'])(
     'restores substitute-tax income from a legacy %s',
     (source) => {
