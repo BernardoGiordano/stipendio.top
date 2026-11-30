@@ -12,7 +12,7 @@
           label="RAL"
           required
           unit="€ / anno"
-          info="Retribuzione Annua Lorda: il compenso fisso annuo previsto dal contratto, prima di contributi e imposte."
+          info="La retribuzione annua lorda è il compenso fisso prima di contributi e imposte. Per un part-time usa il lordo effettivo del contratto. Se il rapporto inizia o finisce in corso d'anno, indica il lordo fisso percepito nel periodo."
         >
           <input appControl="lg" type="number" [formField]="form.ral" placeholder="Es. 24000" />
         </app-field>
@@ -130,7 +130,7 @@
     <div class="flex flex-wrap items-start gap-x-7 gap-y-3">
       <app-field
         label="Giorni lavorati"
-        info="Le detrazioni lavoro dipendente sono rapportate ai giorni effettivi. Utile per chi non lavora l'intero anno."
+        info="Conta i giorni di calendario del rapporto nell'anno, inclusi festivi, riposi e ferie retribuite. Per un anno intero si parte da 365 giorni anche in part-time. Sottrai le assenze senza diritto a retribuzione. I giorni incidono su detrazione per lavoro dipendente, trattamento integrativo e cuneo fiscale."
         class="w-[120px]"
       >
         <input appControl type="number" [formField]="form.giorniLavorati" placeholder="365" />
