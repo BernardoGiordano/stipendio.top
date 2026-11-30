@@ -338,6 +338,24 @@ export interface AscendenteACarico {
   mesiCarico?: number;
 }
 
+export type TipoOnereDetraibile =
+  | 'art15'
+  | 'mutuiDal2025'
+  | 'mutuiDal2022Al2024'
+  | 'mutuiFinoAl2021'
+  | 'assicurazioniFinoAl2024'
+  | 'partiti'
+  | 'assicurazioniSuperbonus'
+  | 'altri';
+
+export interface OnereDetraibile {
+  tipo: TipoOnereDetraibile;
+  /** Spesa annua ammissibile dopo i limiti della singola agevolazione e prima del limite complessivo */
+  spesa: number;
+  /** Percentuale di detrazione (es. 50), usata solo per il tipo `altri` */
+  aliquota?: number;
+}
+
 /** Input per il calcolo dello stipendio netto */
 export interface InputCalcoloStipendio extends Partial<Record<FondoContrattualeId, boolean>> {
   /** Reddito Annuo Lordo (RAL) */
@@ -381,13 +399,15 @@ export interface InputCalcoloStipendio extends Partial<Record<FondoContrattualeI
 
   /** Altri redditi concorrenti al reddito complessivo (es. redditi fondiari) */
   altriRedditi?: number;
-  /** Redditi sostitutivi rilevanti per i limiti di reddito delle agevolazioni regionali (Bolzano, Campania, Marche) */
+  /** Redditi sostitutivi rilevanti per i limiti delle detrazioni per oneri e delle agevolazioni regionali */
   altriRedditiSogliaAddizionale?: number;
   /** Contribuente con disabilità (art. 3, L. 104/1992): aliquota agevolata dell'addizionale regionale in Veneto */
   contribuenteDisabile?: boolean;
 
-  /** Altre detrazioni spettanti (es. interessi mutuo, spese mediche) */
+  /** Detrazioni dall'imposta escluse dai limiti o già calcolate, come nei salvataggi precedenti */
   altreDetrazioni?: number;
+  /** Oneri da sottoporre ai limiti degli artt. 15 e 16-ter TUIR */
+  oneriDetraibili?: OnereDetraibile[];
 
   /** Fringe benefit tassabili (oltre soglia esenzione) */
   fringeBenefit?: FringeBenefit;
@@ -941,6 +961,15 @@ export interface DettaglioBustePaga {
   aggiuntiva: BustaPaga | null;
 }
 
+export interface DettaglioDetrazioniOneri {
+  detrazioneIniziale: number;
+  massimale: { spesa: number; coefficienteFamiliare: number } | null;
+  riduzioneMassimale: number;
+  riduzioneReddito: number;
+  riduzioneFissa: number;
+  detrazioneSpettante: number;
+}
+
 /** Riepilogo completo detrazioni */
 export interface RiepilogoDetrazioni {
   /** Detrazioni lavoro dipendente */
@@ -949,8 +978,10 @@ export interface RiepilogoDetrazioni {
   carichiFamiliari: number;
   /** Detrazione cuneo fiscale */
   cuneoFiscale: number;
-  /** Altre detrazioni (input utente) */
+  /** Somma delle detrazioni per oneri dopo i limiti e delle altre detrazioni già calcolate */
   altre: number;
+  /** Dettaglio delle riduzioni sugli oneri classificati */
+  oneri?: DettaglioDetrazioniOneri;
   /** Totale detrazioni */
   totale: number;
 }

@@ -3,6 +3,7 @@ import {
   createDefaultAscendente,
   createDefaultFiglio,
   createDefaultFondoPersonalizzato,
+  createDefaultOnere,
   createDefaultFormModel,
   createDefaultTrasferta,
   RimborsiTrasfertaFormModel,
@@ -94,6 +95,10 @@ export class FormStateShare {
     model.fondiPersonalizzati = (model.fondiPersonalizzati ?? []).map((fondo) => ({
       ...createDefaultFondoPersonalizzato(),
       ...fondo,
+    }));
+    model.oneriDetraibili = model.oneriDetraibili.map((onere) => ({
+      ...createDefaultOnere(),
+      ...onere,
     }));
     model.rimborsiTrasferta = this.withTrasferte(model.rimborsiTrasferta);
     return model;

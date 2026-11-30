@@ -29,6 +29,7 @@ import {
   InputCalcoloStipendio,
   LavoratriceMadre,
   ModalitaRimborso,
+  OnereDetraibile,
   OpzioniDatore,
   OpzioniTfr,
   PremioRisultato,
@@ -42,10 +43,7 @@ import {
   Trasfertista,
   VittoAlloggioACarico,
 } from '../../../calculator/types';
-import {
-  haAgevolazioneContribuenteDisabile,
-  haRedditiSostitutiviInSoglia,
-} from '../../../calculator/addizionali/2026';
+import { haAgevolazioneContribuenteDisabile } from '../../../calculator/addizionali/2026';
 import { conIndennitaTrasferta, regimeTrasfertista } from '../../../calculator/impl/2026';
 import {
   FONDI_CONTRATTUALI,
@@ -198,6 +196,8 @@ export interface FiglioACaricoFormModel {
   mesiCarico: number;
 }
 
+export type OnereDetraibileFormModel = Required<OnereDetraibile>;
+
 interface LavoratriceMadreFormModel extends Required<LavoratriceMadre> {
   enabled: boolean;
 }
@@ -247,6 +247,7 @@ export interface StipendioFormModel extends Record<FondoContrattualeId, boolean>
   figli: FiglioACaricoFormModel[];
   ascendenti: AscendenteACaricoFormModel[];
   fondiPersonalizzati: FondoPersonalizzatoFormModel[];
+  oneriDetraibili: OnereDetraibileFormModel[];
 }
 
 function createDefaultAutoAziendale(): AutoAziendaleFormModel {
@@ -411,6 +412,10 @@ export function createDefaultFondoPersonalizzato(): FondoPersonalizzatoFormModel
   };
 }
 
+export function createDefaultOnere(): OnereDetraibileFormModel {
+  return { tipo: 'art15', spesa: 0, aliquota: 0 };
+}
+
 const currentYear = new Date().getFullYear() as AnnoFiscale;
 
 /** RAL shown on first load, so the page opens on a result instead of an empty form */
@@ -431,6 +436,7 @@ export function createDefaultFormModel(): StipendioFormModel {
     altriRedditiSogliaAddizionale: 0,
     contribuenteDisabile: false,
     altreDetrazioni: 0,
+    oneriDetraibili: [],
     haFigliACarico: false,
     ...(Object.fromEntries(FONDI_CONTRATTUALI.map((fondo) => [fondo.id, false])) as Record<
       FondoContrattualeId,
@@ -647,6 +653,19 @@ const figlioSchema = schema<FiglioACaricoFormModel>((path) => {
   validate(path.mesiCarico, validaMesi);
 });
 
+const onereSchema = schema<OnereDetraibileFormModel>((path) => {
+  min(path.spesa, 0, { message: 'Valore non valido' });
+  validate(path.aliquota, ({ value, valueOf }) => {
+    if (valueOf(path.tipo) === 'altri' && valueOf(path.spesa) > 0) {
+      const aliquota = value();
+      if (!(aliquota > 0 && aliquota <= 110)) {
+        return { kind: 'range', message: 'Inserisci una percentuale maggiore di 0 e fino a 110' };
+      }
+    }
+    return null;
+  });
+});
+
 export function mostraAgevolazioniMadri(annoFiscale: string): boolean {
   return ['2024', '2025', '2026'].includes(annoFiscale);
 }
@@ -691,12 +710,7 @@ export const stipendioFormSchema = schema<StipendioFormModel>((path) => {
   });
 
   min(path.altriRedditi, 0, { message: 'Valore non valido' });
-  validate(path.altriRedditiSogliaAddizionale, ({ value, valueOf }) => {
-    if (haRedditiSostitutiviInSoglia(valueOf(path.regione)) && value() < 0) {
-      return { kind: 'min', message: 'Valore non valido' };
-    }
-    return null;
-  });
+  min(path.altriRedditiSogliaAddizionale, 0, { message: 'Valore non valido' });
   min(path.altreDetrazioni, 0, { message: 'Valore non valido' });
 
   // Nested objects
@@ -740,6 +754,7 @@ export const stipendioFormSchema = schema<StipendioFormModel>((path) => {
   applyEach(path.figli, figlioSchema);
   applyEach(path.ascendenti, ascendenteSchema);
   applyEach(path.fondiPersonalizzati, fondoPersonalizzatoSchema);
+  applyEach(path.oneriDetraibili, onereSchema);
 });
 
 // ============================================================================
@@ -1031,6 +1046,7 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
     altriRedditiLavoro,
     ...datiMadre
   } = model.lavoratriceMadre;
+  const oneriDetraibili = model.oneriDetraibili.filter((onere) => onere.spesa > 0);
   return {
     ral: model.ral,
     mensilita: Number(model.mensilita) as 12 | 13 | 14 | 15,
@@ -1044,13 +1060,13 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
     ...(model.aziendaConCigs && { aziendaConCigs: true }),
     ...(!model.iscrittoPost1996 && { iscrittoPost1996: false }),
     ...(model.altriRedditi > 0 && { altriRedditi: model.altriRedditi }),
-    ...(haRedditiSostitutiviInSoglia(model.regione) &&
-      model.altriRedditiSogliaAddizionale > 0 && {
-        altriRedditiSogliaAddizionale: model.altriRedditiSogliaAddizionale,
-      }),
+    ...(model.altriRedditiSogliaAddizionale > 0 && {
+      altriRedditiSogliaAddizionale: model.altriRedditiSogliaAddizionale,
+    }),
     ...(haAgevolazioneContribuenteDisabile(model.regione) &&
       model.contribuenteDisabile && { contribuenteDisabile: true }),
     ...(model.altreDetrazioni > 0 && { altreDetrazioni: model.altreDetrazioni }),
+    ...(oneriDetraibili.length > 0 && { oneriDetraibili }),
     ...(model.haFigliACarico && { haFigliACarico: true }),
     ...(agevolazioniMadriAttive &&
       mostraAgevolazioniMadri(model.annoFiscale) && {

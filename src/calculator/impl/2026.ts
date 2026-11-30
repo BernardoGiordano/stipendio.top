@@ -43,6 +43,7 @@ import { StipendioCalculator } from '../calculator';
 import { calcolaAddizionali } from '../addizionali/2026';
 import { calcolaFondi, dettagliFondi } from '../fondi/2026';
 import { calcolaCostiDatore } from '../datore/2026';
+import { calcolaDetrazioniOneri } from '../detrazioni-oneri';
 import { calcolaTfr } from '../tfr/2026';
 import { ripartisci, somma, totali } from '../ripartizione';
 import {
@@ -1343,6 +1344,7 @@ function calcolaBorsaDiStudioContratto(input: InputCalcoloStipendio): OutputCalc
 
 /** Parametri del calcolo di IRPEF, detrazioni, bonus e addizionali */
 interface ContestoImposte {
+  annoFiscale: InputCalcoloStipendio['annoFiscale'];
   /** Reddito di lavoro dipendente al netto di contributi e deduzioni, prima dell'esenzione impatriati */
   redditoLavoroDipendenteLordo: number;
   regimeImpatriati: boolean;
@@ -1350,6 +1352,7 @@ interface ContestoImposte {
   borsaDiStudio: BorsaDiStudio | undefined;
   altriRedditi: number;
   altreDetrazioni: number;
+  oneriDetraibili: NonNullable<InputCalcoloStipendio['oneriDetraibili']>;
   giorniLavorati: number;
   tipoContratto: TipoContratto;
   coniuge: ConiugeACarico | undefined;
@@ -1382,7 +1385,6 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     redditoLavoroDipendenteLordo,
     regimeImpatriatiMinorenni,
     altriRedditi,
-    altreDetrazioni,
     giorniLavorati,
     tipoContratto,
     coniuge,
@@ -1465,13 +1467,20 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
   );
 
   // 12. CALCOLO TOTALE DETRAZIONI
-  const totaleDetrazioniPreTI =
-    detrazioniLavoro.detrazioneEffettiva +
-    detrazioniFamiliari.totaleDetrazioniFamiliari +
-    altreDetrazioni;
+  const figliACarico = (figli ?? []).filter(isFiglioACarico);
+  const oneri = calcolaDetrazioniOneri(
+    ctx.oneriDetraibili,
+    redditoComplessivo + altriRedditiSogliaAddizionale,
+    figliACarico,
+    ctx.annoFiscale,
+  );
+  const altreDetrazioni = ctx.altreDetrazioni + (oneri?.dettaglio.detrazioneSpettante ?? 0);
+  const detrazioniLavoroEFamiglia =
+    detrazioniLavoro.detrazioneEffettiva + detrazioniFamiliari.totaleDetrazioniFamiliari;
 
   // 13. CALCOLO TRATTAMENTO INTEGRATIVO
   // Le soglie includono la quota esente impatriati; IRPEF e detrazioni restano sul reddito ridotto.
+  // Tra le spese classificate rilevano solo gli interessi sui mutui contratti entro il 2021.
   // La capienza usa l'imposta lorda sui soli redditi di lavoro dipendente e assimilati
   // (artt. 49 e 50 TUIR, inclusa la borsa di studio, art. 50, c. 1, lett. c).
   const irpefLordaRedditiLavoro = calcolaIrpefLorda(
@@ -1482,7 +1491,7 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     irpef.irpefLorda,
     irpefLordaRedditiLavoro,
     detrazioniLavoro,
-    totaleDetrazioniPreTI,
+    detrazioniLavoroEFamiglia + ctx.altreDetrazioni + (oneri?.detrazioneMutuiFinoAl2021 ?? 0),
     importoEsenteImpatriati,
   );
 
@@ -1503,7 +1512,7 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     redditoComplessivo,
     regione,
     comune,
-    figliACarico: (figli ?? []).filter(isFiglioACarico),
+    figliACarico,
     altriRedditiSogliaAddizionale,
     irpefDovuta: irpefFinale > 0,
     contribuenteDisabile,
@@ -1515,11 +1524,8 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     carichiFamiliari: detrazioniFamiliari.totaleDetrazioniFamiliari,
     cuneoFiscale: cuneoFiscale.detrazioneAggiuntiva,
     altre: altreDetrazioni,
-    totale:
-      detrazioniLavoro.detrazioneEffettiva +
-      detrazioniFamiliari.totaleDetrazioniFamiliari +
-      cuneoFiscale.detrazioneAggiuntiva +
-      altreDetrazioni,
+    ...(oneri && { oneri: oneri.dettaglio }),
+    totale: detrazioniLavoroEFamiglia + cuneoFiscale.detrazioneAggiuntiva + altreDetrazioni,
   };
 
   return {
@@ -1694,6 +1700,7 @@ export class Calculator2026 implements StipendioCalculator {
       altriRedditiSogliaAddizionale = 0,
       contribuenteDisabile = false,
       altreDetrazioni = 0,
+      oneriDetraibili = [],
       fringeBenefit: fringeBenefitInput,
       haFigliACarico = false,
       rimborsiTrasferta: rimborsiTrasfertaInput,
@@ -1829,12 +1836,14 @@ export class Calculator2026 implements StipendioCalculator {
 
     // 7b-14. REGIME IMPATRIATI, BORSA DI STUDIO, IRPEF, DETRAZIONI, BONUS E ADDIZIONALI
     const contestoImposte: ContestoImposte = {
+      annoFiscale: input.annoFiscale,
       redditoLavoroDipendenteLordo,
       regimeImpatriati: regimeImpatriatiFlag,
       regimeImpatriatiMinorenni,
       borsaDiStudio: borsaDiStudioInput,
       altriRedditi,
       altreDetrazioni,
+      oneriDetraibili,
       giorniLavorati,
       tipoContratto,
       coniuge,
