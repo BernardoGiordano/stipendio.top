@@ -11,6 +11,7 @@ import {
   createDefaultTrasferta,
   haCaricoRipartito,
   mostraAgevolazioniMadri,
+  opzioniAnnoFiscale,
   RimborsiTrasfertaFormModel,
   StipendioFieldTree,
   StipendioFormModel,
@@ -259,7 +260,7 @@ export class FormContainer {
     { value: 'borsaDiStudio', label: 'Borsa di studio (dottorato, specializzazione)' },
   ];
 
-  readonly anniFiscali = ['2026', '2027', '2028', '2029', '2030'];
+  readonly anniFiscali = computed(() => opzioniAnnoFiscale(this.formModel()().annoFiscale));
   readonly regimiImpatriati = Object.entries(REGIMI_IMPATRIATI).map(
     ([value, { label, percentualeEsenzione }]) => ({
       value,

@@ -15,7 +15,7 @@ Nota: questo progetto è stato scritto nel corso di un weekend tramite il parzia
 - Esonero IVS e Bonus mamme INPS per le lavoratrici madri.
 - Fondi contrattuali dei principali CCNL (Commercio e Turismo, Dirigenti Terziario, Metalmeccanici, Dirigenti Industria), preset per i fondi pensione negoziali (Cometa, Fon.Te., Previndai) e fondi personalizzati con trattamento fiscale a scelta.
 - Dettaglio di tutte le componenti del calcolo, con formule e spiegazioni.
-- Calcolo differenziato per gli anni fiscali (Attualmente solo 2026, ma aggiornabile nel tempo, preservando la retrocompatibilità).
+- Calcolo differenziato per gli anni fiscali (Attualmente solo 2026, ma aggiornabile nel tempo, preservando la retrocompatibilità). I moduli propongono solo gli anni con un calcolatore registrato. Un link condiviso o un salvataggio con un anno non supportato mostra un avviso al posto del risultato e la funzione `calcolaStipendioNetto` lancia `AnnoFiscaleNonSupportatoError`, senza ripiegare sui parametri di un altro anno.
 - Grafico Sankey per mostrare l'incidenza di ogni componente sul totale percepito.
 - Grafico a gradiente per visualizzare la proiezione dello stipendio netto/percepito in funzione della RAL e dei parametri desiderati.
 - Possibilità di salvare e condividere le impostazioni inserite nella form di calcolo in maniera completamente anonima (il sito non memorizza nessuna informazione sulla vostra sessione e sui dati inseriti).

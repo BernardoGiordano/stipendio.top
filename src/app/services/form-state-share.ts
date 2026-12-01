@@ -98,6 +98,13 @@ export class FormStateShare {
       auto.assegnazione = 'daLuglio2020Al2024';
     }
     model.fringeBenefit.autoAziendale = auto;
+    // The select holds strings, while a hand-written link may store the year as a number.
+    // An unsupported year is kept, so the form can show that it cannot be calculated.
+    const anno: unknown = model.annoFiscale;
+    if (typeof anno === 'number') {
+      // An empty value comes back from JSON as NaN
+      model.annoFiscale = Number.isFinite(anno) ? String(anno) : '';
+    }
     model.regimeImpatriati = normalizzaRegimeImpatriati(model.regimeImpatriati);
     model.figli = model.figli.map((figlio) => ({ ...createDefaultFiglio(), ...figlio }));
     model.ascendenti = model.ascendenti.map((ascendente) => ({
