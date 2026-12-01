@@ -9489,8 +9489,7 @@ export const ADDIZIONALI_COMUNALI: Record<string, AddizionaleComunale> = {
     p: 'TA',
     r: 'PU',
     s: [
-      { l: 15_000, a: 0.007 },
-      { l: 28_000, a: 0.008 },
+      { l: 28_000, a: 0.007 },
       { l: 50_000, a: 0.008 },
       { l: Infinity, a: 0.008 },
     ],
@@ -13006,7 +13005,7 @@ export const ADDIZIONALI_COMUNALI: Record<string, AddizionaleComunale> = {
   },
   G864: { n: 'Pontida', p: 'BG', r: 'LO', a: 0.008 },
   G865: { n: 'Pontinia', p: 'LT', r: 'LA', a: 0.008 },
-  G866: { n: 'Pontinvrea', p: 'SV', r: 'LI', a: 0.006 },
+  G866: { n: 'Pontinvrea', p: 'SV', r: 'LI', a: 0.008, e: 10_000 },
   G867: { n: 'Pontirolo Nuovo', p: 'BG', r: 'LO', a: 0.006, e: 15_000 },
   G869: { n: 'Pontoglio', p: 'BS', r: 'LO', a: 0.006, e: 8_999.99 },
   G870: {
