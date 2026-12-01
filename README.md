@@ -341,6 +341,7 @@ Le detrazioni per figli sono proporzionate alla percentuale e ai mesi di carico.
 ##### Addizionale Comunale
 
 - **Range:** 0% − 0,8%
+- **Delibere:** vale l'ultima delibera pubblicata dal MEF, anche di un anno precedente se il comune non ne ha adottate di nuove. Se la delibera non applica l'addizionale, l'aliquota è 0%.
 - **Esenzioni:** variabili per comune (es. Roma: esenzione ≤€14.000). Il calcolatore applica tre tipi di soglia:
   - generale, per qualsiasi reddito;
   - riservata ai redditi di lavoro dipendente, assimilati e pensione. Vale se non indichi altri redditi, cedolare secca o reddito forfettario. I redditi di altri rapporti di lavoro non la escludono;

@@ -8,6 +8,7 @@ matching the `AddizionaleComunale` type, keyed by CODICE_CATASTALE.
 Output format (TypeScript):
   { n: string; p: string; r: string; a: number; e?: number }
   | { n: string; p: string; r: string; s: Array<{ l: number; a: number }>; e?: number }
+  A flat rate of 0 marks a comune whose deliberation does not apply the addizionale.
   Either entry can also have:
     es   general income limit, excluding the limit itself
     el   income limit that applies only when all income comes from employment,
@@ -308,6 +309,26 @@ def collect_aliquota_fascia_pairs(row: dict) -> list[tuple[float | None, str]]:
     return pairs
 
 
+def is_non_applica(row: dict) -> bool:
+    """Check if the NOTE column says that the comune does not apply the addizionale."""
+    return "NON APPLICA" in row.get("NOTE", "").upper()
+
+
+def is_explicit_zero(row: dict, pairs: list[tuple[float | None, str]]) -> bool:
+    """Check if a row without positive rates sets the addizionale to zero.
+
+    A deliberation can abolish the addizionale with a 0 rate, usually with the note
+    NON APPLICA. Comuni with no data for the year carry the "0*" placeholder instead,
+    which parse_rate turns into None so that the previous year's rates stay in force.
+    Rows listing only exemptions with a 0 rate only complete another deliberation.
+    """
+    if any(rate is not None and rate > 0 for rate, _ in pairs):
+        return False
+    return is_non_applica(row) or any(
+        rate == 0 and not is_exemption_fascia(fascia) for rate, fascia in pairs
+    )
+
+
 def parse_row(row: dict) -> tuple[str, dict] | None:
     """Parse a single CSV row into a (key, entry) tuple.
     Returns None if the row has no usable data (e.g. "0*" placeholder).
@@ -322,10 +343,17 @@ def parse_row(row: dict) -> tuple[str, dict] | None:
     nome = capitalize_nome(nome_raw)
 
     pairs = collect_aliquota_fascia_pairs(row)
+    result: dict = {"n": nome, "p": pr, "r": regione}
+
+    if is_explicit_zero(row, pairs):
+        # Exemptions do not matter when nothing is due
+        result["a"] = 0
+        return codice, result
+    if is_non_applica(row):
+        print(f"Warning: {codice} is marked NON APPLICA but has positive rates", file=sys.stderr)
     if not pairs:
         return None
 
-    result: dict = {"n": nome, "p": pr, "r": regione}
     bracket_pairs: list[tuple[float, str]] = []
     has_exemption_text = False
 
