@@ -54,6 +54,11 @@ import {
 } from '../../../calculator/impl/2026';
 import { regoleComponentiSostitutive } from '../../../calculator/componenti-sostitutive';
 import {
+  ANNI_FISCALI_SUPPORTATI,
+  annoFiscalePredefinito,
+  isAnnoFiscaleSupportato,
+} from '../../../calculator/calculator';
+import {
   FONDI_CONTRATTUALI,
   FondoPensionePresetId,
   PRESET_FONDI_PENSIONE,
@@ -466,7 +471,7 @@ export function createDefaultOnere(): OnereDetraibileFormModel {
   return { tipo: 'art15', spesa: 0, aliquota: 0 };
 }
 
-const currentYear = new Date().getFullYear() as AnnoFiscale;
+const annoPredefinito = annoFiscalePredefinito(new Date().getFullYear());
 
 /** RAL shown on first load, so the page opens on a result instead of an empty form */
 export const RAL_ESEMPIO = 35000;
@@ -476,7 +481,7 @@ export function createDefaultFormModel(): StipendioFormModel {
     ral: 0,
     mensilita: '13',
     tipoContratto: 'indeterminato',
-    annoFiscale: String(currentYear),
+    annoFiscale: String(annoPredefinito),
     regione: 'AB',
     comune: 'DEFAULT',
     retribuzioneVariabile: 0,
@@ -726,6 +731,46 @@ const onereSchema = schema<OnereDetraibileFormModel>((path) => {
   });
 });
 
+export interface OpzioneAnnoFiscale {
+  value: string;
+  label: string;
+  disabled: boolean;
+}
+
+/** Whether a form value names a year the calculator registry covers */
+export function annoFiscaleSupportato(annoFiscale: string): boolean {
+  return isAnnoFiscaleSupportato(Number(annoFiscale));
+}
+
+/**
+ * The years both forms offer, from the calculator registry. An unsupported year from a
+ * shared link or saved form stays visible as a disabled option, so the select shows it.
+ */
+export function opzioniAnnoFiscale(annoFiscale: string): OpzioneAnnoFiscale[] {
+  const supportati = ANNI_FISCALI_SUPPORTATI.map((anno) => ({
+    value: String(anno),
+    label: String(anno),
+    disabled: false,
+  }));
+  return annoFiscaleSupportato(annoFiscale)
+    ? supportati
+    : [
+        {
+          value: annoFiscale,
+          label: annoFiscale.trim() ? `${annoFiscale} (non supportato)` : 'Nessun anno',
+          disabled: true,
+        },
+        ...supportati,
+      ];
+}
+
+function messaggioAnnoNonSupportato(annoFiscale: string): string {
+  const anni = ANNI_FISCALI_SUPPORTATI.join(', ');
+  return annoFiscale.trim()
+    ? `Il calcolo per il ${annoFiscale} non è disponibile. Anni supportati: ${anni}.`
+    : `Seleziona un anno fiscale. Anni supportati: ${anni}.`;
+}
+
 export function mostraAgevolazioniMadri(annoFiscale: string): boolean {
   return ['2025', '2026'].includes(annoFiscale);
 }
@@ -756,6 +801,12 @@ export const stipendioFormSchema = schema<StipendioFormModel>((path) => {
     if (v > 15) return { kind: 'max', message: 'Massimo 15 mensilità' };
     return null;
   });
+
+  validate(path.annoFiscale, ({ value }) =>
+    annoFiscaleSupportato(value())
+      ? null
+      : { kind: 'annoFiscale', message: messaggioAnnoNonSupportato(value()) },
+  );
 
   required(path.regione, { message: 'Regione obbligatoria' });
   minLength(path.regione, 2, { message: 'Codice regione non valido' });

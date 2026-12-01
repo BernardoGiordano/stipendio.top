@@ -228,11 +228,15 @@
       class="min-w-0 scroll-mt-4 rounded-[26px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:flex-[calc(1-var(--split-ratio))_1_0%]"
     >
       @if (isBorsaDiStudio()) {
-        <app-results-borsa [result]="calculationResult()">
+        <app-results-borsa [result]="calculationResult()" [annoNonSupportato]="annoNonSupportato()">
           <app-share-link [copied]="formStateShare.linkCopied()" (share)="copyShareableLink()" />
         </app-results-borsa>
       } @else {
-        <app-results [result]="calculationResult()" [baseInput]="calculationInput()">
+        <app-results
+          [result]="calculationResult()"
+          [baseInput]="calculationInput()"
+          [annoNonSupportato]="annoNonSupportato()"
+        >
           <app-share-link [copied]="formStateShare.linkCopied()" (share)="copyShareableLink()" />
         </app-results>
       }

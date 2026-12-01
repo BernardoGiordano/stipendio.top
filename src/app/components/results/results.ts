@@ -18,6 +18,7 @@ import {
   OutputCalcoloStipendio,
   TrattamentoFiscaleFondo,
 } from '../../../calculator/types';
+import { ANNI_FISCALI_SUPPORTATI } from '../../../calculator/calculator';
 import { REGIONE_LABELS } from '../../../calculator/addizionali/2026.regionali';
 import { QUOTA_IMPONIBILE_TRASFERTISTA } from '../../../calculator/impl/2026';
 import { VOCE_BONUS_MAMME } from '../../../calculator/lavoratrice-madre';
@@ -107,6 +108,9 @@ export class Results {
 
   readonly result = input<OutputCalcoloStipendio | null>(null);
   readonly baseInput = input<InputCalcoloStipendio | null>(null);
+  /** The selected year, when the registry has no calculator for it */
+  readonly annoNonSupportato = input<string | null>(null);
+  readonly anniSupportati = ANNI_FISCALI_SUPPORTATI.join(', ');
 
   readonly ripartizione = computed(() => {
     const r = this.result();

@@ -21,8 +21,8 @@
         class="flex-[1_1_120px]"
       >
         <select appControl [formField]="form.annoFiscale">
-          @for (anno of anniFiscali; track anno) {
-            <option [value]="anno">{{ anno }}</option>
+          @for (anno of anniFiscali(); track anno.value) {
+            <option [value]="anno.value" [disabled]="anno.disabled">{{ anno.label }}</option>
           }
         </select>
       </app-field>

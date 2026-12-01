@@ -18,6 +18,7 @@ import { AnimatedAmount } from './components/ledger/ledger';
 import { ShareLink } from './components/share-link/share-link';
 import { LINKS, NAV_LINKS } from './links';
 import {
+  annoFiscaleSupportato,
   createDefaultFormModel,
   createStipendioForm,
   RAL_ESEMPIO,
@@ -112,6 +113,12 @@ export class App {
   readonly canUndoReset = computed(() => this.lastReset()?.after === this.formModel());
 
   readonly isBorsaDiStudio = computed(() => this.formModel().tipoContratto === 'borsaDiStudio');
+
+  /** A year no calculator covers, from a shared link or a saved form: the results explain it */
+  readonly annoNonSupportato = computed(() => {
+    const anno = this.formModel().annoFiscale;
+    return annoFiscaleSupportato(anno) ? null : anno;
+  });
 
   /** Whether the form was loaded from a shared URL */
   readonly loadedFromUrl = signal(false);

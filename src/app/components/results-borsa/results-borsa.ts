@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { OutputCalcoloStipendio } from '../../../calculator/types';
+import { ANNI_FISCALI_SUPPORTATI } from '../../../calculator/calculator';
 import { formatCurrency } from '../../utils/intl';
 import { LedgerCard, LedgerRow } from '../ledger/ledger';
 import { ripartizioneRal } from '../tray/breakdown';
@@ -13,6 +14,9 @@ import { Kpi, Stat, Tray } from '../tray/tray';
 })
 export class ResultsBorsa {
   readonly result = input<OutputCalcoloStipendio | null>(null);
+  /** The selected year, when the registry has no calculator for it */
+  readonly annoNonSupportato = input<string | null>(null);
+  readonly anniSupportati = ANNI_FISCALI_SUPPORTATI.join(', ');
 
   readonly ripartizione = computed(() => {
     const r = this.result();
