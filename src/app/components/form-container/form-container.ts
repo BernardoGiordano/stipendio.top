@@ -271,6 +271,8 @@ export class FormContainer {
     }),
   );
   readonly mostraAgevolazioniMadri = mostraAgevolazioniMadri;
+  readonly infoRinunciaSostitutiva =
+    "Con la rinuncia scritta al datore l'importo torna a IRPEF e addizionali ordinarie. Contributi e altre componenti non cambiano.";
   readonly regoleComponenti = computed(() =>
     regoleComponentiSostitutive(Number(this.formModel()().annoFiscale)),
   );

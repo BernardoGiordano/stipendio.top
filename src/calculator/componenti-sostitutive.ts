@@ -32,8 +32,12 @@ export function calcolaQuoteComponentiSostitutive(
   const regole = regoleComponentiSostitutive(anno);
   const reddito = dati?.redditoAnnoPrecedente ?? NaN;
   const entroSoglia = (soglia: number) => reddito >= 0 && reddito <= soglia;
-  const aliquota = (regola: { sogliaReddito: number; aliquota: number } | undefined) =>
-    regola && entroSoglia(regola.sogliaReddito) ? regola.aliquota : 0;
+  // Incrementi e turni ammettono la rinuncia del lavoratore (L. 199/2025, art. 1, c. 7 e 10-11):
+  // l'importo resta nel lordo e nei contributi e torna a IRPEF e addizionali ordinarie
+  const aliquota = (
+    regola: { sogliaReddito: number; aliquota: number } | undefined,
+    rinuncia = false,
+  ) => (regola && !rinuncia && entroSoglia(regola.sogliaReddito) ? regola.aliquota : 0);
   const incrementiCcnl = Math.min(importo(dati?.incrementiCcnl), importo(ral));
   const maggiorazioniTurni = importo(dati?.maggiorazioniTurni);
   const mance = importo(dati?.mance);
@@ -47,9 +51,9 @@ export function calcolaQuoteComponentiSostitutive(
     maggiorazioniTurni,
     mance,
     manceAgevolate,
-    aliquotaCcnl: aliquota(regole.incrementiCcnl),
+    aliquotaCcnl: aliquota(regole.incrementiCcnl, dati?.rinunciaIncrementiCcnl),
     limiteTurni: regole.maggiorazioniTurni?.limite ?? 0,
-    aliquotaTurni: aliquota(regole.maggiorazioniTurni),
+    aliquotaTurni: aliquota(regole.maggiorazioniTurni, dati?.rinunciaMaggiorazioniTurni),
     aliquotaMance: regole.mance?.aliquota ?? 0,
     bonusTurismo:
       Math.min(

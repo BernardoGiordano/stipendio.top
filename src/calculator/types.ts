@@ -182,12 +182,17 @@ export interface ComponentiSostitutive {
   redditoAnnoPrecedente?: number;
   /** Quota lorda degli incrementi da rinnovi CCNL del privato già inclusa nella RAL */
   incrementiCcnl?: number;
+  /** Rinuncia scritta alla sostitutiva sugli incrementi: tornano a IRPEF e addizionali ordinarie */
+  rinunciaIncrementiCcnl?: boolean;
   /** Maggiorazioni e indennità lorde oltre la RAL, nel privato fuori dal comparto turismo */
   maggiorazioniTurni?: number;
+  /** Rinuncia scritta alla sostitutiva su notturno, festivo e turni */
+  rinunciaMaggiorazioniTurni?: boolean;
   /** Mance annue dei clienti di strutture ricettive ed esercizi di somministrazione */
   mance?: number;
   /** Reddito di lavoro dell'anno nel comparto ricettivo e della ristorazione, mance incluse */
   redditoCompartoMance?: number;
+  /** Rinuncia scritta alla sostitutiva sulle mance */
   rinunciaMance?: boolean;
   /** Retribuzione lorda per notturno e straordinario festivo nel turismo, già inserita nel lordo */
   retribuzioneAgevolabileTurismo?: number;
