@@ -196,7 +196,9 @@ interface ComponentiSostitutiveFormModel {
   enabled: boolean;
   redditoAnnoPrecedente: number;
   incrementiCcnl: number;
+  rinunciaIncrementiCcnl: boolean;
   maggiorazioniTurni: number;
+  rinunciaMaggiorazioniTurni: boolean;
   mance: number;
   redditoCompartoMance: number;
   rinunciaMance: boolean;
@@ -507,7 +509,9 @@ export function createDefaultFormModel(): StipendioFormModel {
       enabled: false,
       redditoAnnoPrecedente: NaN,
       incrementiCcnl: 0,
+      rinunciaIncrementiCcnl: false,
       maggiorazioniTurni: 0,
+      rinunciaMaggiorazioniTurni: false,
       mance: 0,
       redditoCompartoMance: NaN,
       rinunciaMance: false,
