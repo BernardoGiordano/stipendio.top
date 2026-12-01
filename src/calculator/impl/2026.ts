@@ -24,6 +24,7 @@ import {
   DettaglioTrattamentoIntegrativo,
   DestinazioneVoce,
   DettaglioAddizionali,
+  FamiliareACarico,
   FiglioACarico,
   FringeBenefit,
   InputCalcoloStipendio,
@@ -162,12 +163,13 @@ const DETRAZIONE_CONIUGE = {
   sogliaFascia1: 15_000,
   sogliaFascia2: 40_000,
   sogliaFascia3: 80_000,
+  /** Spettano oltre l'estremo inferiore e fino a quello superiore incluso (art. 12, c. 1, lett. b, TUIR) */
   maggiorazioni: [
-    { min: 29_000, max: 29_200, importo: 10 },
-    { min: 29_200, max: 34_700, importo: 20 },
-    { min: 34_700, max: 35_000, importo: 30 },
-    { min: 35_000, max: 35_100, importo: 20 },
-    { min: 35_100, max: 35_200, importo: 10 },
+    { oltre: 29_000, finoA: 29_200, importo: 10 },
+    { oltre: 29_200, finoA: 34_700, importo: 20 },
+    { oltre: 34_700, finoA: 35_000, importo: 30 },
+    { oltre: 35_000, finoA: 35_100, importo: 20 },
+    { oltre: 35_100, finoA: 35_200, importo: 10 },
   ],
 } as const;
 
@@ -681,33 +683,57 @@ function calcolaDetrazioniLavoroDipendente(
   };
 }
 
+/** Detrazione per il coniuge a carico per l'intero anno (art. 12, c. 1, lett. a e b, TUIR) */
+function importoDetrazioneConiuge(redditoComplessivo: number): number {
+  const params = DETRAZIONE_CONIUGE;
+
+  if (redditoComplessivo <= params.sogliaFascia1) {
+    return Math.max(
+      0,
+      params.importoBaseFascia1 -
+        params.coefficienteRiduzioneFascia1 * (redditoComplessivo / params.sogliaFascia1),
+    );
+  }
+  if (redditoComplessivo <= params.sogliaFascia2) {
+    const maggiorazione = params.maggiorazioni.find(
+      ({ oltre, finoA }) => redditoComplessivo > oltre && redditoComplessivo <= finoA,
+    );
+    return params.importoFissoFascia2 + (maggiorazione?.importo ?? 0);
+  }
+  if (redditoComplessivo <= params.sogliaFascia3) {
+    return (
+      (params.importoFissoFascia2 * (params.sogliaFascia3 - redditoComplessivo)) /
+      (params.sogliaFascia3 - params.sogliaFascia2)
+    );
+  }
+  return 0;
+}
+
 function calcolaDetrazioneConiuge(redditoComplessivo: number, coniuge?: ConiugeACarico): number {
   if (!coniuge) return 0;
 
-  const percentuale = (coniuge.percentualeCarico ?? 100) / 100;
-  const params = DETRAZIONE_CONIUGE;
-  let detrazione = 0;
+  return (
+    importoDetrazioneConiuge(redditoComplessivo) *
+    quotaCarico(coniuge.percentualeCarico) *
+    coefficienteMesi(coniuge.mesiCarico)
+  );
+}
 
-  if (redditoComplessivo <= params.sogliaFascia1) {
-    detrazione =
-      params.importoBaseFascia1 -
-      params.coefficienteRiduzioneFascia1 * (redditoComplessivo / params.sogliaFascia1);
-  } else if (redditoComplessivo <= params.sogliaFascia2) {
-    detrazione = params.importoFissoFascia2;
-    for (const magg of params.maggiorazioni) {
-      if (redditoComplessivo >= magg.min && redditoComplessivo < magg.max) {
-        detrazione += magg.importo;
-        break;
-      }
-    }
-  } else if (redditoComplessivo <= params.sogliaFascia3) {
-    const coefficiente = (params.sogliaFascia3 - redditoComplessivo) / 40_000;
-    detrazione = params.importoFissoFascia2 * coefficiente;
-  } else {
-    detrazione = 0;
-  }
+/** Quota della detrazione attribuita al contribuente, tra 0 e 1 (100% se non indicata) */
+function quotaCarico(percentualeCarico: number | undefined): number {
+  if (percentualeCarico === undefined || !Number.isFinite(percentualeCarico)) return 1;
+  return Math.min(100, Math.max(0, percentualeCarico)) / 100;
+}
 
-  return Math.max(0, detrazione * percentuale) * coefficienteMesi(coniuge.mesiCarico);
+/**
+ * Le detrazioni per i familiari residenti all'estero non spettano ai contribuenti che non sono
+ * cittadini italiani, di uno Stato UE o SEE (art. 12 TUIR, come modificato dalla L. 207/2024, art. 1, c. 11)
+ */
+function detrazioneSpetta(
+  familiare: Pick<FamiliareACarico, 'residenteEstero'>,
+  cittadinanzaUeSee: boolean,
+): boolean {
+  return cittadinanzaUeSee || !familiare.residenteEstero;
 }
 
 /** Quota dell'anno in cui il familiare è a carico: le detrazioni sono rapportate a mese (art. 12, c. 3, TUIR) */
@@ -727,6 +753,7 @@ function isFiglioACarico(figlio: FiglioACarico): boolean {
 function calcolaDetrazioneFigli(
   redditoComplessivo: number,
   figliACarico: FiglioACarico[],
+  primoFiglioComeConiuge = false,
 ): { detrazione: number; numeroFigli: number } {
   const params = DETRAZIONI_FAMILIARI;
 
@@ -748,11 +775,23 @@ function calcolaDetrazioneFigli(
   const rapporto = Math.max(0, (coefficiente - redditoComplessivo) / coefficiente);
   const detrazioneAnnuaPerFiglio = params.importoTeoricoFigli * rapporto;
 
+  // In mancanza dell'altro genitore, al primo figlio spetta la detrazione per il coniuge se più
+  // conveniente (art. 12, c. 1, lett. c, TUIR). Il primo figlio è il più grande tra quelli con
+  // diritto alla detrazione.
+  const primoFiglio = primoFiglioComeConiuge
+    ? figliConDetrazione.reduce((primo, figlio) => (figlio.eta > primo.eta ? figlio : primo))
+    : undefined;
+  const detrazioneAnnuaPrimoFiglio = Math.max(
+    detrazioneAnnuaPerFiglio,
+    importoDetrazioneConiuge(redditoComplessivo),
+  );
+
   let detrazioneTotale = 0;
   for (const figlio of figliConDetrazione) {
-    const percentuale = (figlio.percentualeCarico ?? 100) / 100;
+    const detrazioneAnnua =
+      figlio === primoFiglio ? detrazioneAnnuaPrimoFiglio : detrazioneAnnuaPerFiglio;
     detrazioneTotale +=
-      detrazioneAnnuaPerFiglio * percentuale * coefficienteMesi(figlio.mesiCarico);
+      detrazioneAnnua * quotaCarico(figlio.percentualeCarico) * coefficienteMesi(figlio.mesiCarico);
   }
 
   return { detrazione: detrazioneTotale, numeroFigli };
@@ -760,28 +799,34 @@ function calcolaDetrazioneFigli(
 
 function calcolaDetrazioneAscendenti(
   redditoComplessivo: number,
-  ascendenti?: AscendenteACarico[],
+  ascendenti: AscendenteACarico[] | undefined,
+  cittadinanzaUeSee: boolean,
 ): { detrazione: number; numeroAscendenti: number } {
   if (!ascendenti || ascendenti.length === 0) {
     return { detrazione: 0, numeroAscendenti: 0 };
   }
 
   const params = DETRAZIONI_FAMILIARI;
+  const rapporto = Math.max(
+    0,
+    (params.coefficienteBaseAltri - redditoComplessivo) / params.coefficienteBaseAltri,
+  );
   let detrazioneTotale = 0;
   let numeroAscendentiConDetrazione = 0;
 
   for (const ascendente of ascendenti) {
     if (!ascendente.convivente) continue;
     if (ascendente.redditoAnnuo > params.limiteRedditoCarico) continue;
+    if (!detrazioneSpetta(ascendente, cittadinanzaUeSee)) continue;
 
     numeroAscendentiConDetrazione++;
 
-    if (redditoComplessivo < params.coefficienteBaseAltri) {
-      const rapporto =
-        (params.coefficienteBaseAltri - redditoComplessivo) / params.coefficienteBaseAltri;
-      detrazioneTotale +=
-        params.importoTeoricoAltri * rapporto * coefficienteMesi(ascendente.mesiCarico);
-    }
+    // La detrazione è ripartita pro quota tra coloro che ne hanno diritto (art. 12, c. 1, lett. d, TUIR)
+    detrazioneTotale +=
+      params.importoTeoricoAltri *
+      rapporto *
+      quotaCarico(ascendente.percentualeCarico) *
+      coefficienteMesi(ascendente.mesiCarico);
   }
 
   return { detrazione: detrazioneTotale, numeroAscendenti: numeroAscendentiConDetrazione };
@@ -1363,6 +1408,8 @@ interface ContestoImposte {
   coniuge: ConiugeACarico | undefined;
   figli: FiglioACarico[] | undefined;
   ascendenti: AscendenteACarico[] | undefined;
+  genitoreSolo: boolean;
+  cittadinanzaUeSee: boolean;
   regione: string;
   comune: string;
   redditiSostitutiviDiRiferimento: number;
@@ -1404,6 +1451,8 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     coniuge,
     figli,
     ascendenti,
+    genitoreSolo,
+    cittadinanzaUeSee,
     regione,
     comune,
     redditiSostitutiviDiRiferimento,
@@ -1452,14 +1501,22 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     coniuge && coniuge.redditoAnnuo <= DETRAZIONI_FAMILIARI.limiteRedditoCarico
       ? coniuge
       : undefined;
-  const detrazioneConiuge = calcolaDetrazioneConiuge(redditoDiRiferimento, coniugeACarico);
+  const spetta = (familiare: Pick<FamiliareACarico, 'residenteEstero'>) =>
+    detrazioneSpetta(familiare, cittadinanzaUeSee);
+  const detrazioneConiuge = calcolaDetrazioneConiuge(
+    redditoDiRiferimento,
+    coniugeACarico && spetta(coniugeACarico) ? coniugeACarico : undefined,
+  );
+  // Con il coniuge indicato, il contribuente è coniugato e non separato
   const { detrazione: detrazioneFigli, numeroFigli } = calcolaDetrazioneFigli(
     redditoDiRiferimento,
-    figliACarico,
+    figliACarico.filter(spetta),
+    genitoreSolo && !coniuge,
   );
   const { detrazione: detrazioneAscendenti, numeroAscendenti } = calcolaDetrazioneAscendenti(
     redditoDiRiferimento,
     ascendenti,
+    cittadinanzaUeSee,
   );
 
   const detrazioniFamiliari: DettaglioDetrazioniFamiliari = {
@@ -1731,6 +1788,8 @@ export class Calculator2026 implements StipendioCalculator {
       coniuge,
       figli,
       ascendenti,
+      genitoreSolo = false,
+      cittadinanzaUeSee = true,
       altriRedditi = 0,
       contribuenteDisabile = false,
       altroFamiliareDisabileACarico,
@@ -1981,6 +2040,8 @@ export class Calculator2026 implements StipendioCalculator {
       coniuge,
       figli,
       ascendenti,
+      genitoreSolo,
+      cittadinanzaUeSee,
       regione,
       comune,
       redditiSostitutiviDiRiferimento,

@@ -219,6 +219,7 @@ export interface ConiugeACaricoFormModel extends CaricoRegionaleFormModel {
   percentualeCarico: number;
   mesiCarico: number;
   disabile: boolean;
+  residenteEstero: boolean;
 }
 
 export interface FiglioACaricoFormModel extends CaricoRegionaleFormModel {
@@ -226,6 +227,7 @@ export interface FiglioACaricoFormModel extends CaricoRegionaleFormModel {
   disabile: boolean;
   percentualeCarico: number;
   mesiCarico: number;
+  residenteEstero: boolean;
 }
 
 export type OnereDetraibileFormModel = Required<OnereDetraibile>;
@@ -237,7 +239,9 @@ interface LavoratriceMadreFormModel extends Required<LavoratriceMadre> {
 export interface AscendenteACaricoFormModel {
   redditoAnnuo: number;
   convivente: boolean;
+  percentualeCarico: number;
   mesiCarico: number;
+  residenteEstero: boolean;
 }
 
 export interface StipendioFormModel extends Record<FondoContrattualeId, boolean> {
@@ -262,6 +266,8 @@ export interface StipendioFormModel extends Record<FondoContrattualeId, boolean>
   altreDetrazioni: number;
   rateDetrazioniFinoAl2021: number;
   haFigliACarico: boolean;
+  genitoreSolo: boolean;
+  cittadinanzaUeSee: boolean;
   regimeImpatriati: RegimeImpatriati;
   regimeImpatriatiMinorenni: boolean;
   altraCoperturaPensionistica: boolean;
@@ -431,6 +437,7 @@ function createDefaultConiuge(): ConiugeACaricoFormModel {
     percentualeCarico: 100,
     mesiCarico: 12,
     disabile: false,
+    residenteEstero: false,
   };
 }
 
@@ -441,6 +448,7 @@ export function createDefaultFiglio(): FiglioACaricoFormModel {
     disabile: false,
     percentualeCarico: 100,
     mesiCarico: 12,
+    residenteEstero: false,
   };
 }
 
@@ -448,7 +456,9 @@ export function createDefaultAscendente(): AscendenteACaricoFormModel {
   return {
     redditoAnnuo: 0,
     convivente: true,
+    percentualeCarico: 100,
     mesiCarico: 12,
+    residenteEstero: false,
   };
 }
 
@@ -494,6 +504,8 @@ export function createDefaultFormModel(): StipendioFormModel {
     rateDetrazioniFinoAl2021: 0,
     oneriDetraibili: [],
     haFigliACarico: false,
+    genitoreSolo: false,
+    cittadinanzaUeSee: true,
     ...(Object.fromEntries(FONDI_CONTRATTUALI.map((fondo) => [fondo.id, false])) as Record<
       FondoContrattualeId,
       boolean
@@ -732,6 +744,8 @@ export function mostraAgevolazioniMadri(annoFiscale: string): boolean {
 
 const ascendenteSchema = schema<AscendenteACaricoFormModel>((path) => {
   min(path.redditoAnnuo, 0, { message: 'Valore non valido' });
+  min(path.percentualeCarico, 0, { message: 'La percentuale deve essere tra 0 e 100' });
+  max(path.percentualeCarico, 100, { message: 'La percentuale deve essere tra 0 e 100' });
   validate(path.mesiCarico, validaMesi);
 });
 
@@ -1180,6 +1194,7 @@ function toConiuge(model: ConiugeACaricoFormModel): ConiugeACarico | undefined {
     redditoAnnuo: model.redditoAnnuo,
     ...(model.percentualeCarico !== 100 && { percentualeCarico: model.percentualeCarico }),
     ...(model.mesiCarico !== 12 && { mesiCarico: model.mesiCarico }),
+    ...(model.residenteEstero && { residenteEstero: true }),
     ...(model.disabile && { disabile: true, caricoRipartito: toCaricoRipartito(model) }),
   };
 }
@@ -1192,6 +1207,7 @@ function toFigli(models: FiglioACaricoFormModel[]): FiglioACarico[] | undefined 
     disabile: m.disabile,
     ...((m.percentualeCarico ?? 0) !== 100 && { percentualeCarico: m.percentualeCarico ?? 0 }),
     ...((m.mesiCarico ?? 12) !== 12 && { mesiCarico: m.mesiCarico ?? 12 }),
+    ...(m.residenteEstero && { residenteEstero: true }),
     ...(m.disabile && { caricoRipartito: toCaricoRipartito(m) }),
   }));
 }
@@ -1202,8 +1218,24 @@ function toAscendenti(models: AscendenteACaricoFormModel[]): AscendenteACarico[]
   return models.map((m) => ({
     redditoAnnuo: m.redditoAnnuo,
     convivente: m.convivente,
+    ...((m.percentualeCarico ?? 100) !== 100 && { percentualeCarico: m.percentualeCarico ?? 100 }),
     ...((m.mesiCarico ?? 12) !== 12 && { mesiCarico: m.mesiCarico ?? 12 }),
+    ...(m.residenteEstero && { residenteEstero: true }),
   }));
+}
+
+/** Some dependant lives abroad, so the citizenship decides their deductions */
+export function haFamiliariEsteri(model: StipendioFormModel): boolean {
+  return (
+    (model.coniuge.enabled && model.coniuge.residenteEstero) ||
+    model.figli.some((figlio) => figlio.residenteEstero) ||
+    model.ascendenti.some((ascendente) => ascendente.residenteEstero)
+  );
+}
+
+/** Without a spouse, the first child can take the spouse deduction */
+export function puoEssereGenitoreSolo(model: StipendioFormModel): boolean {
+  return !model.coniuge.enabled && model.figli.length > 0;
 }
 
 /** Keeps the custom funds with at least one contribution */
@@ -1289,6 +1321,8 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
     }),
     ...(altriRedditiSogliaAddizionale > 0 && { altriRedditiSogliaAddizionale }),
     ...(Object.values(redditiSostitutivi).some((reddito) => reddito > 0) && { redditiSostitutivi }),
+    ...(model.genitoreSolo && puoEssereGenitoreSolo(model) && { genitoreSolo: true }),
+    ...(!model.cittadinanzaUeSee && haFamiliariEsteri(model) && { cittadinanzaUeSee: false }),
     ...(agevolazioneVeneto && model.contribuenteDisabile && { contribuenteDisabile: true }),
     ...(agevolazioneVeneto &&
       model.altroFamiliareDisabile.enabled && {

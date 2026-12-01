@@ -1,6 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
-import { createDefaultFormModel, RAL_ESEMPIO } from './components/form-container/form-group';
+import {
+  createDefaultFiglio,
+  createDefaultFormModel,
+  RAL_ESEMPIO,
+} from './components/form-container/form-group';
 import { FormMemory } from './services/form-memory';
 import { FormStateShare } from './services/form-state-share';
 
@@ -396,6 +400,84 @@ describe('App form memory', () => {
     expect(app.calculationResult()?.addizionali.addizionaleRegionale).toBeCloseTo(270, 6);
     click('A carico anche di altri contribuenti');
     expect(app.calculationResult()?.addizionali.addizionaleRegionale).toBeCloseTo(369, 6);
+  });
+
+  it('splits an ancestor deduction by quota and drops it for a family abroad without EU citizenship', () => {
+    // Links created before the quota hold no percentage for the ancestor
+    const legacy = {
+      annoFiscale: '2026',
+      ral: 40_000 / 0.9081,
+      ascendenti: [{ redditoAnnuo: 0, convivente: true, mesiCarico: 12 }],
+    };
+    window.history.replaceState({}, '', `/?s=${btoa(JSON.stringify(legacy)).replace(/=+$/, '')}`);
+    const { fixture, app } = render();
+    const page: HTMLElement = fixture.nativeElement;
+    const control = (label: string) =>
+      [...page.querySelectorAll('label')].find((element) => element.textContent.trim() === label)
+        ?.control as HTMLInputElement | undefined;
+    const detrazione = () => app.calculationResult()?.detrazioniFamiliari.detrazioneAscendenti;
+
+    const quota = control('A carico')!;
+    expect(quota.valueAsNumber).toBe(100);
+    expect(detrazione()).toBeCloseTo(375, 4);
+
+    quota.value = '50';
+    quota.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(detrazione()).toBeCloseTo(187.5, 4);
+
+    expect(control('Ho la cittadinanza italiana, di uno Stato UE o SEE')).toBeUndefined();
+    control("Residente all'estero")!.click();
+    fixture.detectChanges();
+    expect(detrazione()).toBeCloseTo(187.5, 4);
+
+    const cittadinanza = control('Ho la cittadinanza italiana, di uno Stato UE o SEE')!;
+    expect(cittadinanza.checked).toBe(true);
+    cittadinanza.click();
+    fixture.detectChanges();
+    expect(detrazione()).toBe(0);
+    expect(app.calculationInput()).toMatchObject({
+      ascendenti: [{ percentualeCarico: 50, residenteEstero: true }],
+      cittadinanzaUeSee: false,
+    });
+
+    const shared = TestBed.inject(FormStateShare);
+    const restored = shared.mergeWithDefaults(
+      shared.deserializeFormState(shared.serializeFormState(app.formModel()))!,
+    );
+    expect(restored.cittadinanzaUeSee).toBe(false);
+    expect(restored.ascendenti).toEqual([
+      expect.objectContaining({ percentualeCarico: 50, residenteEstero: true }),
+    ]);
+  });
+
+  it('gives the first child the spouse deduction only without a spouse', () => {
+    const { fixture, app } = render();
+    app.formModel.update((model) => ({
+      ...model,
+      annoFiscale: '2026',
+      ral: 40_000 / 0.9081,
+      figli: [{ ...createDefaultFiglio(), eta: 25 }],
+    }));
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const control = (label: string) =>
+      [...page.querySelectorAll('label')].find((element) => element.textContent.trim() === label)
+        ?.control as HTMLInputElement | undefined;
+    const famiglia = () => app.calculationResult()?.detrazioniFamiliari;
+
+    expect(famiglia()?.detrazioneFigli).toBeCloseTo(550, 4);
+    control('Primo figlio in mancanza del coniuge')!.click();
+    fixture.detectChanges();
+    expect(famiglia()?.detrazioneFigli).toBeCloseTo(690, 4);
+    expect(app.calculationInput()?.genitoreSolo).toBe(true);
+
+    control('Coniuge a carico')!.click();
+    fixture.detectChanges();
+    expect(control('Primo figlio in mancanza del coniuge')).toBeUndefined();
+    expect(app.calculationInput()?.genitoreSolo).toBeUndefined();
+    expect(famiglia()?.detrazioneFigli).toBeCloseTo(550, 4);
+    expect(famiglia()?.detrazioneConiuge).toBe(690);
   });
 
   it.each(['shared link', 'saved form'])(

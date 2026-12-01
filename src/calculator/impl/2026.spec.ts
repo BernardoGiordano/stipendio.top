@@ -2971,7 +2971,45 @@ describe('Detrazioni lavoro dipendente', () => {
 // ============================================================================
 
 describe('Detrazioni carichi familiari', () => {
+  // Con una RAL di €15.000 l'imponibile da lavoro è €13.621,50: gli altri redditi completano il reddito
+  const conReddito = (reddito: number): InputCalcoloStipendio => ({
+    ...baseInput,
+    ral: 15_000,
+    altriRedditi: reddito - 13_621.5,
+  });
+
   describe('Coniuge a carico', () => {
+    // Ogni fascia e maggiorazione spetta oltre l'estremo inferiore e fino a quello superiore incluso
+    it.each([
+      [14_999.99, 690.0000733],
+      [15_000, 690],
+      [15_000.01, 690],
+      [28_999.99, 690],
+      [29_000, 690],
+      [29_000.01, 700],
+      [29_200, 700],
+      [29_200.01, 710],
+      [34_700, 710],
+      [34_700.01, 720],
+      [35_000, 720],
+      [35_000.01, 710],
+      [35_100, 710],
+      [35_100.01, 700],
+      [35_200, 700],
+      [35_200.01, 690],
+      [40_000, 690],
+      [40_000.01, 689.9998275],
+      [79_999.99, 0.0001725],
+      [80_000, 0],
+    ])('reddito complessivo %d: detrazione %d', (reddito, attesa) => {
+      const result = calc.calcolaStipendioNetto({
+        ...conReddito(reddito),
+        coniuge: { redditoAnnuo: 0 },
+      });
+      expect(result.irpef.imponibileIrpef).toBeCloseTo(reddito, 6);
+      expect(result.detrazioniFamiliari.detrazioneConiuge).toBeCloseTo(attesa, 6);
+    });
+
     it('coniuge con reddito > €2.840,51: nessuna detrazione', () => {
       const result = calc.calcolaStipendioNetto({
         ...baseInput,
@@ -3262,6 +3300,156 @@ describe('Detrazioni carichi familiari', () => {
         ascendenti: [{ redditoAnnuo: 3_000, convivente: true }],
       });
       expect(result.detrazioniFamiliari.numeroAscendentiConDetrazione).toBe(0);
+    });
+
+    it.each([
+      { caso: 'per intero', quota: undefined, mesiCarico: undefined, attesa: 375 },
+      {
+        caso: 'in parti uguali tra due aventi diritto',
+        quota: 50,
+        mesiCarico: undefined,
+        attesa: 187.5,
+      },
+      {
+        caso: 'a un terzo tra tre aventi diritto',
+        quota: 100 / 3,
+        mesiCarico: undefined,
+        attesa: 125,
+      },
+      { caso: 'in parti uguali per sei mesi', quota: 50, mesiCarico: 6, attesa: 93.75 },
+      { caso: 'con quota zero', quota: 0, mesiCarico: undefined, attesa: 0 },
+    ])('a €40.000 di reddito, detrazione $caso: €$attesa', ({ quota, mesiCarico, attesa }) => {
+      const result = calc.calcolaStipendioNetto({
+        ...conReddito(40_000),
+        ascendenti: [{ redditoAnnuo: 0, convivente: true, percentualeCarico: quota, mesiCarico }],
+      });
+      expect(result.detrazioniFamiliari.numeroAscendentiConDetrazione).toBe(1);
+      expect(result.detrazioniFamiliari.detrazioneAscendenti).toBeCloseTo(attesa, 6);
+    });
+
+    it('ogni ascendente ha la propria quota', () => {
+      const result = calc.calcolaStipendioNetto({
+        ...conReddito(40_000),
+        ascendenti: [
+          { redditoAnnuo: 0, convivente: true, percentualeCarico: 50 },
+          { redditoAnnuo: 0, convivente: true },
+        ],
+      });
+      expect(result.detrazioniFamiliari.numeroAscendentiConDetrazione).toBe(2);
+      expect(result.detrazioniFamiliari.detrazioneAscendenti).toBeCloseTo(187.5 + 375, 6);
+    });
+  });
+
+  describe('Primo figlio in mancanza del coniuge (art. 12, c. 1, lett. c, TUIR)', () => {
+    it('a €40.000 spetta la detrazione per il coniuge, più conveniente', () => {
+      const figli = [{ eta: 25, disabile: false }];
+      const ordinaria = calc.calcolaStipendioNetto({ ...conReddito(40_000), figli });
+      const genitoreSolo = calc.calcolaStipendioNetto({
+        ...conReddito(40_000),
+        figli,
+        genitoreSolo: true,
+      });
+      expect(ordinaria.detrazioniFamiliari.detrazioneFigli).toBeCloseTo(550, 6);
+      expect(genitoreSolo.detrazioniFamiliari.detrazioneFigli).toBeCloseTo(690, 6);
+      expect(genitoreSolo.detrazioniFamiliari.detrazioneConiuge).toBe(0);
+      expect(genitoreSolo.detrazioniFamiliari.numeroFigliConDetrazione).toBe(1);
+    });
+
+    it('a €15.000 resta la detrazione per figli, più conveniente', () => {
+      const result = calc.calcolaStipendioNetto({
+        ...conReddito(15_000),
+        figli: [{ eta: 25, disabile: false }],
+        genitoreSolo: true,
+      });
+      expect(result.detrazioniFamiliari.detrazioneFigli).toBeCloseTo(800, 6);
+    });
+
+    it('si applica al figlio più grande, rapportata ai suoi mesi', () => {
+      const result = calc.calcolaStipendioNetto({
+        ...conReddito(40_000),
+        figli: [
+          { eta: 23, disabile: false },
+          { eta: 27, disabile: false, mesiCarico: 6 },
+        ],
+        genitoreSolo: true,
+      });
+      const perFiglio = 950 * (70_000 / 110_000);
+      expect(result.detrazioniFamiliari.numeroFigliConDetrazione).toBe(2);
+      expect(result.detrazioniFamiliari.detrazioneFigli).toBeCloseTo(perFiglio + 690 / 2, 6);
+    });
+
+    it('il primo figlio deve dare diritto alla detrazione per figli', () => {
+      const result = calc.calcolaStipendioNetto({
+        ...conReddito(40_000),
+        figli: [
+          { eta: 18, disabile: false },
+          { eta: 31, disabile: false },
+        ],
+        genitoreSolo: true,
+      });
+      expect(result.detrazioniFamiliari.detrazioneFigli).toBe(0);
+    });
+
+    it('non si applica a chi indica il coniuge, anche se non è a carico', () => {
+      const result = calc.calcolaStipendioNetto({
+        ...conReddito(40_000),
+        coniuge: { redditoAnnuo: 10_000 },
+        figli: [{ eta: 25, disabile: false }],
+        genitoreSolo: true,
+      });
+      expect(result.detrazioniFamiliari.detrazioneConiuge).toBe(0);
+      expect(result.detrazioniFamiliari.detrazioneFigli).toBeCloseTo(550, 6);
+    });
+  });
+
+  describe('Familiari residenti all’estero', () => {
+    const famiglia = {
+      coniuge: { redditoAnnuo: 0, residenteEstero: true },
+      figli: [
+        { eta: 25, disabile: false, residenteEstero: true },
+        { eta: 23, disabile: false },
+      ],
+      ascendenti: [{ redditoAnnuo: 0, convivente: true, residenteEstero: true }],
+    } satisfies Partial<InputCalcoloStipendio>;
+
+    it('con cittadinanza italiana, UE o SEE le detrazioni spettano', () => {
+      const result = calc.calcolaStipendioNetto({ ...conReddito(40_000), ...famiglia });
+      expect(result.detrazioniFamiliari.detrazioneConiuge).toBe(690);
+      expect(result.detrazioniFamiliari.numeroFigliConDetrazione).toBe(2);
+      expect(result.detrazioniFamiliari.detrazioneFigli).toBeCloseTo(2 * 950 * (70 / 110), 6);
+      expect(result.detrazioniFamiliari.detrazioneAscendenti).toBeCloseTo(375, 6);
+    });
+
+    it('senza cittadinanza italiana, UE o SEE spettano solo per i familiari residenti in Italia', () => {
+      const result = calc.calcolaStipendioNetto({
+        ...conReddito(40_000),
+        ...famiglia,
+        cittadinanzaUeSee: false,
+      });
+      expect(result.detrazioniFamiliari.detrazioneConiuge).toBe(0);
+      expect(result.detrazioniFamiliari.numeroFigliConDetrazione).toBe(1);
+      expect(result.detrazioniFamiliari.detrazioneFigli).toBeCloseTo(550, 6);
+      expect(result.detrazioniFamiliari.numeroAscendentiConDetrazione).toBe(0);
+      expect(result.detrazioniFamiliari.detrazioneAscendenti).toBe(0);
+    });
+
+    it('senza cittadinanza italiana, UE o SEE il coniuge all’estero esclude il primo figlio come coniuge', () => {
+      const result = calc.calcolaStipendioNetto({
+        ...conReddito(40_000),
+        ...famiglia,
+        cittadinanzaUeSee: false,
+        genitoreSolo: true,
+      });
+      expect(result.detrazioniFamiliari.detrazioneFigli).toBeCloseTo(550, 6);
+    });
+
+    it('senza cittadinanza italiana, UE o SEE spetta la detrazione per il coniuge residente in Italia', () => {
+      const result = calc.calcolaStipendioNetto({
+        ...conReddito(40_000),
+        coniuge: { redditoAnnuo: 0 },
+        cittadinanzaUeSee: false,
+      });
+      expect(result.detrazioniFamiliari.detrazioneConiuge).toBe(690);
     });
   });
 
