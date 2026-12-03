@@ -302,6 +302,112 @@ describe('Componenti con imposta sostitutiva', () => {
     expect(turni).toMatchObject({ imponibileSostitutiva: 1_500, impostaSostitutiva: 225 });
     expect(turni.imponibileOrdinario).toBeCloseTo(316.2);
   });
+
+  describe('rinuncia separata (L. 199/2025, art. 1, c. 7 e 10-11)', () => {
+    const componenti = {
+      redditoAnnoPrecedente: 30_000,
+      incrementiCcnl: 1_000,
+      maggiorazioniTurni: 1_000,
+      mance: 1_000,
+      redditoCompartoMance: 31_000,
+    };
+    const conComponenti = (dati: Partial<typeof componenti> & Record<string, unknown> = {}) =>
+      calc.calcolaStipendioNetto({
+        ...baseInput,
+        ral: 30_000,
+        componentiSostitutive: { ...componenti, ...dati },
+      });
+    const voce = (result: OutputCalcoloStipendio, descrizione: string) =>
+      result.componentiSostitutive.find((c) => c.descrizione === descrizione)!;
+    const CCNL = 'Incrementi da rinnovi CCNL';
+    const TURNI = 'Lavoro notturno, festivo e a turni';
+
+    it('riporta gli incrementi CCNL a IRPEF e addizionali, preservando turni, mance e contributi', () => {
+      const agevolato = conComponenti();
+      const result = conComponenti({ rinunciaIncrementiCcnl: true });
+      const incrementi = voce(agevolato, CCNL);
+
+      expect(incrementi.impostaSostitutiva).toBeCloseTo(incrementi.imponibileSostitutiva * 0.05);
+      expect(voce(result, CCNL)).toMatchObject({
+        lordo: 1_000,
+        aliquota: 0,
+        imponibileSostitutiva: 0,
+        impostaSostitutiva: 0,
+      });
+      expect(voce(result, CCNL).imponibileOrdinario).toBeCloseTo(incrementi.imponibileSostitutiva);
+      expect(voce(result, TURNI)).toEqual(voce(agevolato, TURNI));
+      expect(voce(result, 'Mance')).toEqual(voce(agevolato, 'Mance'));
+      expect(result.contributiInps).toEqual(agevolato.contributiInps);
+      expect(result.costoAziendale).toBeCloseTo(agevolato.costoAziendale);
+      expect(result.irpef.imponibileIrpef).toBeCloseTo(
+        agevolato.irpef.imponibileIrpef + incrementi.imponibileSostitutiva,
+      );
+      expect(result.addizionali.addizionaleRegionale).toBeGreaterThan(
+        agevolato.addizionali.addizionaleRegionale,
+      );
+      expect(result.addizionali.addizionaleComunale).toBeGreaterThan(
+        agevolato.addizionali.addizionaleComunale,
+      );
+    });
+
+    it('tassa gli incrementi rinunciati come oltre la soglia di accesso', () => {
+      // Con €35.000 nel 2025 solo gli incrementi CCNL superano la soglia
+      expect(conComponenti({ rinunciaIncrementiCcnl: true })).toEqual(
+        conComponenti({ redditoAnnoPrecedente: 35_000 }),
+      );
+    });
+
+    it('riporta notturno, festivo e turni a IRPEF e addizionali, preservando incrementi, mance e contributi', () => {
+      const agevolato = conComponenti();
+      const result = conComponenti({ rinunciaMaggiorazioniTurni: true });
+      const turni = voce(agevolato, TURNI);
+
+      expect(turni.impostaSostitutiva).toBeCloseTo(turni.imponibileSostitutiva * 0.15);
+      expect(voce(result, TURNI)).toMatchObject({ aliquota: 0, impostaSostitutiva: 0 });
+      expect(voce(result, TURNI).imponibileOrdinario).toBeCloseTo(turni.imponibileSostitutiva);
+      expect(voce(result, CCNL)).toEqual(voce(agevolato, CCNL));
+      expect(voce(result, 'Mance')).toEqual(voce(agevolato, 'Mance'));
+      expect(result.contributiInps).toEqual(agevolato.contributiInps);
+      expect(result.irpef.imponibileIrpef).toBeCloseTo(
+        agevolato.irpef.imponibileIrpef + turni.imponibileSostitutiva,
+      );
+      expect(result.addizionali.addizionaleRegionale).toBeGreaterThan(
+        agevolato.addizionali.addizionaleRegionale,
+      );
+    });
+
+    it('con entrambe le rinunce tassa le due componenti come oltre soglia e conserva le mance', () => {
+      const result = conComponenti({
+        rinunciaIncrementiCcnl: true,
+        rinunciaMaggiorazioniTurni: true,
+      });
+
+      // Con €41.000 nel 2025 restano agevolabili solo le mance
+      expect(result).toEqual(conComponenti({ redditoAnnoPrecedente: 41_000 }));
+      expect(voce(result, 'Mance').impostaSostitutiva).toBeGreaterThan(0);
+      expect(
+        somma(result.ripartizione.trattenute.filter((v) => v.categoria === 'impostaSostitutiva')),
+      ).toBeCloseTo(voce(result, 'Mance').impostaSostitutiva);
+    });
+
+    it('non cambia nulla per la componente sopra soglia o con la sola rinuncia alle mance', () => {
+      const sopraSoglia = { redditoAnnoPrecedente: 35_000 };
+      expect(conComponenti({ ...sopraSoglia, rinunciaIncrementiCcnl: true })).toEqual(
+        conComponenti(sopraSoglia),
+      );
+
+      // Le mance rinunciate entrano nella base contributiva: le altre voci cambiano solo per arrotondamento
+      const result = conComponenti({ rinunciaMance: true });
+      const agevolato = conComponenti();
+      for (const descrizione of [CCNL, TURNI]) {
+        expect(voce(result, descrizione).impostaSostitutiva).toBeCloseTo(
+          voce(agevolato, descrizione).impostaSostitutiva,
+          9,
+        );
+      }
+      expect(voce(result, 'Mance').impostaSostitutiva).toBe(0);
+    });
+  });
 });
 
 describe('Agevolazioni per le lavoratrici madri', () => {

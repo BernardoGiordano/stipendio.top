@@ -1,7 +1,11 @@
-import { ChangeDetectionStrategy, Component, input, WritableSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, WritableSignal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FormField } from '@angular/forms/signals';
-import { StipendioFieldTree, StipendioFormModel } from '../form-container/form-group';
+import {
+  opzioniAnnoFiscale,
+  StipendioFieldTree,
+  StipendioFormModel,
+} from '../form-container/form-group';
 import { TipoContratto } from '../../../calculator/types';
 import { Check, Control, Field } from '../field/field';
 import { Section } from '../section/section';
@@ -23,5 +27,5 @@ export class FormBorsaContainer {
     { value: 'borsaDiStudio', label: 'Borsa di studio (dottorato, specializzazione)' },
   ];
 
-  readonly anniFiscali = ['2026', '2027', '2028', '2029', '2030'];
+  readonly anniFiscali = computed(() => opzioniAnnoFiscale(this.formModel()().annoFiscale));
 }

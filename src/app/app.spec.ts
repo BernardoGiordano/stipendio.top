@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { App } from './app';
+import { FormContainer } from './components/form-container/form-container';
 import {
   createDefaultFiglio,
   createDefaultFormModel,
@@ -224,6 +226,67 @@ describe('App form memory', () => {
     expect(app.calculationResult()?.componentiSostitutive).toEqual([]);
   });
 
+  it('waives the CCNL and shift substitute taxes separately and keeps the choice in shared links', () => {
+    const share = TestBed.inject(FormStateShare);
+    const model = createDefaultFormModel();
+    model.annoFiscale = '2026';
+    model.ral = 30_000;
+    model.componentiSostitutive = {
+      ...model.componentiSostitutive,
+      enabled: true,
+      redditoAnnoPrecedente: 30_000,
+      incrementiCcnl: 1_000,
+      maggiorazioniTurni: 1_000,
+    };
+    window.history.replaceState({}, '', `/?s=${share.serializeFormState(model)}`);
+    const { fixture, app } = render();
+    const page: HTMLElement = fixture.nativeElement;
+    const control = (label: string) =>
+      [...page.querySelectorAll('label')].find((element) => element.textContent.trim() === label)
+        ?.control as HTMLInputElement | undefined;
+    const rinunciaCcnl = () => control('Rinuncia all’imposta sostitutiva sugli incrementi CCNL');
+    const rinunciaTurni = () =>
+      control('Rinuncia all’imposta sostitutiva su notturno, festivo e turni');
+    const imposte = () =>
+      app.calculationResult()!.componentiSostitutive.map((voce) => voce.impostaSostitutiva);
+
+    // A link from before the waivers restores them unchecked
+    expect(app.formModel().componentiSostitutive).toMatchObject({
+      rinunciaIncrementiCcnl: false,
+      rinunciaMaggiorazioniTurni: false,
+    });
+    expect(rinunciaCcnl()?.checked).toBe(false);
+    expect(rinunciaTurni()?.checked).toBe(false);
+    const [ccnl, turni] = imposte();
+    expect(ccnl).toBeGreaterThan(0);
+    expect(turni).toBeGreaterThan(0);
+
+    rinunciaCcnl()!.click();
+    fixture.detectChanges();
+    expect(imposte()).toEqual([0, turni]);
+    expect(page.querySelector('app-results')?.textContent).toContain('Quota a IRPEF ordinaria');
+
+    const partial = share.deserializeFormState(share.serializeFormState(app.formModel()));
+    expect(partial?.componentiSostitutive).toMatchObject({ rinunciaIncrementiCcnl: true });
+    expect(partial?.componentiSostitutive).not.toHaveProperty('rinunciaMaggiorazioniTurni');
+    expect(share.mergeWithDefaults(partial!).componentiSostitutive).toEqual(
+      app.formModel().componentiSostitutive,
+    );
+
+    rinunciaTurni()!.click();
+    rinunciaCcnl()!.click();
+    fixture.detectChanges();
+    expect(imposte()).toEqual([ccnl, 0]);
+
+    // Above the CCNL threshold only the shift waiver is still a choice
+    const reddito = control('Reddito da lavoro dipendente 2025')!;
+    reddito.value = '35000';
+    reddito.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(rinunciaCcnl()).toBeUndefined();
+    expect(rinunciaTurni()?.checked).toBe(true);
+  });
+
   it.each(['shared link', 'saved form'])(
     'restores an old company car from a %s and shares the corrected calculation',
     async (source) => {
@@ -400,6 +463,37 @@ describe('App form memory', () => {
     expect(app.calculationResult()?.addizionali.addizionaleRegionale).toBeCloseTo(270, 6);
     click('A carico anche di altri contribuenti');
     expect(app.calculationResult()?.addizionali.addizionaleRegionale).toBeCloseTo(369, 6);
+  });
+
+  it.each([
+    { regione: 'PI', comune: 'A113', nome: 'Aisone' },
+    { regione: 'LO', comune: 'G108', nome: 'Orio Al Serio' },
+  ])('$nome ($comune): selects the comune and applies no municipal surcharge', (caso) => {
+    const { fixture, app } = render();
+    app.formModel.update((model) => ({
+      ...model,
+      annoFiscale: '2026',
+      ral: 30_000 / 0.9081,
+      regione: caso.regione,
+    }));
+    fixture.detectChanges();
+    const form: FormContainer = fixture.debugElement.query(
+      By.directive(FormContainer),
+    ).componentInstance;
+
+    expect(form.comuniFiltrati()).toContainEqual({ value: caso.comune, label: caso.nome });
+    form.onComuneChange(caso.comune);
+    fixture.detectChanges();
+
+    const addizionali = app.calculationResult()!.addizionali;
+    expect(app.formModel().comune).toBe(caso.comune);
+    expect(addizionali.addizionaleComunale).toBe(0);
+    expect(addizionali.aliquotaComunale).toBe(0);
+    expect(addizionali.addizionaleRegionale).toBeGreaterThan(0);
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('app-results')?.textContent).not.toContain(
+      'Aliquota comunale di riferimento',
+    );
   });
 
   it('splits an ancestor deduction by quota and drops it for a family abroad without EU citizenship', () => {
@@ -715,5 +809,123 @@ describe('App form memory', () => {
 
       expect(app.canUndoReset()).toBe(false);
     });
+  });
+});
+
+describe('App fiscal years', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('theme', 'light');
+    window.history.replaceState({}, '', '/');
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    window.history.replaceState({}, '', '/');
+    vi.restoreAllMocks();
+  });
+
+  const forms = [
+    { form: 'salary', tipoContratto: 'indeterminato', selector: 'app-form-container' },
+    { form: 'scholarship', tipoContratto: 'borsaDiStudio', selector: 'app-form-borsa-container' },
+  ] as const;
+
+  /** The "Anno fiscale" select of the visible form, with its error and option texts */
+  function yearField(page: HTMLElement, selector: string) {
+    const form = page.querySelector(selector)!;
+    const label = [...form.querySelectorAll('label')].find((element) =>
+      element.textContent.trim().startsWith('Anno fiscale'),
+    )!;
+    const select = label.control as HTMLSelectElement;
+    return {
+      select,
+      options: [...select.options].map((option) => ({
+        value: option.value,
+        label: option.textContent.trim(),
+        disabled: option.disabled,
+      })),
+      error: label.closest('app-field')!.querySelector('[role="alert"]')?.textContent.trim(),
+    };
+  }
+
+  const savedEncoded = (fields: Record<string, unknown>) =>
+    btoa(JSON.stringify({ ral: 30_000, ...fields })).replace(/=+$/, '');
+
+  it.each(forms)('offers only the implemented years in the $form form', (form) => {
+    TestBed.inject(FormMemory).save({
+      ...createDefaultFormModel(),
+      ral: 30_000,
+      tipoContratto: form.tipoContratto,
+    });
+    const { fixture, app } = render();
+
+    const field = yearField(fixture.nativeElement, form.selector);
+    expect(field.options).toEqual([{ value: '2026', label: '2026', disabled: false }]);
+    expect(field.select.value).toBe('2026');
+    expect(field.error).toBeUndefined();
+    expect(app.calculationResult()?.annoFiscale).toBe(2026);
+  });
+
+  it('opens a new form on an implemented year', () => {
+    expect(createDefaultFormModel().annoFiscale).toBe('2026');
+  });
+
+  it.each(
+    forms.flatMap((form) => [
+      { ...form, source: 'shared link' },
+      { ...form, source: 'saved form' },
+    ]),
+  )(
+    'explains an unsupported year from a $source in the $form form until one is chosen',
+    async ({ tipoContratto, selector, source }) => {
+      const errors = vi.spyOn(console, 'error');
+      const encoded = savedEncoded({ annoFiscale: '2028', tipoContratto });
+      if (source === 'shared link') window.history.replaceState({}, '', `/?s=${encoded}`);
+      else sessionStorage.setItem(KEY, `v1:${encoded}`);
+
+      const { fixture, app } = render();
+      await fixture.whenStable();
+      const page: HTMLElement = fixture.nativeElement;
+      const results = () =>
+        page.querySelector('app-results, app-results-borsa')?.textContent?.replace(/\s+/g, ' ');
+
+      const field = yearField(page, selector);
+      expect(app.formModel().annoFiscale).toBe('2028');
+      expect(field.options).toEqual([
+        { value: '2028', label: '2028 (non supportato)', disabled: true },
+        { value: '2026', label: '2026', disabled: false },
+      ]);
+      expect(field.select.value).toBe('2028');
+      expect(field.select.getAttribute('aria-invalid')).toBe('true');
+      expect(field.error).toBe('Il calcolo per il 2028 non è disponibile. Anni supportati: 2026.');
+      expect(app.calculationResult()).toBeNull();
+      expect(results()).toContain("Il calcolo per l'anno fiscale 2028 non è disponibile.");
+      expect(results()).toContain('Anni supportati: 2026.');
+
+      field.select.value = '2026';
+      field.select.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(app.formModel().annoFiscale).toBe('2026');
+      expect(yearField(page, selector).options).toEqual([
+        { value: '2026', label: '2026', disabled: false },
+      ]);
+      expect(yearField(page, selector).error).toBeUndefined();
+      expect(app.calculationResult()?.annoFiscale).toBe(2026);
+      expect(results()).not.toContain('non è disponibile');
+      expect(errors).not.toHaveBeenCalled();
+    },
+  );
+
+  it('reads a year stored as a number in a hand-written link', () => {
+    window.history.replaceState({}, '', `/?s=${savedEncoded({ annoFiscale: 2026 })}`);
+    expect(render().app.formModel().annoFiscale).toBe('2026');
+
+    const share = TestBed.inject(FormStateShare);
+    expect(share.mergeWithDefaults({ annoFiscale: 2028 as unknown as string }).annoFiscale).toBe(
+      '2028',
+    );
+    expect(share.mergeWithDefaults({ annoFiscale: NaN as unknown as string }).annoFiscale).toBe('');
   });
 });

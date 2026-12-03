@@ -15,7 +15,7 @@ Nota: questo progetto è stato scritto nel corso di un weekend tramite il parzia
 - Esonero IVS e Bonus mamme INPS per le lavoratrici madri.
 - Fondi contrattuali dei principali CCNL (Commercio e Turismo, Dirigenti Terziario, Metalmeccanici, Dirigenti Industria), preset per i fondi pensione negoziali (Cometa, Fon.Te., Previndai) e fondi personalizzati con trattamento fiscale a scelta.
 - Dettaglio di tutte le componenti del calcolo, con formule e spiegazioni.
-- Calcolo differenziato per gli anni fiscali (Attualmente solo 2026, ma aggiornabile nel tempo, preservando la retrocompatibilità).
+- Calcolo differenziato per gli anni fiscali (Attualmente solo 2026, ma aggiornabile nel tempo, preservando la retrocompatibilità). I moduli propongono solo gli anni con un calcolatore registrato. Un link condiviso o un salvataggio con un anno non supportato mostra un avviso al posto del risultato e la funzione `calcolaStipendioNetto` lancia `AnnoFiscaleNonSupportatoError`, senza ripiegare sui parametri di un altro anno.
 - Grafico Sankey per mostrare l'incidenza di ogni componente sul totale percepito.
 - Grafico a gradiente per visualizzare la proiezione dello stipendio netto/percepito in funzione della RAL e dei parametri desiderati.
 - Possibilità di salvare e condividere le impostazioni inserite nella form di calcolo in maniera completamente anonima (il sito non memorizza nessuna informazione sulla vostra sessione e sui dati inseriti).
@@ -359,6 +359,7 @@ Le detrazioni per figli sono proporzionate alla percentuale e ai mesi di carico.
 ##### Addizionale Comunale
 
 - **Range:** 0% − 0,8%
+- **Delibere:** vale l'ultima delibera pubblicata dal MEF, anche di un anno precedente se il comune non ne ha adottate di nuove. Se la delibera non applica l'addizionale, l'aliquota è 0%.
 - **Esenzioni:** variabili per comune (es. Roma: esenzione ≤€14.000). Il calcolatore applica tre tipi di soglia:
   - generale, per qualsiasi reddito;
   - riservata ai redditi di lavoro dipendente, assimilati e pensione. Vale se non indichi altri redditi, cedolare secca o reddito forfettario. I redditi di altri rapporti di lavoro non la escludono;
@@ -1253,6 +1254,7 @@ Le soglie di accesso si confrontano con il reddito di lavoro dipendente dell'ann
 - **Incrementi da rinnovi CCNL.** Per il 2026, aliquota del 5% sul lordo al netto dei contributi del lavoratore, con reddito 2025 fino a €33.000. Indica la quota per i rinnovi nazionali del privato sottoscritti dal 2024 al 2026, già compresa nella RAL. [L. 199/2025, art. 1, c. 7](https://www.normattiva.it/eli/stato/LEGGE/2025/12/30/199/CONSOLIDATED) · [Circolare AdE 3/E/2026](https://def.finanze.it/DocTribFrontend/getPrassiDetail.do?id=%7B2080FF9E-0000-CE18-BAED-912F2697ABB1%7D)
 - **Notturno, festivo e turni.** Per il 2026, aliquota del 15% fino a €1.500 di imponibile, con reddito 2025 fino a €40.000. Indica gli importi lordi oltre la RAL nel privato, escluse le attività turistiche, termali e di somministrazione di alimenti e bevande. [L. 199/2025, art. 1, c. 10-11](https://www.normattiva.it/eli/stato/LEGGE/2025/12/30/199/CONSOLIDATED)
 - **Mance.** Dal 2025, aliquota del 5% fino al 30% del reddito dell'anno nel settore ricettivo e della ristorazione, mance incluse, con reddito dell'anno precedente fino a €75.000. La quota agevolata è esente da INPS e INAIL e conta per le detrazioni e i benefici con requisiti reddituali. L'eccedenza segue le regole ordinarie. Le mance provengono dai clienti e concorrono al netto del lavoratore. [Circolare AdE 4/E/2025](https://def.finanze.it/DocTribFrontend/getContent.do?id=%7B7CC565F8-09C0-4BC6-B725-9E556F578021%7D) · [Circolare INPS 156/2025](https://www.inps.it/it/it/inps-comunica/atti/circolari-messaggi-e-normativa/dettaglio.circolari-e-messaggi.2025.12.circolare-numero-156-del-30-12-2025_15125.html)
+- **Rinuncia.** Il lavoratore può rinunciare per iscritto all'imposta sostitutiva sugli incrementi CCNL e su notturno, festivo e turni, separatamente, oltre che sulle mance. La voce rinunciata torna a IRPEF e addizionali ordinarie e conta per detrazioni, cuneo e trattamento integrativo. Contributi, costo aziendale e le altre voci non cambiano. Le scelte restano nei link condivisi. [L. 199/2025, art. 1, c. 7 e 10-11](https://www.normattiva.it/eli/stato/LEGGE/2025/12/30/199/CONSOLIDATED)
 - **Trattamento integrativo speciale turismo.** Per il 2026, spetta su richiesta e vale il 15% della retribuzione lorda per lavoro notturno e straordinario festivo dal 1° gennaio al 30 settembre, con reddito 2025 fino a €40.000. Indica la retribuzione del periodo già conteggiata nella RAL o nella retribuzione variabile. Il trattamento si aggiunge al netto come bonus esente. [L. 199/2025, art. 1, c. 18-21](https://www.normattiva.it/eli/stato/LEGGE/2025/12/30/199/CONSOLIDATED)
 
 ---

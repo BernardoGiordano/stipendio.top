@@ -12,6 +12,7 @@ import {
   haCaricoRipartito,
   haFamiliariEsteri,
   mostraAgevolazioniMadri,
+  opzioniAnnoFiscale,
   puoEssereGenitoreSolo,
   RimborsiTrasfertaFormModel,
   StipendioFieldTree,
@@ -266,7 +267,7 @@ export class FormContainer {
     { value: 'borsaDiStudio', label: 'Borsa di studio (dottorato, specializzazione)' },
   ];
 
-  readonly anniFiscali = ['2026', '2027', '2028', '2029', '2030'];
+  readonly anniFiscali = computed(() => opzioniAnnoFiscale(this.formModel()().annoFiscale));
   readonly regimiImpatriati = Object.entries(REGIMI_IMPATRIATI).map(
     ([value, { label, percentualeEsenzione }]) => ({
       value,
@@ -277,6 +278,8 @@ export class FormContainer {
     }),
   );
   readonly mostraAgevolazioniMadri = mostraAgevolazioniMadri;
+  readonly infoRinunciaSostitutiva =
+    "Con la rinuncia scritta al datore l'importo torna a IRPEF e addizionali ordinarie. Contributi e altre componenti non cambiano.";
   readonly regoleComponenti = computed(() =>
     regoleComponentiSostitutive(Number(this.formModel()().annoFiscale)),
   );

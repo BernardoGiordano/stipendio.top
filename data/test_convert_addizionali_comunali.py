@@ -5,10 +5,12 @@ import csv
 import io
 import math
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest import mock
 
-from convert_addizionali_comunali import parse_bracket_limit, parse_row, parse_ts, write_ts
+from convert_addizionali_comunali import main, parse_bracket_limit, parse_row, parse_ts, write_ts
 
 HEADER = (
     "CODICE_CATASTALE;COMUNE;PR;NUMERO_DELIBERA;DATA_DELIBERA;DATA_PUBBLICAZIONE;NOTE;MULTIALIQ;"
@@ -44,15 +46,79 @@ ROWS = {
     "H996": "H996;SAN MARTINO DI VENEZZE;RO;35;17/12/2025;27/01/2026;CONFERMA;SI;0,8;Aliquota unica;0;Esenzione per reddito complessivo IRPEF, derivante per almeno il 90 % da pensione, inferiore a Euro 12.000,00;0;Esenzione per reddito complessivo IRPEF, derivante per almeno il 90% da lavoro dipendente, inferiore a Euro 8.000,00;0;Esenzione per reddito complessivo IRPEF, derivante per almeno il 90% da pensione e da lavoro dipendente, inferiore a Euro 12.000,00;;;;;;;;;;;;;;;;;5;0",
     # 2025: the second exemption covers income other than employment and pensions
     "F686": "F686;MONTOPOLI IN VAL D'ARNO;PI;61;30/12/2024;20/01/2025;MODIFICA;SI;0,78;Applicabile a scaglione di reddito fino a euro 28.000,00;,79;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;0;Esenzione per i contribuenti in possesso di reddito imponibile ai fini dell’imposta sul reddito delle persone fisiche, da lavoro dipendente e assimilato e da pensione, annuo non superiore a euro 14.000,00;0;Esenzione per i contribuenti in possesso di reddito imponibile ai fini dell’imposta sul reddito delle persone fisiche, diverso da quello da pensione, da lavoro dipendente e assimilato, annuo non superiore a euro 13.000,00;;;;;;;;;;;;;;;6;0",
+    # 2026: deliberations that do not apply the addizionale
+    "A113": "A113;AISONE;CN;20;16/12/2025;07/01/2026;NON APPLICA;NO;0;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
+    "G108": "G108;ORIO AL SERIO;BG;47;15/12/2025;19/01/2026;NON APPLICA;NO;0;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
+    # 2025: a deliberation that lowers the rate to zero without the NON APPLICA note
+    "E297": "E297;INCUDINE;BS;25;27/12/2024;20/01/2025;MODIFICA;NO;0;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
 }
+
+# Real rows that must not change the archive
+SKIPPED_ROWS = {
+    # 2026: placeholder of a comune without a deliberation for the year
+    "A001": "A001;ABANO TERME;PD;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0",
+    # 2012: only exemptions with a zero rate, completing an earlier deliberation
+    "C635": "C635;CHIGNOLO D'ISOLA;BG;13;19/05/2012;16/07/2012;INTEGRA PUBBLICAZIONE - STESSA NOTA ISTRUTTORIA;NO;0;Esenzione per i pensionati con età fino a 75 anni con reddito complessivo irpef lordo fino a euro 7.535,00;0;Esenzione per i pensionati con età oltre i 75 anni con reddito complessivo irpef lordo fino a euro 7.785,00;0;Esenzione per i lavoratori dipendenti con reddito complessivo irpef lordo fino a euro 8.030,00;;;;;;;;;;;;;;;;;;;1;0",
+}
+
+# Real rows of successive years, for the rolling update of generate-comunali.sh
+YEARS = {
+    2020: [
+        "A113;AISONE;CN;20;19/12/2019;17/02/2020;CONFERMA;NO;0,2;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
+        "E297;INCUDINE;BS;03;06/03/2019;18/12/2020;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
+        "G108;ORIO AL SERIO;BG;46;21/12/2019;22/06/2020;NON APPLICA;NO;0;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
+    ],
+    2025: [
+        "A113;AISONE;CN;20;17/12/2024;15/01/2025;NON APPLICA;NO;0;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
+        ROWS["E297"],
+        "G108;ORIO AL SERIO;BG;42;22/12/2023;20/12/2025;NON APPLICA;NO;0;Aliquota Unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
+    ],
+    2026: [
+        ROWS["A113"],
+        "E297;INCUDINE;BS;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0",
+        ROWS["G108"],
+    ],
+}
+
+ZERO = {"a": 0}
+
+
+def read_row(line: str) -> dict:
+    return next(csv.DictReader(io.StringIO(HEADER + "\n" + line), delimiter=";"))
 
 
 def parse(codice: str) -> dict:
-    row = next(csv.DictReader(io.StringIO(HEADER + "\n" + ROWS[codice]), delimiter=";"))
     with contextlib.redirect_stderr(io.StringIO()):
-        parsed = parse_row(row)
+        parsed = parse_row(read_row(ROWS[codice]))
     assert parsed is not None
     return parsed[1]
+
+
+def rates_only(entry: dict) -> dict:
+    """The entry without the name, province and region."""
+    return {key: value for key, value in entry.items() if key not in {"n", "p", "r"}}
+
+
+def run_rolling_update(directory: Path) -> dict[int, dict[str, dict]]:
+    """Import YEARS one after the other as generate-comunali.sh does, returning each year's archive."""
+    archives = {}
+    previous = None
+    for year, lines in YEARS.items():
+        source = directory / f"Add_comunale_irpef{year}.csv"
+        source.write_text(HEADER + "\n" + "\n".join(lines) + "\n", encoding="utf-8")
+        output = directory / f"{year}.comunali.ts"
+        argv = ["convert_addizionali_comunali.py", str(source), "-o", str(output)]
+        if previous:
+            argv += ["--update", str(previous)]
+        with (
+            mock.patch.object(sys, "argv", argv),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            main()
+        archives[year] = parse_ts(output)
+        previous = output
+    return archives
 
 
 def limits(codice: str) -> list[float | None]:
@@ -182,6 +248,52 @@ class ParseRowTest(unittest.TestCase):
                 bounds = [math.inf if l is None else l for l in limits(codice)]
                 self.assertEqual(bounds[-1], math.inf)
                 self.assertTrue(all(a < b for a, b in zip(bounds, bounds[1:])))
+
+
+class ZeroRateTest(unittest.TestCase):
+    def test_non_applica_sets_the_rate_to_zero(self):
+        for codice in ("A113", "G108"):
+            with self.subTest(codice=codice):
+                self.assertEqual(rates_only(parse(codice)), ZERO)
+
+    def test_zero_rate_without_note_sets_the_rate_to_zero(self):
+        self.assertEqual(rates_only(parse("E297")), ZERO)
+
+    def test_placeholder_and_exemption_only_rows_are_skipped(self):
+        for codice, line in SKIPPED_ROWS.items():
+            with self.subTest(codice=codice), contextlib.redirect_stderr(io.StringIO()):
+                self.assertIsNone(parse_row(read_row(line)))
+
+    def test_non_applica_with_a_positive_rate_keeps_the_rate_and_warns(self):
+        # 2006: the deliberation is later published with a zero rate
+        line = "A521;AVISE;AO;19;28/02/2006;20/07/2006;NON APPLICA;NO;0,2;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0"
+        with contextlib.redirect_stderr(io.StringIO()) as warnings:
+            _, entry = parse_row(read_row(line))
+        self.assertEqual(rates_only(entry), {"a": 0.002})
+        self.assertIn("A521 is marked NON APPLICA", warnings.getvalue())
+
+    def test_every_non_applica_row_of_2026_sets_the_rate_to_zero(self):
+        path = Path(__file__).with_name("Add_comunale_irpef2026.csv")
+        with open(path, encoding="utf-8-sig", newline="") as f:
+            rows = [row for row in csv.DictReader(f, delimiter=";") if "NON APPLICA" in row["NOTE"]]
+        self.assertGreater(len(rows), 0)
+        for row in rows:
+            with self.subTest(codice=row["CODICE_CATASTALE"]):
+                parsed = parse_row(row)
+                self.assertIsNotNone(parsed)
+                self.assertEqual(rates_only(parsed[1]), ZERO)
+
+    def test_zero_rate_survives_the_rolling_update(self):
+        with TemporaryDirectory() as directory:
+            archives = run_rolling_update(Path(directory))
+        self.assertEqual(rates_only(archives[2020]["A113"]), {"a": 0.002})
+        self.assertEqual(rates_only(archives[2020]["E297"]), {"a": 0.008})
+        self.assertEqual(rates_only(archives[2020]["G108"]), ZERO)
+        for year in (2025, 2026):
+            for codice in ("A113", "E297", "G108"):
+                with self.subTest(year=year, codice=codice):
+                    self.assertEqual(rates_only(archives[year][codice]), ZERO)
+        self.assertEqual(archives[2026]["G108"]["n"], "Orio Al Serio")
 
 
 if __name__ == "__main__":

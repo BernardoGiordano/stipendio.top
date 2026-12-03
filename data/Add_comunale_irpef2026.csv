@@ -638,7 +638,7 @@ A791;BEREGAZZO CON FIGLIARO;CO;29;12/12/2025;21/01/2026;MODIFICA;SI;0;Esenzione 
 A792;BEREGUARDO;PV;28;27/12/2025;22/01/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 6.000,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;6000
 A793;BERGAMASCO;AL;16;29/12/2025;24/08/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 13.000,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;13000
 A794;BERGAMO;BG;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
-A795;BERGANTINO;RO;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
+A795;BERGANTINO;RO;41;18/12/2025;02/12/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 6.000,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;6000
 A796;BERGEGGI;SV;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 A798;BERGOLO;CN;13;17/12/2025;11/02/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 A799;BERLINGO;BS;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
@@ -3823,7 +3823,7 @@ E991;MARTIRANO LOMBARDO;CZ;7;10/04/2026;04/05/2026;MODIFICA;NO;0,8;Aliquota unic
 E992;MARTIS;SS;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 E993;MARTONE;RC;4;26/02/2026;25/08/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 E994;MARUDO;LO;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
-E995;MARUGGIO;TA;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
+E995;MARUGGIO;TA;60;27/11/2025;01/12/2026;MODIFICA;SI;0,7;Applicabile a scaglione di reddito fino a euro 28.000,00;,8;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;;;;;;;;;;;;;;;;;;;3;0
 B689;MARZABOTTO;BO;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 E999;MARZANO;PV;21;18/12/2025;12/10/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 E998;MARZANO APPIO;CE;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
@@ -4926,8 +4926,8 @@ G408;PEDEROBBA;TV;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 G410;PEDESINA;SO;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 G411;PEDIVIGLIANO;CS;3;10/03/2026;20/10/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 G412;PEDRENGO;BG;37;17/12/2025;02/03/2026;CONFERMA;SI;0,65;Applicabile a scaglione di reddito fino a euro 28.000,00;,7;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,75;Applicabile a scaglione di reddito oltre euro 50.000,00;;;;;;;;;;;;;;;;;;;3;0
-G416;PEGLIO;PU;32;29/12/2025;22/01/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 G415;PEGLIO;CO;21;23/12/2025;20/01/2026;CONFERMA;NO;0,2;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
+G416;PEGLIO;PU;32;29/12/2025;22/01/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 G417;PEGOGNAGA;MN;60;29/12/2025;28/01/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 15.000,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;15000
 G418;PEIA;BG;37;18/12/2025;12/01/2026;CONFERMA;NO;0,7;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 G419;PEIO;TN;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
@@ -5293,7 +5293,7 @@ G861;PONTI;AL;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 G862;PONTI SUL MINCIO;MN;43;22/12/2025;16/04/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 12.000,00;,6;Applicabile a scaglione di reddito fino a euro 28.000,00;,7;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;;;;;;;;;;;;;;;;;4;12000
 G864;PONTIDA;BG;45;27/12/2025;17/06/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 G865;PONTINIA;LT;64;23/12/2025;29/01/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
-G866;PONTINVREA;SV;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
+G866;PONTINVREA;SV;29;22/12/2025;01/12/2026;MODIFICA;SI;0;Esenzione per redditi imponibili fino a euro 10.000,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;10000
 G867;PONTIROLO NUOVO;BG;48;22/12/2025;05/05/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 15.000,00;,6;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;15000
 G869;PONTOGLIO;BS;18;22/12/2025;10/03/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 8.999,99;,6;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;8999,99
 G870;PONTREMOLI;MS;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
@@ -6568,7 +6568,7 @@ I527;SCHIAVON;VI;35;30/12/2025;11/09/2026;CONFERMA;SI;0;Esenzione per redditi im
 I529;SCHIGNANO;CO;23;12/12/2025;04/05/2026;CONFERMA;NO;0,6;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 I530;SCHILPARIO;BG;46;30/12/2025;10/03/2026;CONFERMA;NO;0,7;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 I531;SCHIO;VI;135;17/12/2025;27/03/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
-I532;SCHIVENOGLIA;MN;39;29/12/2025;30/11/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 5.000,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;5000
+I532;SCHIVENOGLIA;MN;2;25/02/2026;02/12/2026;MODIFICA;SI;0;Esenzione per redditi imponibili fino a euro 7.500,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;7500
 I533;SCIACCA;AG;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 I534;SCIARA;PA;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 I535;SCICLI;RG;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
