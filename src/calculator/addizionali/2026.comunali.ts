@@ -16023,7 +16023,7 @@ export const ADDIZIONALI_COMUNALI: Record<string, AddizionaleComunale> = {
   I529: { n: 'Schignano', p: 'CO', r: 'LO', a: 0.006 },
   I530: { n: 'Schilpario', p: 'BG', r: 'LO', a: 0.007 },
   I531: { n: 'Schio', p: 'VI', r: 'VE', a: 0.008 },
-  I532: { n: 'Schivenoglia', p: 'MN', r: 'LO', a: 0.008, e: 5_000 },
+  I532: { n: 'Schivenoglia', p: 'MN', r: 'LO', a: 0.008, e: 7_500 },
   I533: { n: 'Sciacca', p: 'AG', r: 'SI', a: 0.008, e: 8_000 },
   I534: { n: 'Sciara', p: 'PA', r: 'SI', a: 0.008, e: 13_000 },
   I535: { n: 'Scicli', p: 'RG', r: 'SI', a: 0.008 },
