@@ -114,36 +114,6 @@
           ></ng-select>
         </app-field>
 
-        <app-field
-          label="Retribuzione variabile"
-          unit="€ / anno"
-          info="Importo lordo annuo oltre la RAL per straordinari, bonus, una tantum e indennità a tassazione ordinaria. Inserisci una sola volta gli importi dichiarati in Premio di risultato o Componenti con imposta sostitutiva."
-        >
-          <input
-            appControl
-            type="number"
-            step="0.01"
-            [formField]="form.retribuzioneVariabile"
-            placeholder="0"
-          />
-        </app-field>
-
-        @if (model.retribuzioneVariabile > 0) {
-          <app-field
-            label="Quota utile al TFR"
-            unit="€ / anno"
-            info="Indica la parte della retribuzione variabile che concorre al TFR secondo le regole del tuo CCNL (art. 2120 c.c.)."
-          >
-            <input
-              appControl
-              type="number"
-              step="0.01"
-              [formField]="form.retribuzioneVariabileUtileTfr"
-              placeholder="0"
-            />
-          </app-field>
-        }
-
         @if (mostraAgevolazioneDisabilitaVeneto()) {
           <app-check
             label="Contribuente con disabilità (L. 104/92)"
@@ -1447,6 +1417,48 @@
           />
         </app-check>
       }
+    </app-section>
+
+    <!-- Retribuzione variabile -->
+    <app-section
+      variant="row"
+      heading="Retribuzione variabile"
+      [active]="attive().retribuzioneVariabile"
+      [summary]="riepilogo.retribuzioneVariabile"
+    >
+      <div class="flex flex-wrap items-end gap-3">
+        <app-field
+          label="Importo lordo"
+          unit="€ / anno"
+          info="Importo lordo annuo oltre la RAL per straordinari, bonus, una tantum e indennità a tassazione ordinaria. Inserisci una sola volta gli importi dichiarati in Premio di risultato o Componenti con imposta sostitutiva."
+          class="flex-[1_1_150px]"
+        >
+          <input
+            appControl
+            type="number"
+            step="0.01"
+            [formField]="form.retribuzioneVariabile"
+            placeholder="0"
+          />
+        </app-field>
+
+        @if (model.retribuzioneVariabile > 0) {
+          <app-field
+            label="Quota utile al TFR"
+            unit="€ / anno"
+            info="Indica la parte della retribuzione variabile che concorre al TFR secondo le regole del tuo CCNL (art. 2120 c.c.)."
+            class="flex-[1_1_150px]"
+          >
+            <input
+              appControl
+              type="number"
+              step="0.01"
+              [formField]="form.retribuzioneVariabileUtileTfr"
+              placeholder="0"
+            />
+          </app-field>
+        }
+      </div>
     </app-section>
 
     <!-- Premio di risultato -->

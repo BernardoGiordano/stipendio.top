@@ -81,6 +81,7 @@ type Riga =
   | 'rimborsi'
   | 'benefit'
   | 'affittoNeoassunto'
+  | 'retribuzioneVariabile'
   | 'premio'
   | 'componentiSostitutive'
   | 'borsa'
@@ -310,6 +311,7 @@ export class FormContainer {
       rimborsi: m.rimborsiTrasferta.enabled,
       benefit: m.benefitNonTassati.enabled,
       affittoNeoassunto: m.rimborsoAffittoNeoassunto.enabled,
+      retribuzioneVariabile: m.retribuzioneVariabile > 0,
       premio: m.premioRisultato.enabled,
       componentiSostitutive: m.componentiSostitutive.enabled,
       borsa: m.borsaDiStudio.enabled,
@@ -407,6 +409,9 @@ export class FormContainer {
           ]
             .filter(Boolean)
             .join(' · ')
+        : undefined,
+      retribuzioneVariabile: r.retribuzioneVariabile
+        ? `+ ${eur(r.retribuzioneVariabile.nettoStimato)} netti`
         : undefined,
       premio: r.premioRisultato
         ? r.premioRisultato.imponibileSostitutiva > 0

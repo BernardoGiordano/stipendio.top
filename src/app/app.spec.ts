@@ -122,7 +122,7 @@ describe('App form memory', () => {
     const fisso = app.calculationResult()!;
     expect(app.formModel().retribuzioneVariabile).toBe(0);
 
-    enter('Retribuzione variabile', '5000.50');
+    enter('Importo lordo', '5000.50');
     enter('Quota utile al TFR', '5001');
     expect(app.calculationResult()).toBeNull();
 
@@ -142,7 +142,7 @@ describe('App form memory', () => {
       retribuzioneVariabileUtileTfr: 1000.25,
     });
 
-    enter('Retribuzione variabile', '');
+    enter('Importo lordo', '');
     expect(app.calculationResult()).toEqual(fisso);
   });
 
