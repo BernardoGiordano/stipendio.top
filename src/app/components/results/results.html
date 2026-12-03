@@ -1083,10 +1083,17 @@
     class="rounded-[26px] bg-linear-145 from-g1 from-28% via-g2 via-70% to-g3 p-2 ring-1 ring-black/5 ring-inset dark:ring-white/10"
   >
     <div class="rounded-[19px] bg-surface p-8 text-center shadow-2xl">
-      <p class="mb-2 text-muted">Compila il form per calcolare il tuo stipendio netto.</p>
-      <p class="text-sm text-muted">
-        La RAL è obbligatoria. Se il risultato non compare, controlla i campi con un errore.
-      </p>
+      @if (annoNonSupportato(); as anno) {
+        <p class="mb-2 text-fg">Il calcolo per l'anno fiscale {{ anno }} non è disponibile.</p>
+        <p class="text-sm text-muted">
+          Anni supportati: {{ anniSupportati }}. Scegline uno nel campo "Anno fiscale".
+        </p>
+      } @else {
+        <p class="mb-2 text-muted">Compila il form per calcolare il tuo stipendio netto.</p>
+        <p class="text-sm text-muted">
+          La RAL è obbligatoria. Se il risultato non compare, controlla i campi con un errore.
+        </p>
+      }
     </div>
   </div>
 }

@@ -668,3 +668,121 @@ describe('App form memory', () => {
     });
   });
 });
+
+describe('App fiscal years', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem('theme', 'light');
+    window.history.replaceState({}, '', '/');
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    window.history.replaceState({}, '', '/');
+    vi.restoreAllMocks();
+  });
+
+  const forms = [
+    { form: 'salary', tipoContratto: 'indeterminato', selector: 'app-form-container' },
+    { form: 'scholarship', tipoContratto: 'borsaDiStudio', selector: 'app-form-borsa-container' },
+  ] as const;
+
+  /** The "Anno fiscale" select of the visible form, with its error and option texts */
+  function yearField(page: HTMLElement, selector: string) {
+    const form = page.querySelector(selector)!;
+    const label = [...form.querySelectorAll('label')].find((element) =>
+      element.textContent.trim().startsWith('Anno fiscale'),
+    )!;
+    const select = label.control as HTMLSelectElement;
+    return {
+      select,
+      options: [...select.options].map((option) => ({
+        value: option.value,
+        label: option.textContent.trim(),
+        disabled: option.disabled,
+      })),
+      error: label.closest('app-field')!.querySelector('[role="alert"]')?.textContent.trim(),
+    };
+  }
+
+  const savedEncoded = (fields: Record<string, unknown>) =>
+    btoa(JSON.stringify({ ral: 30_000, ...fields })).replace(/=+$/, '');
+
+  it.each(forms)('offers only the implemented years in the $form form', (form) => {
+    TestBed.inject(FormMemory).save({
+      ...createDefaultFormModel(),
+      ral: 30_000,
+      tipoContratto: form.tipoContratto,
+    });
+    const { fixture, app } = render();
+
+    const field = yearField(fixture.nativeElement, form.selector);
+    expect(field.options).toEqual([{ value: '2026', label: '2026', disabled: false }]);
+    expect(field.select.value).toBe('2026');
+    expect(field.error).toBeUndefined();
+    expect(app.calculationResult()?.annoFiscale).toBe(2026);
+  });
+
+  it('opens a new form on an implemented year', () => {
+    expect(createDefaultFormModel().annoFiscale).toBe('2026');
+  });
+
+  it.each(
+    forms.flatMap((form) => [
+      { ...form, source: 'shared link' },
+      { ...form, source: 'saved form' },
+    ]),
+  )(
+    'explains an unsupported year from a $source in the $form form until one is chosen',
+    async ({ tipoContratto, selector, source }) => {
+      const errors = vi.spyOn(console, 'error');
+      const encoded = savedEncoded({ annoFiscale: '2028', tipoContratto });
+      if (source === 'shared link') window.history.replaceState({}, '', `/?s=${encoded}`);
+      else sessionStorage.setItem(KEY, `v1:${encoded}`);
+
+      const { fixture, app } = render();
+      await fixture.whenStable();
+      const page: HTMLElement = fixture.nativeElement;
+      const results = () =>
+        page.querySelector('app-results, app-results-borsa')?.textContent?.replace(/\s+/g, ' ');
+
+      const field = yearField(page, selector);
+      expect(app.formModel().annoFiscale).toBe('2028');
+      expect(field.options).toEqual([
+        { value: '2028', label: '2028 (non supportato)', disabled: true },
+        { value: '2026', label: '2026', disabled: false },
+      ]);
+      expect(field.select.value).toBe('2028');
+      expect(field.select.getAttribute('aria-invalid')).toBe('true');
+      expect(field.error).toBe('Il calcolo per il 2028 non è disponibile. Anni supportati: 2026.');
+      expect(app.calculationResult()).toBeNull();
+      expect(results()).toContain("Il calcolo per l'anno fiscale 2028 non è disponibile.");
+      expect(results()).toContain('Anni supportati: 2026.');
+
+      field.select.value = '2026';
+      field.select.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(app.formModel().annoFiscale).toBe('2026');
+      expect(yearField(page, selector).options).toEqual([
+        { value: '2026', label: '2026', disabled: false },
+      ]);
+      expect(yearField(page, selector).error).toBeUndefined();
+      expect(app.calculationResult()?.annoFiscale).toBe(2026);
+      expect(results()).not.toContain('non è disponibile');
+      expect(errors).not.toHaveBeenCalled();
+    },
+  );
+
+  it('reads a year stored as a number in a hand-written link', () => {
+    window.history.replaceState({}, '', `/?s=${savedEncoded({ annoFiscale: 2026 })}`);
+    expect(render().app.formModel().annoFiscale).toBe('2026');
+
+    const share = TestBed.inject(FormStateShare);
+    expect(share.mergeWithDefaults({ annoFiscale: 2028 as unknown as string }).annoFiscale).toBe(
+      '2028',
+    );
+    expect(share.mergeWithDefaults({ annoFiscale: NaN as unknown as string }).annoFiscale).toBe('');
+  });
+});
