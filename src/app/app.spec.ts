@@ -222,6 +222,67 @@ describe('App form memory', () => {
     expect(app.calculationResult()?.componentiSostitutive).toEqual([]);
   });
 
+  it('waives the CCNL and shift substitute taxes separately and keeps the choice in shared links', () => {
+    const share = TestBed.inject(FormStateShare);
+    const model = createDefaultFormModel();
+    model.annoFiscale = '2026';
+    model.ral = 30_000;
+    model.componentiSostitutive = {
+      ...model.componentiSostitutive,
+      enabled: true,
+      redditoAnnoPrecedente: 30_000,
+      incrementiCcnl: 1_000,
+      maggiorazioniTurni: 1_000,
+    };
+    window.history.replaceState({}, '', `/?s=${share.serializeFormState(model)}`);
+    const { fixture, app } = render();
+    const page: HTMLElement = fixture.nativeElement;
+    const control = (label: string) =>
+      [...page.querySelectorAll('label')].find((element) => element.textContent.trim() === label)
+        ?.control as HTMLInputElement | undefined;
+    const rinunciaCcnl = () => control('Rinuncia all’imposta sostitutiva sugli incrementi CCNL');
+    const rinunciaTurni = () =>
+      control('Rinuncia all’imposta sostitutiva su notturno, festivo e turni');
+    const imposte = () =>
+      app.calculationResult()!.componentiSostitutive.map((voce) => voce.impostaSostitutiva);
+
+    // A link from before the waivers restores them unchecked
+    expect(app.formModel().componentiSostitutive).toMatchObject({
+      rinunciaIncrementiCcnl: false,
+      rinunciaMaggiorazioniTurni: false,
+    });
+    expect(rinunciaCcnl()?.checked).toBe(false);
+    expect(rinunciaTurni()?.checked).toBe(false);
+    const [ccnl, turni] = imposte();
+    expect(ccnl).toBeGreaterThan(0);
+    expect(turni).toBeGreaterThan(0);
+
+    rinunciaCcnl()!.click();
+    fixture.detectChanges();
+    expect(imposte()).toEqual([0, turni]);
+    expect(page.querySelector('app-results')?.textContent).toContain('Quota a IRPEF ordinaria');
+
+    const partial = share.deserializeFormState(share.serializeFormState(app.formModel()));
+    expect(partial?.componentiSostitutive).toMatchObject({ rinunciaIncrementiCcnl: true });
+    expect(partial?.componentiSostitutive).not.toHaveProperty('rinunciaMaggiorazioniTurni');
+    expect(share.mergeWithDefaults(partial!).componentiSostitutive).toEqual(
+      app.formModel().componentiSostitutive,
+    );
+
+    rinunciaTurni()!.click();
+    rinunciaCcnl()!.click();
+    fixture.detectChanges();
+    expect(imposte()).toEqual([ccnl, 0]);
+
+    // Above the CCNL threshold only the shift waiver is still a choice
+    const reddito = control('Reddito da lavoro dipendente 2025')!;
+    reddito.value = '35000';
+    reddito.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(rinunciaCcnl()).toBeUndefined();
+    expect(rinunciaTurni()?.checked).toBe(true);
+  });
+
   it.each(['shared link', 'saved form'])(
     'restores an old company car from a %s and shares the corrected calculation',
     async (source) => {
