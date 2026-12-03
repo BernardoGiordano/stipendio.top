@@ -46,10 +46,21 @@ describe('Dataset addizionali comunali', () => {
     expect(errori).toEqual([]);
   });
 
-  it('ogni aliquota è positiva e non supera il massimo di legge', () => {
+  it('ogni aliquota non supera il massimo di legge', () => {
     const errori = comuni
       .flatMap(([codice, c]) => ('a' in c ? [c.a] : c.s.map((s) => s.a)).map((a) => [codice, a]))
-      .filter(([, a]) => !(Number(a) > 0 && Number(a) <= ALIQUOTA_COMUNALE_MASSIMA));
+      .filter(([, a]) => !(Number(a) >= 0 && Number(a) <= ALIQUOTA_COMUNALE_MASSIMA));
+    expect(errori).toEqual([]);
+  });
+
+  it('l’aliquota zero compare solo come aliquota unica senza esenzioni', () => {
+    const errori = comuni
+      .filter(([, c]) =>
+        'a' in c
+          ? c.a === 0 && ['e', 'es', 'el', 'els', 'ef'].some((chiave) => chiave in c)
+          : c.s.some((s) => s.a === 0),
+      )
+      .map(([codice, c]) => `${codice} ${c.n}`);
     expect(errori).toEqual([]);
   });
 
@@ -105,6 +116,23 @@ describe('calcolaAddizionali', () => {
     });
     expect(result.addizionaleComunale).toBeCloseTo(attesa, 6);
     expect(result.esenzioneComunaleApplicata).toBe(attesa === 0);
+  });
+
+  it.each([
+    ['A113', 'PI'],
+    ['G108', 'LO'],
+  ])('%s: la delibera NON APPLICA azzera l’addizionale comunale', (comune, regione) => {
+    const result = calcolaAddizionali({
+      ...baseInput,
+      regione,
+      comune,
+      redditoComplessivo: 30_000,
+    });
+    expect(result.addizionaleComunale).toBe(0);
+    expect(result.aliquotaComunale).toBe(0);
+    expect(result.esenzioneComunaleApplicata).toBe(false);
+    expect(result.totaleAddizionali).toBe(result.addizionaleRegionale);
+    expect(result.addizionaleRegionale).toBeGreaterThan(0);
   });
 
   it('Vecchiano (L702): esenzione generale per imponibili inferiori a 11.000 euro', () => {
@@ -576,5 +604,10 @@ describe('Elenchi per la form', () => {
     expect(comuni).toContainEqual({ codice: 'F205', nome: 'Milano' });
     expect(comuni.every((c) => ADDIZIONALI_COMUNALI[c.codice].r === 'LO')).toBe(true);
     expect(elencoComuni('ZZ')).toEqual([]);
+  });
+
+  it('i comuni che non applicano l’addizionale restano selezionabili', () => {
+    expect(elencoComuni('PI')).toContainEqual({ codice: 'A113', nome: 'Aisone' });
+    expect(elencoComuni('LO')).toContainEqual({ codice: 'G108', nome: 'Orio Al Serio' });
   });
 });

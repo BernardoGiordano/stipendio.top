@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { App } from './app';
+import { FormContainer } from './components/form-container/form-container';
 import { createDefaultFormModel, RAL_ESEMPIO } from './components/form-container/form-group';
 import { FormMemory } from './services/form-memory';
 import { FormStateShare } from './services/form-state-share';
@@ -396,6 +398,37 @@ describe('App form memory', () => {
     expect(app.calculationResult()?.addizionali.addizionaleRegionale).toBeCloseTo(270, 6);
     click('A carico anche di altri contribuenti');
     expect(app.calculationResult()?.addizionali.addizionaleRegionale).toBeCloseTo(369, 6);
+  });
+
+  it.each([
+    { regione: 'PI', comune: 'A113', nome: 'Aisone' },
+    { regione: 'LO', comune: 'G108', nome: 'Orio Al Serio' },
+  ])('$nome ($comune): selects the comune and applies no municipal surcharge', (caso) => {
+    const { fixture, app } = render();
+    app.formModel.update((model) => ({
+      ...model,
+      annoFiscale: '2026',
+      ral: 30_000 / 0.9081,
+      regione: caso.regione,
+    }));
+    fixture.detectChanges();
+    const form: FormContainer = fixture.debugElement.query(
+      By.directive(FormContainer),
+    ).componentInstance;
+
+    expect(form.comuniFiltrati()).toContainEqual({ value: caso.comune, label: caso.nome });
+    form.onComuneChange(caso.comune);
+    fixture.detectChanges();
+
+    const addizionali = app.calculationResult()!.addizionali;
+    expect(app.formModel().comune).toBe(caso.comune);
+    expect(addizionali.addizionaleComunale).toBe(0);
+    expect(addizionali.aliquotaComunale).toBe(0);
+    expect(addizionali.addizionaleRegionale).toBeGreaterThan(0);
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('app-results')?.textContent).not.toContain(
+      'Aliquota comunale di riferimento',
+    );
   });
 
   it.each(['shared link', 'saved form'])(
