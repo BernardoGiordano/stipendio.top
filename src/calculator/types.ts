@@ -359,6 +359,11 @@ export interface FamiliareACarico {
   percentualeCarico?: number;
   /** Mesi a carico nell'anno (default 12) */
   mesiCarico?: number;
+  /**
+   * Familiare residente all'estero: la detrazione IRPEF non spetta se il contribuente non è
+   * cittadino italiano, di uno Stato UE o SEE (vedi `cittadinanzaUeSee`)
+   */
+  residenteEstero?: boolean;
   /** Carico condiviso ai fini dell'addizionale, anche con detrazione attribuita al 100% */
   caricoRipartito?: CaricoRipartito;
 }
@@ -393,13 +398,16 @@ export interface ConiugeACarico extends FamiliareACarico {
 }
 
 /** Dati di un ascendente a carico */
-export interface AscendenteACarico {
+export interface AscendenteACarico extends Omit<FamiliareACarico, 'caricoRipartito'> {
   /** Reddito annuo dell'ascendente */
   redditoAnnuo: number;
   /** Indica se è convivente (requisito obbligatorio dal 2025) */
   convivente: boolean;
-  /** Mesi a carico nell'anno (default 12): la detrazione è rapportata a mese */
-  mesiCarico?: number;
+  /**
+   * Quota della detrazione spettante (default 100%): la detrazione si ripartisce pro quota tra
+   * coloro che ne hanno diritto, ad esempio 50% tra due figli che sostengono il genitore
+   */
+  percentualeCarico?: number;
 }
 
 export type TipoOnereDetraibile =
@@ -469,6 +477,19 @@ export interface InputCalcoloStipendio extends Partial<Record<FondoContrattualeI
 
   /** Lista ascendenti a carico (genitori/nonni conviventi) */
   ascendenti?: AscendenteACarico[];
+
+  /**
+   * L'altro genitore manca o non ha riconosciuto i figli, oppure i figli sono adottivi, affidati o
+   * affiliati del solo contribuente, e il contribuente non è coniugato o è legalmente ed
+   * effettivamente separato. Al primo figlio si applica, se più conveniente, la detrazione per il
+   * coniuge. Non ha effetto se è indicato il coniuge.
+   */
+  genitoreSolo?: boolean;
+  /**
+   * Cittadinanza italiana, di uno Stato UE o SEE (default true). Senza, non spettano le detrazioni
+   * per i familiari residenti all'estero.
+   */
+  cittadinanzaUeSee?: boolean;
 
   /** Altri redditi concorrenti al reddito complessivo (es. redditi fondiari) */
   altriRedditi?: number;

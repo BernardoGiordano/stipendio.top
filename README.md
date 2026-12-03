@@ -198,12 +198,22 @@ Per il calcolo fiscale con più rapporti, indica il loro imponibile in **Redditi
 
 ###### Coniuge a Carico
 
-| Fascia di Reddito | Formula                           |
-| ----------------- | --------------------------------- |
-| ≤ €15.000         | €800 − €110 × (RC / €15.000)      |
-| €15.001 − €40.000 | €690 + maggiorazioni              |
-| €40.001 − €80.000 | €690 × [(€80.000 − RC) / €40.000] |
-| > €80.000         | €0                                |
+| Fascia di Reddito            | Formula                           |
+| ---------------------------- | --------------------------------- |
+| Fino a €15.000               | €800 − €110 × (RC / €15.000)      |
+| Oltre €15.000 fino a €40.000 | €690 + maggiorazioni              |
+| Oltre €40.000 fino a €80.000 | €690 × [(€80.000 − RC) / €40.000] |
+| Oltre €80.000                | €0                                |
+
+| Reddito complessivo          | Maggiorazione |
+| ---------------------------- | ------------- |
+| Oltre €29.000 fino a €29.200 | €10           |
+| Oltre €29.200 fino a €34.700 | €20           |
+| Oltre €34.700 fino a €35.000 | €30           |
+| Oltre €35.000 fino a €35.100 | €20           |
+| Oltre €35.100 fino a €35.200 | €10           |
+
+Ogni fascia comprende l'estremo superiore: a €29.000 la detrazione è €690, da €29.000,01 è €700. [Art. 12, comma 1, lett. a e b, TUIR](https://www.normattiva.it/uri-res/N2Ls?urn:nir:presidente.repubblica:decreto:1986-12-22;917~art12!vig=2026-11-30)
 
 ###### Figli a Carico (dal 2025)
 
@@ -216,13 +226,21 @@ Coefficiente = €95.000 + €15.000 × (N. figli con diritto alla detrazione �
 
 Il coefficiente è comune a tutti i figli che soddisfano i requisiti per almeno un mese nell'anno, a prescindere dalla quota di detrazione attribuita al genitore. Con un figlio a carico di 25 anni e uno di 18 anni, il coefficiente è €95.000. [Istruzioni di liquidazione del 730/2026, § 19.7.1](https://www.agenziaentrate.gov.it/portale/documents/20143/9772565/Allegato+C+-+Circolare+di+liquidazione+mod+730+2026_agg_12_05_2026.pdf/bae8856c-0022-a0d9-5acc-2f894029e56d?t=1778603298571#page=333)
 
+Se l'altro genitore manca o non ha riconosciuto i figli, oppure i figli sono adottivi, affidati o affiliati del solo contribuente, e il contribuente non è coniugato o è legalmente ed effettivamente separato, al primo figlio spetta la detrazione per il coniuge, se più conveniente. Attiva **Primo figlio in mancanza del coniuge** in **Figli a carico**: il calcolatore la applica al figlio più grande con diritto alla detrazione, rapportata ai suoi mesi e alla sua quota, e lo conta nel coefficiente degli altri figli. Con un figlio di 25 anni e €40.000 di reddito, la detrazione passa da €550 a €690. [Art. 12, comma 1, lett. c, TUIR](https://www.normattiva.it/uri-res/N2Ls?urn:nir:presidente.repubblica:decreto:1986-12-22;917~art12!vig=2026-11-30)
+
 Dal 1° marzo 2022 il D.Lgs. 230/2021 ha soppresso la maggiorazione di €200 per ciascun figlio in presenza di più di tre figli a carico e quella di €400 per i figli con disabilità. I figli sotto i 21 anni possono essere fiscalmente a carico ai fini di altre agevolazioni. [D.Lgs. 230/2021, art. 10](https://www.gazzettaufficiale.it/eli/id/2021/12/30/21G00252/sg) · [Circolare AdE 4/E/2022, § 1.4](https://www.difesa.it/assets/allegati/29488/ade_circolare_n.4_del_18_febbraio_2022_tassazione_irpef.pdf#page=23)
 
 ###### Ascendenti a Carico (conviventi)
 
 ```
-Detrazione = €750 × [(€80.000 − RC) / €80.000]
+Detrazione = €750 × [(€80.000 − RC) / €80.000] × Quota
 ```
+
+La detrazione si ripartisce pro quota tra coloro che ne hanno diritto: indica la quota in **A carico**. Se due figli sostengono in parti uguali lo stesso genitore convivente, con €40.000 di reddito spettano €187,50 a ciascuno anziché €375. [Art. 12, comma 1, lett. d, TUIR](https://www.normattiva.it/uri-res/N2Ls?urn:nir:presidente.repubblica:decreto:1986-12-22;917~art12!vig=2026-11-30)
+
+###### Familiari Residenti all'Estero
+
+Dal 2025 le detrazioni per carichi di famiglia non spettano per i familiari residenti all'estero ai contribuenti senza cittadinanza italiana, di uno Stato UE o dello Spazio economico europeo. Restano le detrazioni per i familiari residenti in Italia, e i limiti di reddito per essere a carico sono gli stessi. Segna **Residente all'estero** sul familiare e indica la cittadinanza nella riga **Familiari residenti all'estero**. Senza detrazione, il figlio residente all'estero non conta nel coefficiente degli altri figli. [L. 207/2024, art. 1, c. 11](https://www.normattiva.it/eli/id/2024/12/31/24G00229/CONSOLIDATED/20251219)
 
 ###### Rapporto ai Mesi
 

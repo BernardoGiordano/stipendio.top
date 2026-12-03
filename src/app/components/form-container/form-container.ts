@@ -10,8 +10,10 @@ import {
   createDefaultOnere,
   createDefaultTrasferta,
   haCaricoRipartito,
+  haFamiliariEsteri,
   mostraAgevolazioniMadri,
   opzioniAnnoFiscale,
+  puoEssereGenitoreSolo,
   RimborsiTrasfertaFormModel,
   StipendioFieldTree,
   StipendioFormModel,
@@ -216,6 +218,11 @@ export class FormContainer {
     haAgevolazioneFigliDisabili(this.selectedRegione()),
   );
   readonly haCaricoRipartito = haCaricoRipartito;
+  readonly haFamiliariEsteri = computed(() => haFamiliariEsteri(this.formModel()()));
+  readonly puoEssereGenitoreSolo = computed(() => puoEssereGenitoreSolo(this.formModel()()));
+
+  readonly infoResidenteEstero =
+    "Dal 2025 le detrazioni per un familiare residente all'estero spettano solo se hai la cittadinanza italiana, di uno Stato dell'Unione europea o dello Spazio economico europeo. I limiti di reddito per essere a carico sono gli stessi.";
 
   /** One row per CCNL, with its funds */
   readonly gruppiFondi = GRUPPI_FONDI.map((gruppo) => ({ ...gruppo, fondi: vociFondi(gruppo.id) }));

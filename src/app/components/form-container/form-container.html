@@ -634,6 +634,9 @@
             <input appControl type="number" step="1" [formField]="form.coniuge.mesiCarico" />
           </app-field>
         </div>
+        <app-check label="Residente all'estero" [info]="infoResidenteEstero" class="mt-2">
+          <input appControl type="checkbox" [formField]="form.coniuge.residenteEstero" />
+        </app-check>
         @if (mostraAgevolazioneDisabilitaVeneto()) {
           <app-check
             label="Coniuge con disabilità (L. 104/92)"
@@ -711,6 +714,10 @@
               <input appControl type="checkbox" [formField]="form.figli[$index].disabile" />
             </app-check>
 
+            <app-check label="Residente all'estero" [info]="infoResidenteEstero" class="h-[34px]">
+              <input appControl type="checkbox" [formField]="form.figli[$index].residenteEstero" />
+            </app-check>
+
             <button
               type="button"
               (click)="removeFiglio($index); aggiungiFiglio.focus()"
@@ -727,6 +734,16 @@
             />
           }
         </fieldset>
+      }
+
+      @if (puoEssereGenitoreSolo()) {
+        <app-check
+          label="Primo figlio in mancanza del coniuge"
+          info="Attiva se l'altro genitore manca o non ha riconosciuto i figli, oppure se i figli sono adottivi, affidati o affiliati solo a te, e non sei coniugato o sei legalmente ed effettivamente separato. Per il primo figlio spetta la detrazione prevista per il coniuge a carico, se più conveniente. Il calcolo la applica al figlio più grande con diritto alla detrazione."
+          class="mt-2"
+        >
+          <input appControl type="checkbox" [formField]="form.genitoreSolo" />
+        </app-check>
       }
 
       <button #aggiungiFiglio type="button" (click)="addFiglio()" [class]="addButton">
@@ -815,6 +832,19 @@
             </app-field>
 
             <app-field
+              label="A carico"
+              unit="%"
+              info="Se più persone hanno diritto alla detrazione per lo stesso ascendente, la detrazione si ripartisce tra loro in proporzione a quanto ciascuno sostiene. Ad esempio, indica 50% se lo sostenete in due in parti uguali."
+              class="w-[96px]"
+            >
+              <input
+                appControl
+                type="number"
+                [formField]="form.ascendenti[$index].percentualeCarico"
+              />
+            </app-field>
+
+            <app-field
               label="Mesi"
               info="La detrazione è rapportata a mese: contano i mesi dell'anno in cui l'ascendente è stato a carico (es. 12 per l'intero anno)."
               class="w-[72px]"
@@ -835,6 +865,14 @@
               <input appControl type="checkbox" [formField]="form.ascendenti[$index].convivente" />
             </app-check>
 
+            <app-check label="Residente all'estero" [info]="infoResidenteEstero" class="h-[34px]">
+              <input
+                appControl
+                type="checkbox"
+                [formField]="form.ascendenti[$index].residenteEstero"
+              />
+            </app-check>
+
             <button
               type="button"
               (click)="removeAscendente($index); aggiungiAscendente.focus()"
@@ -852,6 +890,22 @@
         Aggiungi ascendente
       </button>
     </app-section>
+
+    @if (haFamiliariEsteri()) {
+      <app-section
+        variant="row"
+        heading="Familiari residenti all'estero"
+        [active]="true"
+        [summary]="model.cittadinanzaUeSee ? undefined : 'Detrazioni escluse'"
+      >
+        <app-check
+          label="Ho la cittadinanza italiana, di uno Stato UE o SEE"
+          info="Lo Spazio economico europeo comprende gli Stati dell'Unione europea, l'Islanda, il Liechtenstein e la Norvegia. Senza una di queste cittadinanze, le detrazioni per i familiari residenti all'estero non spettano. Restano quelle per i familiari residenti in Italia."
+        >
+          <input appControl type="checkbox" [formField]="form.cittadinanzaUeSee" />
+        </app-check>
+      </app-section>
+    }
 
     @if (mostraAgevolazioneDisabilitaVeneto()) {
       <app-section
