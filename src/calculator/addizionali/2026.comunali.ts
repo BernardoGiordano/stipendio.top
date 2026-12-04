@@ -15650,7 +15650,17 @@ export const ADDIZIONALI_COMUNALI: Record<string, AddizionaleComunale> = {
     ],
   },
   I301: { n: 'Santa Paolina', p: 'AV', r: 'CM', a: 0.008 },
-  I302: { n: "Sant'Apollinare", p: 'FR', r: 'LA', a: 0.007 },
+  I302: {
+    n: "Sant'Apollinare",
+    p: 'FR',
+    r: 'LA',
+    s: [
+      { l: 28_000, a: 0.008 },
+      { l: 50_000, a: 0.008 },
+      { l: Infinity, a: 0.008 },
+    ],
+    e: 10_000,
+  },
   I304: {
     n: 'Santarcangelo Di Romagna',
     p: 'RN',
