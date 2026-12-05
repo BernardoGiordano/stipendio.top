@@ -17062,7 +17062,7 @@ export const ADDIZIONALI_COMUNALI: Record<string, AddizionaleComunale> = {
   L062: { n: 'Taurasi', p: 'AV', r: 'CM', a: 0.008 },
   L063: { n: 'Taurianova', p: 'RC', r: 'CL', a: 0.008 },
   L064: { n: 'Taurisano', p: 'LE', r: 'PU', a: 0.008 },
-  L065: { n: 'Tavagnacco', p: 'UD', r: 'FV', a: 0.005 },
+  L065: { n: 'Tavagnacco', p: 'UD', r: 'FV', a: 0.005, e: 13_000 },
   L066: { n: 'Tavagnasco', p: 'TO', r: 'PI', a: 0.007 },
   L067: {
     n: 'Tavarnelle Val Di Pesa',
