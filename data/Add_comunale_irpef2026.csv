@@ -377,7 +377,7 @@ A463;ASCOLI SATRIANO;FG;1;10/02/2026;17/03/2026;MODIFICA;NO;0,5;Aliquota unica;;
 A464;ASCREA;RI;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 A465;ASIAGO;VI;49;29/12/2025;20/02/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 A467;ASIGLIANO VENETO;VI;22;18/12/2025;20/02/2026;MODIFICA;SI;0;Esenzione per redditi imponibili fino a euro 15.000,00;,5;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;15000
-A466;ASIGLIANO VERCELLESE;VC;32;17/12/2025;23/10/2026;CONFERMA;SI;0,48;Applicabile a scaglione di reddito fino a euro 28.000,00;,52;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,54;Applicabile a scaglione di reddito oltre euro 50.000,00;;;;;;;;;;;;;;;;;;;3;0
+A466;ASIGLIANO VERCELLESE;VC;32;17/12/2025;23/10/2026;MODIFICA;SI;0,48;Applicabile a scaglione di reddito fino a euro 28.000,00;,52;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,54;Applicabile a scaglione di reddito oltre euro 50.000,00;;;;;;;;;;;;;;;;;;;3;0
 A470;ASOLA;MN;59;22/12/2025;06/07/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 16.000,00;,65;Applicabile a scaglione di reddito fino a euro 28.000,00;,79;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;;;;;;;;;;;;;;;;;4;16000
 A471;ASOLO;TV;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 A473;ASSAGO;MI;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
@@ -486,7 +486,7 @@ A594;BALLABIO;LC;68;22/12/2025;10/06/2026;DELIBERA ADOTTATA EX ART. 1, COMMA 751
 A597;BALLAO;SU;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 A599;BALME;TO;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 A600;BALMUCCIA;VC;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
-A601;BALOCCO;VC;25;11/12/2025;21/01/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
+A601;BALOCCO;VC;25;11/12/2025;21/01/2026;ISTITUISCE;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 A603;BALSORANO;AQ;22;27/12/2025;18/09/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 7.000,00;,6;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;7000
 A604;BALVANO;PZ;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 A605;BALZOLA;AL;31;22/12/2025;02/09/2026;CONFERMA;SI;0,5;Applicabile a scaglione di reddito fino a euro 28.000,00;,7;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;;;;;;;;;;;;;;;;;;;3;0
@@ -1324,7 +1324,7 @@ B729;CARATE BRIANZA;MB;48;27/11/2025;13/10/2026;CONFERMA;SI;0;Esenzione per redd
 B730;CARATE URIO;CO;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 B731;CARAVAGGIO;BG;64;10/12/2025;05/01/2026;CONFERMA;NO;0,78;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 B732;CARAVATE;VA;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
-B733;CARAVINO;TO;29;15/12/2025;23/10/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
+B733;CARAVINO;TO;29;15/12/2025;23/10/2026;MODIFICA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 B734;CARAVONICA;IM;26;10/12/2025;10/11/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 B735;CARBOGNANO;VT;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 B741;CARBONARA AL TICINO;PV;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
@@ -2201,7 +2201,7 @@ C860;COLLEGNO;TO;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 C862;COLLELONGO;AQ;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 C864;COLLEPARDO;FR;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 C865;COLLEPASSO;LE;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
-C866;COLLEPIETRO;AQ;18;30/12/2025;30/11/2026;CONFERMA;SI;0,66;Applicabile a scaglione di reddito fino a euro 15.000,00;,67;Applicabile a scaglione di reddito oltre euro 15.000,00 e fino a euro 28.000,00;,68;Applicabile a scaglione di reddito oltre euro 28.000,00 e fino a euro 50.000,00;,69;Applicabile a scaglione di reddito oltre euro 50.000,00;0;Esenzione per redditi imponibili fino a euro 10.000,00;;;;;;;;;;;;;;;0;0
+C866;COLLEPIETRO;AQ;18;30/12/2025;30/11/2026;DELIBERA ADOTTATA EX ART. 1, COMMA 751, L. 207/2024;SI;0,66;Applicabile a scaglione di reddito fino a euro 15.000,00;,67;Applicabile a scaglione di reddito oltre euro 15.000,00 e fino a euro 28.000,00;,68;Applicabile a scaglione di reddito oltre euro 28.000,00 e fino a euro 50.000,00;,69;Applicabile a scaglione di reddito oltre euro 50.000,00;0;Esenzione per redditi imponibili fino a euro 10.000,00;;;;;;;;;;;;;;;0;0
 C867;COLLERETTO CASTELNUOVO;TO;27;18/12/2025;07/08/2026;CONFERMA;SI;0,5;Applicabile a scaglione di reddito fino a euro 28.000,00;,6;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;;;;;;;;;;;;;;;;;;;3;0
 C868;COLLERETTO GIACOSA;TO;37;19/12/2025;16/01/2026;CONFERMA;NO;0,7;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 C869;COLLESALVETTI;LI;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
@@ -2651,7 +2651,7 @@ D486;FANANO;MO;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 D487;FANNA;PN;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 D488;FANO;PU;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 D489;FANO ADRIANO;TE;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
-D494;FARA FILIORUM PETRI;CH;19;12/11/2025;13/01/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 5.000,00;,68;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;5000
+D494;FARA FILIORUM PETRI;CH;19;12/11/2025;13/01/2026;MODIFICA;SI;0;Esenzione per redditi imponibili fino a euro 5.000,00;,68;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;5000
 D490;FARA GERA D'ADDA;BG;35;10/12/2025;05/02/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 15.000,00;,71;Applicabile a scaglione di reddito fino a euro 28.000,00;,75;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;;;;;;;;;;;;;;;;;4;15000
 D493;FARA IN SABINA;RI;61;23/12/2025;16/02/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 D492;FARA NOVARESE;NO;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
@@ -2736,7 +2736,7 @@ D600;FINALE LIGURE;SV;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 D604;FINO DEL MONTE;BG;29;23/12/2025;12/01/2026;CONFERMA;NO;0,6;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 D605;FINO MORNASCO;CO;57;27/11/2025;07/05/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 15.000,00;,76;Applicabile a scaglione di reddito fino a euro 28.000,00;,78;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;;;;;;;;;;;;;;;;;4;15000
 D606;FIORANO AL SERIO;BG;37;27/12/2025;19/01/2026;MODIFICA;SI;0;Esenzione per redditi imponibili fino a euro 10.000,00;,78;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;10000
-D608;FIORANO CANAVESE;TO;28;22/12/2025;14/07/2026;CONFERMA;NO;0,7;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
+D608;FIORANO CANAVESE;TO;28;22/12/2025;14/07/2026;MODIFICA;NO;0,7;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 D607;FIORANO MODENESE;MO;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 D611;FIORENZUOLA D'ARDA;PC;52;16/12/2025;26/01/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 10.000,00;,6;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;10000
 D612;FIRENZE;FI;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
@@ -3500,7 +3500,7 @@ E571;LIBRIZZI;ME;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 E573;LICATA;AG;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 E574;LICCIANA NARDI;MS;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 E576;LICENZA;RM;8;26/02/2026;08/06/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
-E578;LICODIA EUBEA;CT;6;23/01/2026;21/10/2026;MODIFICA;SI;0,6;Applicabile a SCAGLIONE DI REDDITO DA EURO 0 A 15.000,00;,7;Applicabile a SCAGLIONE DI REDDITO DA EURO 15.001,00 A 28.000,00;,75;Applicabile a SCAGLIONE DI REDDITO DA EURO  28.001,00 A 50.000,00;,8;Applicabile a SCAGLIONE DI REDDITO OLTRE EURO 50.000,00;0;Esenzione per redditi imponibili fino a euro 8.000,00;;;;;;;;;;;;;;;0;0
+E578;LICODIA EUBEA;CT;6;23/01/2026;21/10/2026;DELIBERA ADOTTATA EX ART. 1, COMMA 751, L. 207/2024;SI;0,6;Applicabile a SCAGLIONE DI REDDITO DA EURO 0 A 15.000,00;,7;Applicabile a SCAGLIONE DI REDDITO DA EURO 15.001,00 A 28.000,00;,75;Applicabile a SCAGLIONE DI REDDITO DA EURO  28.001,00 A 50.000,00;,8;Applicabile a SCAGLIONE DI REDDITO OLTRE EURO 50.000,00;0;Esenzione per redditi imponibili fino a euro 8.000,00;;;;;;;;;;;;;;;0;0
 E581;LIERNA;LC;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 E583;LIGNANA;VC;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 E584;LIGNANO SABBIADORO;UD;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
@@ -4359,7 +4359,7 @@ F682;MONTOGGIO;GE;26;19/12/2025;08/01/2026;CONFERMA;NO;0,6;Aliquota unica;;;;;;;
 F685;MONTONE;PG;47;19/12/2025;28/01/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 11.999,99;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;11999,99
 F687;MONTOPOLI DI SABINA;RI;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 F686;MONTOPOLI IN VAL D'ARNO;PI;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
-F688;MONTORFANO;CO;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
+F688;MONTORFANO;CO;35;18/12/2025;09/12/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 15.000,00;,65;Applicabile a scaglione di reddito fino a euro 28.000,00;,71;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;;;;;;;;;;;;;;;;;4;15000
 F690;MONTORIO AL VOMANO;TE;2;27/02/2026;27/03/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 12.500,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;12500
 F689;MONTORIO NEI FRENTANI;CB;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 F692;MONTORIO ROMANO;RM;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
@@ -4869,7 +4869,7 @@ G328;PARCINES;BZ;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 G330;PARELLA;TO;32;12/12/2025;19/01/2026;CONFERMA;NO;0,7;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 G331;PARENTI;CS;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 G333;PARETE;CE;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
-G334;PARETO;AL;7;28/02/2026;26/10/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
+G334;PARETO;AL;7;28/02/2026;26/10/2026;MODIFICA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 G335;PARGHELIA;VV;2;30/03/2026;06/05/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 7.500,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;7500
 G336;PARLASCO;LC;19;26/07/2025;12/01/2026;MODIFICA;NO;0,5;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 G337;PARMA;PR;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
@@ -4926,8 +4926,8 @@ G408;PEDEROBBA;TV;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 G410;PEDESINA;SO;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 G411;PEDIVIGLIANO;CS;3;10/03/2026;20/10/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 G412;PEDRENGO;BG;37;17/12/2025;02/03/2026;CONFERMA;SI;0,65;Applicabile a scaglione di reddito fino a euro 28.000,00;,7;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,75;Applicabile a scaglione di reddito oltre euro 50.000,00;;;;;;;;;;;;;;;;;;;3;0
-G415;PEGLIO;CO;21;23/12/2025;20/01/2026;CONFERMA;NO;0,2;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 G416;PEGLIO;PU;32;29/12/2025;22/01/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
+G415;PEGLIO;CO;21;23/12/2025;20/01/2026;CONFERMA;NO;0,2;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 G417;PEGOGNAGA;MN;60;29/12/2025;28/01/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 15.000,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;15000
 G418;PEIA;BG;37;18/12/2025;12/01/2026;CONFERMA;NO;0,7;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 G419;PEIO;TN;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
@@ -5035,8 +5035,8 @@ G547;PIANCASTAGNAIO;SI;63;30/12/2025;08/09/2026;MODIFICA;NO;0,7;Aliquota unica;;
 G549;PIANCOGNO;BS;40;30/12/2025;30/01/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 15.000,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;15000
 G551;PIANDIMELETO;PU;11;29/01/2026;27/02/2026;CONFERMA;NO;0,65;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 G553;PIANE CRATI;CS;36;30/12/2025;14/10/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 10.000,00;,6;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;10000
-G555;PIANELLA;PE;34;23/12/2025;28/04/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 11.500,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;11500
-G556;PIANELLO DEL LARIO;CO;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
+G555;PIANELLA;PE;34;23/12/2025;09/12/2026;ERRATA CORRIGE;SI;0,8;Aliquota unica;0;Esenzione per i soggetti che, nell anno di riferimento, conseguono un reddito, derivante da lavoro dipendente o assimilato, o da un reddito da pensione, il cui ammontare complessivo IRPEF sia inferiore o pari a euro 11.500,00;;;;;;;;;;;;;;;;;;;;;5;0
+G556;PIANELLO DEL LARIO;CO;35;28/11/2025;09/12/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 10.000,01;,75;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;10000,01
 G557;PIANELLO VAL TIDONE;PC;61;17/12/2025;05/06/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 8.000,00;,7;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;8000
 G558;PIANENGO;CR;96;06/12/2025;05/05/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 7.000,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;7000
 G559;PIANEZZA;TO;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
@@ -5074,7 +5074,7 @@ G602;PIENZA;SI;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 G603;PIERANICA;CR;37;20/12/2025;29/01/2026;MODIFICA;SI;0;Esenzione per redditi imponibili fino a euro 10.000,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;10000
 G612;PIETRA DE' GIORGI;PV;41;30/12/2025;15/10/2026;DELIBERA ADOTTATA EX ART. 1, COMMA 751, L. 207/2024;SI;0,39;Applicabile a scaglione di reddito fino a euro 15.000,00;,48;Applicabile a scaglione di reddito da euro 15.000,01 fino a euro 28.000,00;,65;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;0;Esenzione per redditi imponibili fino a euro 9.000,00;;;;;;;;;;;;;;;0;0
 G605;PIETRA LIGURE;SV;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
-G619;PIETRA MARAZZI;AL;5;21/05/2026;26/10/2026;ATTO OLTRE TERMINE BILANCIO 2023 (ART.1 C.169 L. 296/06) - ALIQUOTE APPLICABILI IN QUANTO CONFERMATE;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
+G619;PIETRA MARAZZI;AL;5;21/05/2026;26/10/2026;ATTO OLTRE TERMINE - ALIQUOTE APPLICABILI PER IL 2026 IN QUANTO CONFERMATE;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 G606;PIETRABBONDANTE;IS;28;23/12/2025;09/03/2026;CONFERMA;NO;0,5;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 G607;PIETRABRUNA;IM;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 G608;PIETRACAMELA;TE;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
@@ -5662,7 +5662,7 @@ H375;ROBECCO PAVESE;PV;20;30/12/2025;14/01/2026;CONFERMA;NO;0,65;Aliquota unica;
 H373;ROBECCO SUL NAVIGLIO;MI;37;22/12/2025;05/02/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 8.000,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;8000
 H376;ROBELLA;AT;24;17/12/2025;22/10/2026;MODIFICA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 H377;ROBILANTE;CN;36;19/12/2025;01/10/2026;MODIFICA;SI;0,6;Applicabile a scaglione di reddito fino a euro 28.000,00;,7;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;;;;;;;;;;;;;;;;;;;3;0
-H378;ROBURENT;CN;32;29/12/2025;18/11/2026;OSSERVAZIONE;SI;0,3;Applicabile a scaglione di reddito da euro 8.001,00 fino a euro 15.000,00;,6;Applicabile a scaglione di reddito da euro 15.000,01 fino a euro 28.000,00;,7;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;0;Esenzione per redditi imponibili fino a euro 8.000,00;;;;;;;;;;;;;;;0;0
+H378;ROBURENT;CN;32;29/12/2025;18/11/2026;RILIEVO DA DIPARTIMENTO FINANZE;SI;0,3;Applicabile a scaglione di reddito da euro 8.001,00 fino a euro 15.000,00;,6;Applicabile a scaglione di reddito da euro 15.000,01 fino a euro 28.000,00;,7;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;0;Esenzione per redditi imponibili fino a euro 8.000,00;;;;;;;;;;;;;;;0;0
 H386;ROCCA CANAVESE;TO;38;17/12/2025;02/02/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 H387;ROCCA CANTERANO;RM;51;16/12/2025;16/01/2026;ISTITUISCE;SI;0,6;Applicabile a scaglione di reddito fino a euro 28.000,00;,7;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;;;;;;;;;;;;;;;;;;;3;0
 H391;ROCCA CIGLIE';CN;16;30/12/2025;23/10/2026;CONFERMA;NO;0,7;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
@@ -5769,7 +5769,7 @@ H498;ROLETTO;TO;35;22/12/2025;17/08/2026;CONFERMA;NO;0,4;Aliquota unica;;;;;;;;;
 H500;ROLO;RE;49;17/12/2025;10/06/2026;MODIFICA;SI;0;Esenzione per redditi imponibili fino a euro 12.000,00;,65;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;12000
 H501;ROMA;RM;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 H503;ROMAGNANO AL MONTE;SA;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
-H502;ROMAGNANO SESIA;NO;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
+H502;ROMAGNANO SESIA;NO;22;22/12/2025;09/12/2026;DELIBERA ADOTTATA EX ART. 1, COMMA 751, L. 207/2024;SI;0,6;Applicabile a scaglione di reddito fino a euro 15.000,00;,7;Applicabile a scaglione di reddito da euro 15.000,01 fino a euro 28.000,00;,78;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;0;Esenzione per redditi imponibili fino a euro 10.000,00;;;;;;;;;;;;;;;0;0
 H505;ROMAGNESE;PV;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 H507;ROMANA;SS;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 H508;ROMANENGO;CR;30;30/12/2025;17/03/2026;MODIFICA;SI;0;Esenzione per redditi imponibili fino a euro 8.500,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;8500
@@ -6269,7 +6269,7 @@ I166;SAN SPERATE;SU;64;22/12/2025;20/08/2026;CONFERMA;NO;0,7;Aliquota unica;;;;;
 I373;SAN STINO DI LIVENZA;VE;45;30/12/2025;24/04/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 5.000,00;,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;5000
 I261;SAN TAMMARO;CE;34;29/12/2025;05/11/2026;CONFERMA;NO;0,7;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 I328;SAN TEODORO;ME;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
-I329;SAN TEODORO;SS;32;30/07/2026;18/11/2026;CONFERMA;SI;0;Esenzione per redditi imponibili fino a euro 15.000,00;,2;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;15000
+I329;SAN TEODORO;SS;32;30/07/2026;18/11/2026;ATTO OLTRE TERMINE - ALIQUOTE APPLICABILI PER IL 2026 IN QUANTO CONFERMATE;SI;0;Esenzione per redditi imponibili fino a euro 15.000,00;,2;Aliquota unica;;;;;;;;;;;;;;;;;;;;;2;15000
 I347;SAN TOMASO AGORDINO;BL;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0
 I376;SAN VALENTINO IN ABRUZZO CITERIORE;PE;16;30/12/2025;26/01/2026;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0
 I377;SAN VALENTINO TORIO;SA;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0

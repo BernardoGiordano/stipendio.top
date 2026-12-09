@@ -12304,8 +12304,8 @@ export const ADDIZIONALI_COMUNALI: Record<string, AddizionaleComunale> = {
   G551: { n: 'Piandimeleto', p: 'PU', r: 'MA', a: 0.0065 },
   G552: { n: 'Pian Di Sco', p: 'AR', r: 'TO', a: 0.008 },
   G553: { n: 'Piane Crati', p: 'CS', r: 'CL', a: 0.006, e: 10_000 },
-  G555: { n: 'Pianella', p: 'PE', r: 'AB', a: 0.008, e: 11_500 },
-  G556: { n: 'Pianello Del Lario', p: 'CO', r: 'LO', a: 0.0075, e: 10_000 },
+  G555: { n: 'Pianella', p: 'PE', r: 'AB', a: 0.008, el: 11_500 },
+  G556: { n: 'Pianello Del Lario', p: 'CO', r: 'LO', a: 0.0075, e: 10_000.01 },
   G557: { n: 'Pianello Val Tidone', p: 'PC', r: 'ER', a: 0.007, e: 8_000 },
   G558: { n: 'Pianengo', p: 'CR', r: 'LO', a: 0.008, e: 7_000 },
   G559: {
