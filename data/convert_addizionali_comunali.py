@@ -71,7 +71,8 @@ PROVINCIA_TO_REGIONE: dict[str, str] = {
     "BA": "PU", "BR": "PU", "BT": "PU", "FG": "PU",
     "LE": "PU", "TA": "PU",
     # Sardegna (SA)
-    "CA": "SA", "NU": "SA", "OR": "SA", "SS": "SA", "SU": "SA",
+    "CA": "SA", "NU": "SA", "OG": "SA", "OR": "SA", "OT": "SA",
+    "SS": "SA", "SU": "SA", "VS": "SA",
     # Sicilia (SI)
     "AG": "SI", "CL": "SI", "CT": "SI", "EN": "SI",
     "ME": "SI", "PA": "SI", "RG": "SI", "SR": "SI", "TP": "SI",
@@ -112,6 +113,8 @@ def parse_rate(raw: str) -> float | None:
 def parse_amount(raw: str) -> float:
     """Parse an Italian-formatted amount such as "28.000,00" into a float."""
     amount_str = raw.strip().rstrip(".")
+    # Drop repeated cents: "28.000,00,00" -> "28.000,00"
+    amount_str = re.sub(r"([.,]\d{2})(?:[.,]\d{2})+$", r"\1", amount_str)
     # Normalize Italian number format to float:
     # "28.000,00" -> 28000.00  (dots = thousands, comma = decimal)
     # "10000.00"  -> 10000.00  (no thousands sep, dot = decimal)
@@ -147,28 +150,40 @@ def normalize_fascia(fascia: str) -> str:
     text = re.sub(r"^(?:\s*applicabile\s+a\b)+", "", text)
     # Rejoin amounts split by stray spaces: "15.000 ,00" -> "15.000,00"
     text = re.sub(r"(\d)\s*([.,])\s*(\d)", r"\1\2\3", text)
+    # "0.00 - 15000.00" -> "0.00 a 15000.00"
+    text = re.sub(r"(\d)\s*-\s*(?=\d)", r"\1 a ", text)
     # "oltre a X" and "superiore a X" open a bracket, unlike "fino a X"
-    return re.sub(r"\b(?:oltre|superior[ei]|maggior[ei])\s+ad?\b", "oltre", text)
+    return re.sub(r"\b(?:oltre|superior[ei]|maggior[ei])\s+a[dl]?\b", "oltre", text)
 
 
 def parse_bracket_limit(fascia: str) -> float | None:
     """Upper bound of a scaglione, or None when the bracket is open-ended.
 
-    The bound is the largest amount after "fino", "sino", "entro", "a", "ad" or "ed":
+    The bound is the largest amount after "fino", "sino", "entro", "a", "ad", "al", "ed", or
+    after an "e" between two amounts:
       "fino a € 15.000,00", "da 0 a 15.000,00", "da euro 15.000,01 a euro 28.000,00",
-      "oltre euro 28.000,00 fino a euro 50.000,00", "tra euro 15.000,01 ed euro 28.000,00"
+      "oltre euro 28.000,00 fino a euro 50.000,00", "tra euro 15.000,01 ed euro 28.000,00",
+      "tra € 15.000,01 e € 28.000,00"
     Texts such as "oltre euro 50.000,00" or "da euro 75.000,01" have no upper bound.
     """
     text = normalize_fascia(fascia)
-    amounts = re.findall(rf"\b(?:fino|sino|entro|a|ad|ed)\b[\s.]*({AMOUNT_PATTERN})", text)
+    amounts = re.findall(
+        rf"(?:\b(?:fino|sino|entro|a|ad|al|ed)\b[\s.]*|\d\s+e\s+)({AMOUNT_PATTERN})", text
+    )
     return max((parse_amount(a) for a in amounts), default=None)
 
 
 def parse_bracket_start(fascia: str) -> float | None:
-    """Lower bound of a scaglione: the first amount after "da", "oltre" or "tra"."""
+    """Lower bound of a scaglione: the first amount after "da", "oltre" or "tra".
+
+    A text can also open with the bound itself, as in "15000.01 a 28000.00".
+    """
     text = normalize_fascia(fascia)
-    m = re.search(rf"\b(?:da|oltre|tra)\b[\s.]*({AMOUNT_PATTERN})", text)
-    return parse_amount(m.group(1)) if m else None
+    m = re.search(
+        rf"^\s*({AMOUNT_PATTERN})\s+ad?\s+\d|\b(?:da|oltre|tra)\b(?:\s+[ai]\b)?[\s.]*({AMOUNT_PATTERN})",
+        text,
+    )
+    return parse_amount(m.group(1) or m.group(2)) if m else None
 
 
 def fill_repeated_limits(codice: str, scaglioni: list[dict]) -> None:
@@ -198,9 +213,10 @@ def is_exemption_fascia(fascia: str) -> bool:
 # Match the whole description so additional eligibility requirements require review.
 GENERAL_EXEMPTION = re.compile(
     r"esenzione per "
-    r"(?:(?:(?:tutti i contribuenti (?:con|che abbiano)|soggetti con) (?:un )?)?"
-    r"reddit[oi](?: complessiv[oi])?(?: annu[oi])?(?: imponibil[ei])?(?: (?:ai fini )?irpef)? )?"
-    r"(?:(fino|sino|non superior[ei]|inferior[ei](?: o ugual[ei])?|pari o inferior[ei]) ad? )?"
+    r"(?:(?:(?:(?:tutti )?i contribuenti (?:con|che abbiano)|soggetti con) (?:un )?)?"
+    r"reddit[oi](?: complessiv[oi])?(?: annu[oi])?(?: imponibil[ei])?(?: determinat[oi])?"
+    r"(?: (?:ai fini )?irpef)?(?:, ai sensi dell['’]art\. 8 del d\.p\.r\. n\. 917/1986 \(tuir\),)? )?"
+    r"(?:(fino|sino|non superior[ei]|inferior[ei](?:(?: o |/)ugual[ei])?|pari o inferior[ei]) ad? )?"
     rf"({AMOUNT_PATTERN})(?: annui)?"
 )
 
@@ -216,7 +232,9 @@ DEPENDENT_CHILD_EXEMPTION = re.compile(
 
 # Exemptions for taxpayers whose income comes only from employment, assimilated income or
 # pensions. Lines for other categories or with further requirements stay unhandled.
-EMPLOYMENT_INCOME = re.compile(r"lavoro dipendente|lavoratori dipendenti")
+EMPLOYMENT_INCOME = re.compile(
+    r"lavoro dipendente|lavoratori dipendenti|lavoro o pensione|certificati da cud"
+)
 ASSIMILATED_INCOME = re.compile(r"assimilat[oi] (?:al|a|a quell[oi] di) lavoro dipendente")
 EMPLOYMENT_REQUIREMENTS = re.compile(
     r"figli|famigli|nucle|isee|handicap|disabil|invalid|ultrasessant|anzian|giovan|studen"
@@ -226,14 +244,18 @@ EMPLOYMENT_REQUIREMENTS = re.compile(
 )
 EMPLOYMENT_LIMIT = re.compile(
     r"\b(non superior[ei]|inferior[ei] o ugual[ei]|pari o inferior[ei]|inferior[ei]"
-    r"|fino|sino|pari|soglia di esenzione)"
-    r"(?: ad?| alla soglia di)?(?: complessiv[io])?[\s.:]*"
+    r"|al di sotto|fino|sino|pari|soglia di esenzione)"
+    r"(?: ad?| di| alla soglia di)?(?: complessiv[io])?[\s.:]*"
     rf"({AMOUNT_PATTERN})"
 )
 
 
 def normalize_exemption(fascia: str) -> str:
     text = re.sub(r"euro|[€\x80]|\s+-\s+", " ", fascia.lower())
+    # MEF typos and symbols
+    text = re.sub(r"\bimponbil", "imponibil", text)
+    text = re.sub(r"\bfinoa\b", "fino a", text)
+    text = re.sub(r"<\s*o\s*=", "inferiore o uguale a", text)
     return " ".join(text.split()).rstrip(".")
 
 
@@ -253,7 +275,9 @@ def parse_employment_exemption(text: str) -> tuple[str, float] | None:
         amount = parse_amount(raw_amount)
         if amount < 1_000:
             continue
-        strict = comparator.startswith("inferior") and "ugual" not in comparator
+        strict = comparator == "al di sotto" or (
+            comparator.startswith("inferior") and "ugual" not in comparator
+        )
         limits.add(("els" if strict else "el", amount))
     return limits.pop() if len(limits) == 1 else None
 
@@ -271,8 +295,15 @@ def parse_child_exemption(text: str) -> dict | None:
 
 
 def is_bracket_fascia(fascia: str) -> bool:
-    """Check if a FASCIA description describes a tax bracket (scaglione)."""
-    return "scaglione" in fascia.lower()
+    """Check if a FASCIA description describes a tax bracket.
+
+    MEF texts do not always name the scaglione: "redditi fino a 15.000,00", "oltre 50000.00".
+    """
+    return (
+        "scaglion" in fascia.lower()
+        or parse_bracket_limit(fascia) is not None
+        or parse_bracket_start(fascia) is not None
+    )
 
 
 def capitalize_nome(nome: str) -> str:
@@ -312,6 +343,15 @@ def collect_aliquota_fascia_pairs(row: dict) -> list[tuple[float | None, str]]:
 def is_non_applica(row: dict) -> bool:
     """Check if the NOTE column says that the comune does not apply the addizionale."""
     return "NON APPLICA" in row.get("NOTE", "").upper()
+
+
+def is_inapplicable(row: dict) -> bool:
+    """Check if the NOTE column says that the deliberation was adopted after the deadline.
+
+    The previous year's rates stay in force (art. 1, c. 169, L. 296/2006) and the late
+    deliberation applies from the following year.
+    """
+    return "INAPPLICABIL" in row.get("NOTE", "").upper()
 
 
 def is_explicit_zero(row: dict, pairs: list[tuple[float | None, str]]) -> bool:
@@ -423,12 +463,26 @@ def parse_row(row: dict) -> tuple[str, dict] | None:
 # CSV parsing
 # ---------------------------------------------------------------------------
 
-def parse_csv(csv_path: Path) -> dict[str, dict]:
-    """Parse the full CSV and return a dict keyed by CODICE_CATASTALE."""
+def previous_year_csv(csv_path: Path) -> Path | None:
+    """Path of the previous year's CSV in the same folder, or None if it does not exist."""
+    m = re.fullmatch(r"(.*?)(\d{4})", csv_path.stem)
+    if not m:
+        return None
+    path = csv_path.with_name(f"{m.group(1)}{int(m.group(2)) - 1}{csv_path.suffix}")
+    return path if path.exists() else None
+
+
+def parse_csv(csv_path: Path, inapplicable: bool = False) -> dict[str, dict]:
+    """Parse the CSV and return a dict keyed by CODICE_CATASTALE.
+
+    Returns the deliberations in force for the year or, with `inapplicable`, only the late ones.
+    """
     entries: dict[str, dict] = {}
     with open(csv_path, encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f, delimiter=";")
         for row in reader:
+            if is_inapplicable(row) != inapplicable:
+                continue
             parsed = parse_row(row)
             if parsed is not None:
                 key, entry = parsed
@@ -600,6 +654,10 @@ def main():
 
     # Parse new data from CSV
     new_entries = parse_csv(args.csv_file)
+    previous_csv = previous_year_csv(args.csv_file)
+    if previous_csv:
+        # Late deliberations of the previous year take effect unless a new one replaces them
+        new_entries = parse_csv(previous_csv, inapplicable=True) | new_entries
     print(f"Parsed {len(new_entries)} entries with data from {args.csv_file.name}")
 
     if args.update:

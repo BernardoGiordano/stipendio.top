@@ -10,7 +10,15 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
 
-from convert_addizionali_comunali import main, parse_bracket_limit, parse_row, parse_ts, write_ts
+from convert_addizionali_comunali import (
+    PROVINCIA_TO_REGIONE,
+    collect_aliquota_fascia_pairs,
+    main,
+    parse_bracket_limit,
+    parse_row,
+    parse_ts,
+    write_ts,
+)
 
 HEADER = (
     "CODICE_CATASTALE;COMUNE;PR;NUMERO_DELIBERA;DATA_DELIBERA;DATA_PUBBLICAZIONE;NOTE;MULTIALIQ;"
@@ -51,6 +59,24 @@ ROWS = {
     "G108": "G108;ORIO AL SERIO;BG;47;15/12/2025;19/01/2026;NON APPLICA;NO;0;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
     # 2025: a deliberation that lowers the rate to zero without the NON APPLICA note
     "E297": "E297;INCUDINE;BS;25;27/12/2024;20/01/2025;MODIFICA;NO;0;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
+    # 2026: plural "scaglioni"
+    "D327": "D327;DOLZAGO;LC;44;20/12/2025;08/06/2026;DELIBERA ADOTTATA EX ART. 1, COMMA 751, L. 207/2024;SI;0,2;Applicabile a scaglioni di reddito fino a euro 15.000,00;,35;Applicabile a scaglioni di reddito da euro 15.000,01 fino a euro 28.000,00;,5;Applicabile a scaglioni di reddito da euro 28.000,01 fino a euro 50.000,00;,75;Applicabile a scaglioni di reddito oltre euro 50.000,00;0;Esenzione per redditi imponibili fino a euro 15.000,00;;;;;;;;;;;;;;;0;0",
+    # 2026: brackets described as "redditi"
+    "L706": "L706;VEDELAGO;TV;55;19/12/2025;09/01/2026;CONFERMA;SI;0,6;Applicabile a redditi fino a 15.000,00 euro;,8;Applicabile a redditi DA 15.000,01 euro A 28.000,00 EURO;,8;Applicabile a redditi DA 28.000,01 euro A 50.000,00 EURO;,8;Applicabile a redditi OLTRE I 50.000,01 EURO;;;;;;;;;;;;;;;;;0;0",
+    # 2025: bare ranges, with and without a dash
+    "D317": "D317;DOLCE';VR;40;30/12/2024;24/01/2025;DELIBERA ADOTTATA EX ART. 1, COMMA 751, L. 207/2024;SI;0,7;Applicabile a  0.00 - 15000.00;,72;Applicabile a 15000.01 a 28000.00;,78;Applicabile a 28000.00 a 50000.00;,8;Applicabile a oltre 50000.00;0;Esenzione per redditi imponibili fino a euro 15.000,00;;;;;;;;;;;;;;;0;0",
+    # 2026: repeated cents, "28.000,00,00"
+    "D510": "D510;FAUGLIA;PI;52;31/12/2025;22/01/2026;DELIBERA ADOTTATA EX ART. 1, COMMA 751, L. 207/2024;SI;0,53;Applicabile a scaglione di reddito fino a euro 15.000,00;,77;Applicabile a scaglione di reddito da euro 15.000,01 fino a euro 28.000,00,00;,78;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;0;Esenzione per redditi imponibili fino a euro 7.500,00;;;;;;;;;;;;;;;0;0",
+    # 2025: general exemption with a TUIR reference and "inferiore/uguale"
+    "G478": "G478;PERUGIA;PG;110;25/11/2013;20/12/2025;CONFERMA;SI;0,8;Aliquota unica;0;Esenzione per i contribuenti con reddito complessivo, ai sensi dell'art. 8 del D.P.R. n. 917/1986 (TUIR), inferiore/uguale ad euro 12.500,00;;;;;;;;;;;;;;;;;;;;;5;0",
+    # 2025: general exemption with "< o ="
+    "G535": "G535;PIACENZA;PC;8;27/02/2023;20/12/2025;DELIBERA ADOTTATA EX ART. 1, COMMA 751, L. 207/2024;SI;0,69;Applicabile a scaglione di reddito fino a euro 15.000,00;,7;Applicabile a scaglione di reddito da euro 15.000,01 fino a euro 28.000,00;,79;Applicabile a scaglione di reddito da euro 28.000,01 fino a euro 50.000,00;,8;Applicabile a scaglione di reddito oltre euro 50.000,00;0;Esenzione per soggetti con reddito imponibile determinato ai fini IRPEF < o = euro 15.000,00;0;Esenzione per soggetti facenti parte di un nucleo familiare che da attestazione ISEE risulta composto da almeno 5 componenti e risulta avere un reddito ISEE non superiore a 15.000,00 euro;;;;;;;;;;;;;0;0",
+    # 2026: general exemption with typos
+    "E793": "E793;MADIGNANO;CR;49;15/12/2025;12/01/2026;DELIBERA ADOTTATA EX ART. 1, COMMA 751, L. 207/2024;SI;0,55;Applicabile a scaglione di reddito fino a euro 15.000,00;,65;Applicabile a scaglione di reddito DA euro 15.000,01  fino a euro 28.000,00;,75;Applicabile a scaglione di reddito DA euro 28.000,01 fino A euro 50.000,00;,8;Applicabile a scaglione di reddito OLTRE euro 50.000,00;0;Esenzione per redditi imponbili finoa euro 7.500.00;;;;;;;;;;;;;;;0;0",
+    # 2026: strict employment limit written as "al di sotto di"
+    "L876": "L876;VIGGIU';VA;52;22/12/2025;14/12/2026;ERRATA CORRIGE;SI;0,7;Aliquota unica;0;Esenzione per redditi da pensione e lavoro dipendente al di sotto di euro 7500.00;;;;;;;;;;;;;;;;;;;;;5;0",
+    # 2025: employment income certified by the CUD
+    "L269": "L269;TORRE D'ISOLA;PV;28;12/12/2023;20/12/2025;CONFERMA;SI;0,8;Aliquota unica;0;Esenzione per detentori di redditi certificati da CUD pari o inferiori a euro 9.500,00;;;;;;;;;;;;;;;;;;;;;5;0",
 }
 
 # Real rows that must not change the archive
@@ -80,7 +106,26 @@ YEARS = {
     ],
 }
 
+# Real rows of two comuni with a deliberation adopted after the deadline
+LATE_YEARS = {
+    2024: [
+        "L676;VARCO SABINO;RI;9;25/07/2015;20/12/2024;CONFERMA;NO;0,4;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
+        "B097;BOVA;RC;01;27/03/2024;16/04/2024;CONFERMA;NO;0,5;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
+    ],
+    2025: [
+        "L676;VARCO SABINO;RI;4;18/04/2025;08/07/2025;INAPPLICABILE PER IL 2025 (ADOTTATA OLTRE TERMINE - ART. 1, C. 750 E 751, L. 207/2024);NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
+        "B097;BOVA;RC;05;28/03/2025;15/04/2025;CONFERMA;NO;0,5;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
+    ],
+    2026: [
+        "L676;VARCO SABINO;RI;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0",
+        "B097;BOVA;RC;7;27/04/2026;07/05/2026;ATTO OLTRE TERMINE - ALIQUOTE INAPPLICABILI PER IL 2026;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
+    ],
+}
+
 ZERO = {"a": 0}
+
+# IRPEF bounds that comuni can use until 2027 (art. 1, c. 750 and 751, L. 207/2024)
+BRACKET_LIMITS = {(28_000, 50_000, None), (15_000, 28_000, 50_000, None)}
 
 
 def read_row(line: str) -> dict:
@@ -99,11 +144,11 @@ def rates_only(entry: dict) -> dict:
     return {key: value for key, value in entry.items() if key not in {"n", "p", "r"}}
 
 
-def run_rolling_update(directory: Path) -> dict[int, dict[str, dict]]:
-    """Import YEARS one after the other as generate-comunali.sh does, returning each year's archive."""
+def run_rolling_update(directory: Path, years: dict[int, list[str]] = YEARS) -> dict[int, dict[str, dict]]:
+    """Import the years one after the other as generate-comunali.sh does, returning each year's archive."""
     archives = {}
     previous = None
-    for year, lines in YEARS.items():
+    for year, lines in years.items():
         source = directory / f"Add_comunale_irpef{year}.csv"
         source.write_text(HEADER + "\n" + "\n".join(lines) + "\n", encoding="utf-8")
         output = directory / f"{year}.comunali.ts"
@@ -147,6 +192,16 @@ class BracketLimitTest(unittest.TestCase):
             "applicabile a scaglione di reddito da a euro 28.000,01 fino a euro 50.000,00": 50_000,
             "Applicabile a 2 scaglione da  15.001,00 ad  28.000,00": 28_000,
             "Applicabile a scaglione di reddito da euro 0 ad euro 15.000,00 (per redditi superiori a euro 10.000,00)": 15_000,
+            "Applicabile a scaglioni di reddito da euro 28.000,01 fino a euro 50.000,00": 50_000,
+            "Applicabile a redditi DA 15.000,01 euro A 28.000,00 EURO": 28_000,
+            "Applicabile a  0.00 - 15000.00": 15_000,
+            "Applicabile a 15000.01 a 28000.00": 28_000,
+            "Applicabile a scaglione di reddito da euro 15.000,01 fino a euro 28.000,00,00": 28_000,
+            "Applicabile a redditi imponibili tra € 28.000,01 e € 50.000,00": 50_000,
+            "Applicabile a scaglione di reddito fino al 15.000,00": 15_000,
+            "Applicabile a scaglione di reddito superiore al 50.000,00": None,
+            "Applicabile a redditi OLTRE I 50.000,01 EURO": None,
+            "Applicabile a oltre 50000.00": None,
             "Applicabile a scaglione di reddito oltre euro 50.000,00": None,
             "Applicabile a scaglione di reddito oltre ad euro 50.000,00": None,
             "Applicabile a scaglione di reddito oltre i 75.000,00 euro": None,
@@ -182,6 +237,31 @@ class ParseRowTest(unittest.TestCase):
     def test_repeated_bracket_ends_where_next_starts(self):
         self.assertEqual(limits("A112"), [15_000, 28_000, 50_000, None])
         self.assertEqual(rates("A112"), [0.0033, 0.0035, 0.005, 0.008])
+
+    def test_brackets_without_the_word_scaglione(self):
+        expected = {
+            "D327": [0.002, 0.0035, 0.005, 0.0075],
+            "L706": [0.006, 0.008, 0.008, 0.008],
+            "D317": [0.007, 0.0072, 0.0078, 0.008],
+        }
+        for codice, aliquote in expected.items():
+            with self.subTest(codice=codice):
+                self.assertEqual(limits(codice), [15_000, 28_000, 50_000, None])
+                self.assertEqual(rates(codice), aliquote)
+
+    def test_repeated_cents(self):
+        self.assertEqual(limits("D510"), [15_000, 28_000, 50_000, None])
+
+    def test_general_exemption_wordings(self):
+        for codice, soglia in {"G478": 12_500, "G535": 15_000, "E793": 7_500}.items():
+            with self.subTest(codice=codice):
+                self.assertEqual(parse(codice)["e"], soglia)
+
+    def test_employment_exemption_wordings(self):
+        self.assertEqual(parse("L876")["els"], 7_500)
+        self.assertEqual(parse("L269")["el"], 9_500)
+        for codice in ("L876", "L269"):
+            self.assertNotIn("e", parse(codice))
 
     def test_flat_rate(self):
         entry = parse("F205")
@@ -294,6 +374,49 @@ class ZeroRateTest(unittest.TestCase):
                 with self.subTest(year=year, codice=codice):
                     self.assertEqual(rates_only(archives[year][codice]), ZERO)
         self.assertEqual(archives[2026]["G108"]["n"], "Orio Al Serio")
+
+
+class LateDeliberationTest(unittest.TestCase):
+    def test_late_deliberation_applies_from_the_following_year(self):
+        with TemporaryDirectory() as directory:
+            archives = run_rolling_update(Path(directory), LATE_YEARS)
+        # L676: late in 2025, B097: late in 2026
+        expected = {2024: (0.004, 0.005), 2025: (0.004, 0.005), 2026: (0.008, 0.005)}
+        for year, aliquote in expected.items():
+            with self.subTest(year=year):
+                self.assertEqual(tuple(archives[year][c]["a"] for c in ("L676", "B097")), aliquote)
+
+
+class CurrentCsvTest(unittest.TestCase):
+    """Checks every row of the latest CSVs, so that new MEF wordings stop the daily update."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rows = []
+        for year in (2025, 2026):
+            path = Path(__file__).with_name(f"Add_comunale_irpef{year}.csv")
+            with open(path, encoding="utf-8-sig", newline="") as f:
+                cls.rows += [(year, row) for row in csv.DictReader(f, delimiter=";")]
+
+    def test_every_province_has_a_region(self):
+        unknown = {row["PR"] for _, row in self.rows if row["PR"] not in PROVINCIA_TO_REGIONE}
+        self.assertEqual(unknown, set())
+
+    def test_rows_with_several_rates_become_irpef_brackets(self):
+        errors = []
+        for year, row in self.rows:
+            with contextlib.redirect_stderr(io.StringIO()):
+                parsed = parse_row(row)
+            if parsed is None:
+                continue
+            codice, entry = parsed
+            positive = [rate for rate, _ in collect_aliquota_fascia_pairs(row) if rate]
+            if "s" in entry:
+                if tuple(s["l"] for s in entry["s"]) not in BRACKET_LIMITS:
+                    errors.append(f"{year} {codice} {entry['n']}: {entry['s']}")
+            elif len(positive) > 1:
+                errors.append(f"{year} {codice} {entry['n']}: flat rate from {positive}")
+        self.assertEqual(errors, [])
 
 
 if __name__ == "__main__":
