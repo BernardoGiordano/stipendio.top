@@ -11,6 +11,7 @@ import {
   StipendioFormModel,
   TrasfertaFormModel,
 } from '../components/form-container/form-group';
+import { elencoComuni } from '../../calculator/addizionali/2026';
 import { normalizzaRegimeImpatriati } from '../../calculator/regime-impatriati';
 import { DestinazioneTrasferta, VittoAlloggioACarico } from '../../calculator/types';
 
@@ -104,6 +105,10 @@ export class FormStateShare {
     if (typeof anno === 'number') {
       // An empty value comes back from JSON as NaN
       model.annoFiscale = Number.isFinite(anno) ? String(anno) : '';
+    }
+    // The list loses the comuni abolished by a merger, which the form can no longer show.
+    if (!elencoComuni(model.regione).some(({ codice }) => codice === model.comune)) {
+      model.comune = 'DEFAULT';
     }
     model.regimeImpatriati = normalizzaRegimeImpatriati(model.regimeImpatriati);
     model.figli = model.figli.map((figlio) => ({ ...createDefaultFiglio(), ...figlio }));
