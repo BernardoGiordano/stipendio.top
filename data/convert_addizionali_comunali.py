@@ -8,7 +8,7 @@ matching the `AddizionaleComunale` type, keyed by CODICE_CATASTALE.
 Output format (TypeScript):
   { n: string; p: string; r: string; a: number; e?: number }
   | { n: string; p: string; r: string; s: Array<{ l: number; a: number }>; e?: number }
-  A flat rate of 0 marks a comune whose deliberation does not apply the addizionale.
+  A flat rate of 0 marks a comune that does not apply the addizionale.
   Either entry can also have:
     es   general income limit, excluding the limit itself
     el   income limit that applies only when all income comes from employment,
@@ -29,6 +29,7 @@ import json
 import math
 import re
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 
@@ -340,6 +341,15 @@ def collect_aliquota_fascia_pairs(row: dict) -> list[tuple[float | None, str]]:
     return pairs
 
 
+def is_placeholder(row: dict) -> bool:
+    """Check if the row has no deliberation for the year.
+
+    After 20 December MEF keeps this placeholder only for comuni that never introduced
+    the addizionale, and repeats the rates in force for the others.
+    """
+    return row.get("ALIQUOTA", "").strip() == "0*"
+
+
 def is_non_applica(row: dict) -> bool:
     """Check if the NOTE column says that the comune does not apply the addizionale."""
     return "NON APPLICA" in row.get("NOTE", "").upper()
@@ -369,21 +379,26 @@ def is_explicit_zero(row: dict, pairs: list[tuple[float | None, str]]) -> bool:
     )
 
 
+def parse_identity(row: dict) -> dict:
+    """Name, province and region of the comune."""
+    pr = row.get("PR", "").strip()
+    return {
+        "n": capitalize_nome(row.get("COMUNE", "")),
+        "p": pr,
+        "r": PROVINCIA_TO_REGIONE.get(pr, ""),
+    }
+
+
 def parse_row(row: dict) -> tuple[str, dict] | None:
     """Parse a single CSV row into a (key, entry) tuple.
     Returns None if the row has no usable data (e.g. "0*" placeholder).
     """
     codice = row.get("CODICE_CATASTALE", "").strip()
-    nome_raw = row.get("COMUNE", "").strip()
-    pr = row.get("PR", "").strip()
-    regione = PROVINCIA_TO_REGIONE.get(pr, "")
-    if not codice or not nome_raw:
+    if not codice or not row.get("COMUNE", "").strip():
         return None
 
-    nome = capitalize_nome(nome_raw)
-
     pairs = collect_aliquota_fascia_pairs(row)
-    result: dict = {"n": nome, "p": pr, "r": regione}
+    result = parse_identity(row)
 
     if is_explicit_zero(row, pairs):
         # Exemptions do not matter when nothing is due
@@ -472,22 +487,35 @@ def previous_year_csv(csv_path: Path) -> Path | None:
     return path if path.exists() else None
 
 
-def parse_csv(csv_path: Path, inapplicable: bool = False) -> dict[str, dict]:
-    """Parse the CSV and return a dict keyed by CODICE_CATASTALE.
-
-    Returns the deliberations in force for the year or, with `inapplicable`, only the late ones.
-    """
-    entries: dict[str, dict] = {}
+def read_rows(csv_path: Path) -> dict[str, dict]:
+    """Read the CSV rows into a dict keyed by CODICE_CATASTALE."""
     with open(csv_path, encoding="utf-8-sig", newline="") as f:
-        reader = csv.DictReader(f, delimiter=";")
-        for row in reader:
-            if is_inapplicable(row) != inapplicable:
-                continue
-            parsed = parse_row(row)
-            if parsed is not None:
-                key, entry = parsed
-                entries[key] = entry
-    return entries
+        return {row["CODICE_CATASTALE"].strip(): row for row in csv.DictReader(f, delimiter=";")}
+
+
+def parse_rows(rows: Iterable[dict]) -> dict[str, dict]:
+    """Parse the rows with usable data into a dict keyed by CODICE_CATASTALE."""
+    return dict(parsed for row in rows if (parsed := parse_row(row)) is not None)
+
+
+def update_archive(
+    archive: dict[str, dict], previous: dict[str, dict], rows: dict[str, dict]
+) -> dict[str, dict]:
+    """Return the archive of a year, given the previous year's archive and the rows of both years.
+
+    The archive lists only the comuni of the year, with their current name and province.
+    """
+    late = parse_rows(row for row in previous.values() if is_inapplicable(row))
+    without_tax = {codice: {"a": 0} for codice, row in previous.items() if is_placeholder(row)}
+    current = parse_rows(row for row in rows.values() if not is_inapplicable(row))
+
+    # Later sources win. A comune without any source, such as a new one, stays out.
+    entries = without_tax | archive | late | current
+    return {
+        codice: entries[codice] | parse_identity(row)
+        for codice, row in rows.items()
+        if codice in entries
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -643,7 +671,7 @@ def main():
         type=Path,
         default=None,
         help="Path to an existing .ts file to update (rolling update mode). "
-             "Only entries with non-empty data in the CSV will overwrite.",
+             "Comuni without data in the CSV keep their entry, abolished ones lose it.",
     )
 
     args = parser.parse_args()
@@ -652,40 +680,22 @@ def main():
         print(f"Error: CSV file not found: {args.csv_file}", file=sys.stderr)
         sys.exit(1)
 
-    # Parse new data from CSV
-    new_entries = parse_csv(args.csv_file)
-    previous_csv = previous_year_csv(args.csv_file)
-    if previous_csv:
-        # Late deliberations of the previous year take effect unless a new one replaces them
-        new_entries = parse_csv(previous_csv, inapplicable=True) | new_entries
-    print(f"Parsed {len(new_entries)} entries with data from {args.csv_file.name}")
+    rows = read_rows(args.csv_file)
+    print(f"Read {len(rows)} comuni from {args.csv_file.name}")
 
+    archive: dict[str, dict] = {}
     if args.update:
         if not args.update.exists():
             print(f"Error: Base .ts file not found: {args.update}", file=sys.stderr)
             sys.exit(1)
 
-        base_entries = parse_ts(args.update)
-        print(f"Loaded {len(base_entries)} entries from {args.update.name}")
+        archive = parse_ts(args.update)
+        print(f"Loaded {len(archive)} entries from {args.update.name}")
 
-        base_count = len(base_entries)
-        updated_count = 0
-        added_count = 0
-
-        for key, entry in new_entries.items():
-            if key in base_entries:
-                updated_count += 1
-            else:
-                added_count += 1
-            base_entries[key] = entry
-
-        print(f"Update mode: {base_count} in base, "
-              f"{updated_count} updated, {added_count} added, "
-              f"{len(base_entries)} total")
-
-        result = base_entries
-    else:
-        result = new_entries
+    previous_csv = previous_year_csv(args.csv_file)
+    result = update_archive(archive, read_rows(previous_csv) if previous_csv else {}, rows)
+    print(f"{len(result.keys() - archive.keys())} added, {len(archive.keys() - rows.keys())} abolished, "
+          f"{len(rows.keys() - result.keys())} without a known rate")
 
     write_ts(result, args.output)
     print(f"Written {len(result)} entries to {args.output}")

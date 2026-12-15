@@ -36,7 +36,14 @@ describe('Dataset addizionali comunali', () => {
   const comuni = Object.entries(ADDIZIONALI_COMUNALI);
 
   it('contiene tutti i comuni italiani', () => {
-    expect(comuni.length).toBeGreaterThan(7_000);
+    expect(comuni.length).toBeGreaterThan(7_800);
+  });
+
+  it('non contiene i comuni soppressi', () => {
+    // Gambugliano e Sovizzo, fusi nel nuovo comune di Sovizzo (M436)
+    expect(ADDIZIONALI_COMUNALI['D902']).toBeUndefined();
+    expect(ADDIZIONALI_COMUNALI['I879']).toBeUndefined();
+    expect(ADDIZIONALI_COMUNALI['M436'].n).toBe('Sovizzo');
   });
 
   it('ogni comune ha nome, provincia e una regione nota', () => {
@@ -121,7 +128,8 @@ describe('calcolaAddizionali', () => {
   it.each([
     ['A113', 'PI'],
     ['G108', 'LO'],
-  ])('%s: la delibera NON APPLICA azzera l’addizionale comunale', (comune, regione) => {
+    ['A266', 'VE'], // Cortina d'Ampezzo, che non ha mai istituito l'addizionale
+  ])('%s: il comune non applica l’addizionale', (comune, regione) => {
     const result = calcolaAddizionali({
       ...baseInput,
       regione,

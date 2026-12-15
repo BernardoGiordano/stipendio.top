@@ -29,7 +29,7 @@ export type AddizionaleComunale = {
   }>;
 } & (
   | {
-      a: number; // aliquota, 0 se la delibera non applica l'addizionale
+      a: number; // aliquota, 0 se il comune non applica l'addizionale
     }
   | {
       // scaglioni progressivi: l è il limite superiore, Infinity nell'ultimo

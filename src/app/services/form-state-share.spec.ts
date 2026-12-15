@@ -53,6 +53,15 @@ describe('FormStateShare', () => {
     expect(merge({ trasferte }).trasferte[0].indennitaGiornaliera).toBeNaN();
   });
 
+  it('resets a comune that is no longer in the list, such as an abolished one', () => {
+    const merge = (regione: string, comune: string) =>
+      TestBed.inject(FormStateShare).mergeWithDefaults({ regione, comune }).comune;
+
+    expect(merge('VE', 'D902')).toBe('DEFAULT');
+    expect(merge('VE', 'M436')).toBe('M436');
+    expect(merge('VE', 'DEFAULT')).toBe('DEFAULT');
+  });
+
   it('round-trips a model through serialization', () => {
     const share = TestBed.inject(FormStateShare);
     const model = createDefaultFormModel();

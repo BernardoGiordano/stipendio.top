@@ -17,6 +17,7 @@ from convert_addizionali_comunali import (
     parse_bracket_limit,
     parse_row,
     parse_ts,
+    update_archive,
     write_ts,
 )
 
@@ -119,6 +120,25 @@ LATE_YEARS = {
     2026: [
         "L676;VARCO SABINO;RI;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0",
         "B097;BOVA;RC;7;27/04/2026;07/05/2026;ATTO OLTRE TERMINE - ALIQUOTE INAPPLICABILI PER IL 2026;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
+    ],
+}
+
+# Real rows of an abolished comune (D902), one that changes province (G015), one that never
+# introduced the addizionale (L378) and one created in 2026 that has no rate yet (M439)
+CHANGING_YEARS = {
+    2024: [
+        "D902;GAMBUGLIANO;VI;8;23/02/2023;20/12/2024;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
+        "G015;OLBIA;SS;118;15/11/2007;20/12/2024;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
+        "L378;TRENTO;TN;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0",
+    ],
+    2025: [
+        "G015;OLBIA;SS;118;15/11/2007;20/12/2025;CONFERMA;NO;0,8;Aliquota unica;;;;;;;;;;;;;;;;;;;;;;;1;0",
+        "L378;TRENTO;TN;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0",
+    ],
+    2026: [
+        "G015;OLBIA;OT;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0",
+        "L378;TRENTO;TN;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0",
+        "M439;CASTEGNERO NANTO;VI;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0",
     ],
 }
 
@@ -385,6 +405,36 @@ class LateDeliberationTest(unittest.TestCase):
         for year, aliquote in expected.items():
             with self.subTest(year=year):
                 self.assertEqual(tuple(archives[year][c]["a"] for c in ("L676", "B097")), aliquote)
+
+
+class ComuniListTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with TemporaryDirectory() as directory:
+            cls.archives = run_rolling_update(Path(directory), CHANGING_YEARS)
+
+    def test_abolished_comune_is_removed(self):
+        self.assertIn("D902", self.archives[2024])
+        self.assertNotIn("D902", self.archives[2025])
+        self.assertNotIn("D902", self.archives[2026])
+
+    def test_comune_without_the_addizionale_has_a_zero_rate_from_the_following_year(self):
+        # The placeholder of a year still open does not tell that the comune has no addizionale
+        self.assertNotIn("L378", self.archives[2024])
+        self.assertEqual(self.archives[2026]["L378"], {"n": "Trento", "p": "TN", "r": "TN", "a": 0})
+
+    def test_new_comune_without_a_rate_stays_out(self):
+        self.assertNotIn("M439", self.archives[2026])
+
+    def test_placeholder_keeps_the_rate_and_updates_the_province(self):
+        before, after = self.archives[2025]["G015"], self.archives[2026]["G015"]
+        self.assertEqual((before["p"], after["p"]), ("SS", "OT"))
+        self.assertEqual(rates_only(after), rates_only(before))
+
+    def test_open_previous_year_does_not_clear_a_known_rate(self):
+        row = read_row(SKIPPED_ROWS["A001"])
+        archive = {"A001": {"n": "Abano Terme", "p": "PD", "r": "VE", "a": 0.008}}
+        self.assertEqual(update_archive(archive, {"A001": row}, {"A001": row}), archive)
 
 
 class CurrentCsvTest(unittest.TestCase):
