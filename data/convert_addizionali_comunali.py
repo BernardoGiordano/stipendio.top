@@ -295,6 +295,17 @@ def parse_child_exemption(text: str) -> dict | None:
     return {"m": minimo, "l": parse_amount(limite), "i": parse_amount(incremento)}
 
 
+# A comune created by a merger can keep the rates of the former comuni, each for its residents:
+# "contribuenti residenti nel territorio dell'ex comune di Nanto"
+FORMER_COMUNE = re.compile(r"\b(?:ex|preesistente) comune di (.+)", re.IGNORECASE)
+
+
+def parse_former_comune(fascia: str) -> str | None:
+    """Name of the former comune whose residents pay the rate, or None."""
+    m = FORMER_COMUNE.search(fascia)
+    return m.group(1).strip() if m else None
+
+
 def is_bracket_fascia(fascia: str) -> bool:
     """Check if a FASCIA description describes a tax bracket.
 
@@ -391,7 +402,8 @@ def parse_identity(row: dict) -> dict:
 
 def parse_row(row: dict) -> tuple[str, dict] | None:
     """Parse a single CSV row into a (key, entry) tuple.
-    Returns None if the row has no usable data (e.g. "0*" placeholder).
+    Returns None if the row has no usable data (e.g. "0*" placeholder) or if its rates
+    depend on the former comune of residence.
     """
     codice = row.get("CODICE_CATASTALE", "").strip()
     if not codice or not row.get("COMUNE", "").strip():
@@ -441,6 +453,11 @@ def parse_row(row: dict) -> tuple[str, dict] | None:
 
     if not bracket_pairs:
         # No usable rate data found
+        return None
+
+    if any(parse_former_comune(fascia) for _, fascia in bracket_pairs):
+        # One entry cannot hold these rates. The former comuni keep their own entries.
+        print(f"Warning: {codice} has rates by former comune, skipped", file=sys.stderr)
         return None
 
     # FLAG_NUOVA 2 and 4 identify a standard exemption. Use its amount only if

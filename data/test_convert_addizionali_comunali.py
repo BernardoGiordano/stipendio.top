@@ -15,6 +15,7 @@ from convert_addizionali_comunali import (
     collect_aliquota_fascia_pairs,
     main,
     parse_bracket_limit,
+    parse_former_comune,
     parse_row,
     parse_ts,
     update_archive,
@@ -86,6 +87,8 @@ SKIPPED_ROWS = {
     "A001": "A001;ABANO TERME;PD;;;;;NO;0*;;;;;;;;;;;;;;;;;;;;;;;;;0",
     # 2012: only exemptions with a zero rate, completing an earlier deliberation
     "C635": "C635;CHIGNOLO D'ISOLA;BG;13;19/05/2012;16/07/2012;INTEGRA PUBBLICAZIONE - STESSA NOTA ISTRUTTORIA;NO;0;Esenzione per i pensionati con età fino a 75 anni con reddito complessivo irpef lordo fino a euro 7.535,00;0;Esenzione per i pensionati con età oltre i 75 anni con reddito complessivo irpef lordo fino a euro 7.785,00;0;Esenzione per i lavoratori dipendenti con reddito complessivo irpef lordo fino a euro 8.030,00;;;;;;;;;;;;;;;;;;;1;0",
+    # 2026: rates by former comune, after a merger
+    "M439": "M439;CASTEGNERO NANTO;VI;8;30/04/2026;15/12/2026;ISTITUISCE - COMUNE RISULTANTE DA FUSIONE;SI;0,65;Applicabile a CONTRIBUENTI RESIDENTI NEL TERRITORIO DELL'EX COMUNE DI CASTEGNERO;,75;Applicabile a CONTRIBUENTI RESIDENTI NEL TERRITORIO DELL'EX COMUNE DI NANTO;;;;;;;;;;;;;;;;;;;;;0;0",
 }
 
 # Real rows of successive years, for the rolling update of generate-comunali.sh
@@ -359,7 +362,7 @@ class ZeroRateTest(unittest.TestCase):
     def test_zero_rate_without_note_sets_the_rate_to_zero(self):
         self.assertEqual(rates_only(parse("E297")), ZERO)
 
-    def test_placeholder_and_exemption_only_rows_are_skipped(self):
+    def test_rows_without_a_rate_for_the_whole_comune_are_skipped(self):
         for codice, line in SKIPPED_ROWS.items():
             with self.subTest(codice=codice), contextlib.redirect_stderr(io.StringIO()):
                 self.assertIsNone(parse_row(read_row(line)))
@@ -467,6 +470,22 @@ class CurrentCsvTest(unittest.TestCase):
             elif len(positive) > 1:
                 errors.append(f"{year} {codice} {entry['n']}: flat rate from {positive}")
         self.assertEqual(errors, [])
+
+    def test_former_comuni_keep_the_rates_set_by_the_merged_comune(self):
+        """The form lists the former comuni when the rates of the merged one depend on them."""
+        archive, previous = {}, {}
+        for year in (2025, 2026):
+            rows = {row["CODICE_CATASTALE"]: row for y, row in self.rows if y == year}
+            with contextlib.redirect_stderr(io.StringIO()):
+                archive = update_archive(archive, previous, rows)
+            previous = rows
+            rates = {(entry["n"].upper(), entry["p"]): entry.get("a") for entry in archive.values()}
+            for codice, row in rows.items():
+                for rate, fascia in collect_aliquota_fascia_pairs(row):
+                    former = parse_former_comune(fascia)
+                    if rate and former:
+                        with self.subTest(year=year, codice=codice, former=former):
+                            self.assertEqual(rates.get((former.upper(), row["PR"])), rate)
 
 
 if __name__ == "__main__":
