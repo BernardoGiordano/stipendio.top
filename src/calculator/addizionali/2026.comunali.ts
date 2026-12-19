@@ -10720,7 +10720,7 @@ export const ADDIZIONALI_COMUNALI: Record<string, AddizionaleComunale> = {
       { l: 50_000, a: 0.0078 },
       { l: Infinity, a: 0.008 },
     ],
-    e: 84_999.99,
+    e: 8_499.99,
   },
   F527: { n: "Montegrosso D'Asti", p: 'AT', r: 'PI', a: 0.0052 },
   F528: { n: 'Montegrosso Pian Latte', p: 'IM', r: 'LI', a: 0.008 },
@@ -14529,6 +14529,7 @@ export const ADDIZIONALI_COMUNALI: Record<string, AddizionaleComunale> = {
     p: 'MB',
     r: 'LO',
     s: [
+      { l: 15_000, a: 0.0075 },
       { l: 28_000, a: 0.0075 },
       { l: 50_000, a: 0.0075 },
       { l: Infinity, a: 0.008 },
