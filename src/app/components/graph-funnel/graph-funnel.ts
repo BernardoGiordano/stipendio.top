@@ -16,6 +16,7 @@ import type {
   PagatoreVoce,
   VoceEntrata,
 } from '../../../calculator/types';
+import { percepitaAParte } from '../../../calculator/ripartizione';
 import { formatCurrency } from '../../utils/intl';
 import { SERIE } from '../../services/chart-palette';
 
@@ -335,15 +336,11 @@ export class GraphFunnel implements AfterViewInit, OnDestroy {
       }
     }
 
-    // === → Col3: netto and esenti reach Totale Percepito ===
+    // === → Col3: netto and what is received outside the busta reach Totale Percepito ===
     addLink('netto', 'totale', result.nettoAnnuo);
-    const esenti = group(
-      entrate.filter((voce) => voce.destinazione === 'esente'),
-      sourceId,
-      sourceStyle,
-    );
-    for (const esente of esenti) {
-      addLink(esente.id, 'totale', esente.value);
+    const aParte = group(entrate.filter(percepitaAParte), sourceId, sourceStyle);
+    for (const voce of aParte) {
+      addLink(voce.id, 'totale', voce.value);
     }
 
     // Accantonate and in-natura voci have no outgoing link: they end in their column 1 node

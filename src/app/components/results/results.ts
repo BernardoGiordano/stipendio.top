@@ -21,6 +21,7 @@ import {
 import { ANNI_FISCALI_SUPPORTATI } from '../../../calculator/calculator';
 import { REGIONE_LABELS } from '../../../calculator/addizionali/2026.regionali';
 import { QUOTA_IMPONIBILE_TRASFERTISTA } from '../../../calculator/impl/2026';
+import { percepitaAParte } from '../../../calculator/ripartizione';
 import { VOCE_BONUS_MAMME } from '../../../calculator/lavoratrice-madre';
 import { VOCE_TURISMO } from '../../../calculator/componenti-sostitutive';
 import { REGIMI_IMPATRIATI } from '../../../calculator/regime-impatriati';
@@ -280,8 +281,8 @@ export class Results {
         level: 'detail',
       }));
 
-    const esenti: LedgerVoce[] = r.ripartizione.entrate
-      .filter((voce) => voce.destinazione === 'esente')
+    const aParte: LedgerVoce[] = r.ripartizione.entrate
+      .filter(percepitaAParte)
       .map((voce) => ({ label: voce.descrizione, amount: voce.importo, flow: 'in' }));
 
     const turismo = r.ripartizione.entrate.find((voce) => voce.descrizione === VOCE_TURISMO);
@@ -306,9 +307,9 @@ export class Results {
           ]
         : []),
       { label: 'Aliquota effettiva', percent: r.aliquotaEffettiva, level: 'detail' },
-      ...(esenti.length
+      ...(aParte.length
         ? [
-            ...esenti,
+            ...aParte,
             { label: 'Totale percepito', amount: r.totalePercepito, level: 'total' } as const,
           ]
         : []),

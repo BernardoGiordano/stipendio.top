@@ -28,6 +28,7 @@ import {
   FondoPensioneIntegrativo,
   FondoPersonalizzato,
   FringeBenefit,
+  MotivoTempoDeterminato,
   InputCalcoloStipendio,
   LavoratriceMadre,
   ModalitaRimborso,
@@ -160,6 +161,7 @@ export interface OpzioniDatoreFormModel {
   /** Per mille */
   tassoInail: number;
   rinnoviTempoDeterminato: number;
+  motivoTempoDeterminato: MotivoTempoDeterminato;
   esonero: TipoEsoneroContributivo | 'nessuno';
   /** Solo per l'esonero personalizzato */
   esoneroPercentuale: number;
@@ -395,6 +397,7 @@ function createDefaultOpzioniDatore(): OpzioniDatoreFormModel {
     enabled: false,
     tassoInail: 0,
     rinnoviTempoDeterminato: 0,
+    motivoTempoDeterminato: 'ordinario',
     esonero: 'nessuno',
     esoneroPercentuale: 100,
     esoneroTettoMensile: 0,
@@ -1171,6 +1174,9 @@ function toOpzioniDatore(
   if (!apprendista && model.tassoInail > 0) result.tassoInail = model.tassoInail;
   if (tipoContratto === 'determinato' && model.rinnoviTempoDeterminato > 0) {
     result.rinnoviTempoDeterminato = model.rinnoviTempoDeterminato;
+  }
+  if (tipoContratto === 'determinato' && model.motivoTempoDeterminato !== 'ordinario') {
+    result.motivoTempoDeterminato = model.motivoTempoDeterminato;
   }
   if (model.esonero !== 'nessuno') {
     result.esonero = {

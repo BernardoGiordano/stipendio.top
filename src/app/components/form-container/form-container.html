@@ -1896,7 +1896,7 @@
       [toggle]="form.opzioniDatore.enabled"
       [summary]="riepilogo.datore"
       description="Voci a carico dell'azienda: cambiano il costo aziendale, non il netto."
-      info="Premio INAIL, rinnovi del tempo determinato, esoneri contributivi per l'assunzione e aliquote agevolate dell'apprendistato. Contributo addizionale NASpI del tempo determinato, contributo di solidarietà su previdenza e sanità integrative e recupero dello 0,50% sul TFR sono calcolati sempre."
+      info="Premio INAIL, motivo e rinnovi del tempo determinato, esoneri contributivi per l'assunzione e aliquote agevolate dell'apprendistato. Contributo addizionale NASpI del tempo determinato, contributo di solidarietà su previdenza e sanità integrative e recupero dello 0,50% sul TFR sono calcolati sempre."
     >
       @if (model.opzioniDatore.enabled) {
         <div class="flex flex-col gap-3">
@@ -1939,6 +1939,17 @@
                 />
               </app-field>
               @if (model.tipoContratto === 'determinato') {
+                <app-field
+                  label="Motivo del contratto"
+                  info="Il contributo addizionale NASpI e il suo aumento per rinnovo non sono dovuti per chi sostituisce un lavoratore assente e per le attività stagionali del D.P.R. 1525/1963 o definite da CCNL stipulati entro il 31 dicembre 2011 (art. 2, c. 29, L. 92/2012). Le attività stagionali definite solo da contratti collettivi successivi pagano il contributo."
+                  class="flex-[2_1_220px]"
+                >
+                  <select appControl [formField]="form.opzioniDatore.motivoTempoDeterminato">
+                    @for (motivo of motiviTempoDeterminato; track motivo.value) {
+                      <option [value]="motivo.value">{{ motivo.label }}</option>
+                    }
+                  </select>
+                </app-field>
                 <app-field
                   label="Rinnovi del contratto"
                   info="Il contributo addizionale NASpI dell'1,4% sui contratti a tempo determinato aumenta di 0,5 punti a ogni rinnovo (art. 3, c. 2, D.L. 87/2018). Le proroghe non contano."

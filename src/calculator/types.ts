@@ -331,6 +331,19 @@ export interface OpzioniTfr {
   inflazioneAttesa?: number;
 }
 
+/**
+ * Motivo del contratto a termine, che decide se il contributo addizionale NASpI è dovuto
+ * (art. 2, c. 29, L. 92/2012).
+ * - sostituzione: sostituisce un lavoratore assente
+ * - stagionale: attività del D.P.R. 1525/1963 o definite da CCNL stipulati entro il 31/12/2011
+ * - stagionaleContrattuale: attività stagionali definite solo da contratti collettivi successivi
+ */
+export type MotivoTempoDeterminato =
+  | 'ordinario'
+  | 'sostituzione'
+  | 'stagionale'
+  | 'stagionaleContrattuale';
+
 /** Voci a carico del datore che spostano il costo aziendale, non il netto */
 export interface OpzioniDatore {
   /** Tasso INAIL in per mille (es. 4 = 4‰), applicato all'imponibile previdenziale */
@@ -340,6 +353,8 @@ export interface OpzioniDatore {
    * addizionale NASpI (art. 3, c. 2, D.L. 87/2018)
    */
   rinnoviTempoDeterminato?: number;
+  /** Motivo del contratto a tempo determinato (default ordinario) */
+  motivoTempoDeterminato?: MotivoTempoDeterminato;
   /** Esonero contributivo per l'assunzione */
   esonero?: EsoneroContributivo;
   /** Apprendistato in azienda fino a 9 dipendenti: aliquota ridotta nei primi due anni */
@@ -765,8 +780,10 @@ export interface DettaglioFringeBenefit {
   valoreImponibile: number;
   /** Valore esente */
   valoreEsente: number;
-  /** Valore fringe benefit monetari imponibili (esclusa auto, sono soldi ricevuti) */
+  /** Rimborsi imponibili pagati in denaro (utenze, affitto, interessi del mutuo) */
   valoreMonetarioImponibile: number;
+  /** Buoni, beni e servizi imponibili: tassati in busta ma percepiti a parte, non in denaro */
+  valoreInNaturaImponibile: number;
   /** Valore auto aziendale imponibile (non è denaro ricevuto, solo per calcolo tasse) */
   valoreAutoImponibile: number;
 }
@@ -968,10 +985,11 @@ export type PagatoreVoce = 'datore' | 'ente' | 'stato' | 'clienti';
  * Dove arriva una voce di entrata.
  * - netto: pagata in denaro, al lordo delle trattenute
  * - esente: percepita a parte, senza trattenute
- * - inNatura: tassata ma non pagata in denaro
+ * - buoniServizi: tassata e percepita a parte in buoni, beni o servizi
+ * - inNatura: tassata ma non pagata in denaro, esclusa dal percepito
  * - accantonata: contributi, fondi e TFR, non percepiti nell'anno
  */
-export type DestinazioneVoce = 'netto' | 'esente' | 'inNatura' | 'accantonata';
+export type DestinazioneVoce = 'netto' | 'esente' | 'buoniServizi' | 'inNatura' | 'accantonata';
 
 export type CategoriaEntrata =
   | 'retribuzione'

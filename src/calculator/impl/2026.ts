@@ -301,6 +301,7 @@ function calcolaFringeBenefit(
       valoreImponibile: 0,
       valoreEsente: 0,
       valoreMonetarioImponibile: 0,
+      valoreInNaturaImponibile: 0,
       valoreAutoImponibile: 0,
     };
   }
@@ -316,24 +317,28 @@ function calcolaFringeBenefit(
     trattenutaAutoDipendente = fringeBenefit.autoAziendale.trattenutaDipendente ?? 0;
   }
 
-  // Fringe benefit monetari (esclusa auto) - sono soldi/valore che il dipendente riceve
+  // Rimborsi di spese del dipendente, pagati in denaro
   const valoreMonetario =
-    (fringeBenefit.buoniAcquisto ?? 0) +
-    (fringeBenefit.buoniCarburante ?? 0) +
     (fringeBenefit.rimborsoUtenze ?? 0) +
     (fringeBenefit.rimborsoAffitto ?? 0) +
-    (fringeBenefit.rimborsoInteressiMutuo ?? 0) +
+    (fringeBenefit.rimborsoInteressiMutuo ?? 0);
+
+  // Buoni, beni e servizi, auto esclusa
+  const valoreInNatura =
+    (fringeBenefit.buoniAcquisto ?? 0) +
+    (fringeBenefit.buoniCarburante ?? 0) +
     (fringeBenefit.altri ?? 0);
 
-  const valoreTotaleLordo = valoreAuto + valoreMonetario;
+  const valoreTotaleLordo = valoreAuto + valoreMonetario + valoreInNatura;
 
   const sogliaSuperata = valoreTotaleLordo > sogliaEsenzione;
   const valoreImponibile = sogliaSuperata ? valoreTotaleLordo : 0;
   const valoreEsente = sogliaSuperata ? 0 : valoreTotaleLordo;
 
-  // Separa il valore imponibile tra auto (beneficio in natura) e monetario (soldi ricevuti)
+  // L'imponibile non dipende dalla forma di erogazione, il netto in denaro sì
   const valoreAutoImponibile = sogliaSuperata ? valoreAuto : 0;
   const valoreMonetarioImponibile = sogliaSuperata ? valoreMonetario : 0;
+  const valoreInNaturaImponibile = sogliaSuperata ? valoreInNatura : 0;
 
   return {
     valoreTotaleLordo,
@@ -344,6 +349,7 @@ function calcolaFringeBenefit(
     valoreImponibile,
     valoreEsente,
     valoreMonetarioImponibile,
+    valoreInNaturaImponibile,
     valoreAutoImponibile,
   };
 }
@@ -987,6 +993,13 @@ function vociBenefit(
       'fringeBenefit',
       'netto',
     ),
+    // Le trattenute gravano sulla busta, il valore arriva in buoni, beni o servizi
+    voce(
+      'Buoni e beni tassati',
+      fringeBenefit.valoreInNaturaImponibile,
+      'fringeBenefit',
+      'buoniServizi',
+    ),
     // L'auto aziendale oltre soglia è tassata ma non aumenta il netto
     voce('Auto Aziendale', fringeBenefit.valoreAutoImponibile, 'fringeBenefit', 'inNatura'),
     voce('Fringe Benefit esenti', fringeBenefit.valoreEsente, 'fringeBenefit', 'esente'),
@@ -1284,6 +1297,7 @@ function calcolaBorsaDiStudioContratto(input: InputCalcoloStipendio): OutputCalc
     valoreImponibile: 0,
     valoreEsente: 0,
     valoreMonetarioImponibile: 0,
+    valoreInNaturaImponibile: 0,
     valoreAutoImponibile: 0,
   };
 

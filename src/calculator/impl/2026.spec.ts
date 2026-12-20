@@ -5321,11 +5321,12 @@ describe('Fringe benefit monetari', () => {
     expect(result.fringeBenefit.sogliaSuperata).toBe(false);
   });
 
-  it('valoreMonetarioImponibile esclude auto quando sopra soglia', () => {
+  it('sopra soglia divide l’imponibile tra denaro, buoni e auto', () => {
     const result = calc.calcolaStipendioNetto({
       ...baseInput,
       fringeBenefit: {
         buoniAcquisto: 500,
+        rimborsoUtenze: 300,
         autoAziendale: {
           costoKmAci: 0.5,
           tipoAlimentazione: 'altro',
@@ -5333,10 +5334,53 @@ describe('Fringe benefit monetari', () => {
         },
       },
     });
-    // Auto: 0.5 × 15000 × 0.5 = 3750. Buoni: 500. Totale: 4250 > 1000
+    // Auto: 0.5 × 15000 × 0.5 = 3750. Buoni: 500. Utenze: 300. Totale: 4550 > 1000
     expect(result.fringeBenefit.sogliaSuperata).toBe(true);
-    expect(result.fringeBenefit.valoreMonetarioImponibile).toBe(500);
+    expect(result.fringeBenefit.valoreMonetarioImponibile).toBe(300);
+    expect(result.fringeBenefit.valoreInNaturaImponibile).toBe(500);
     expect(result.fringeBenefit.valoreAutoImponibile).toBeCloseTo(3_750, 0);
+    expect(result.fringeBenefit.valoreImponibile).toBeCloseTo(4_550, 0);
+  });
+
+  describe('Buoni e rimborsi monetari a parità di importo (#89)', () => {
+    const con = (fringeBenefit: InputCalcoloStipendio['fringeBenefit']) =>
+      calc.calcolaStipendioNetto({ ...baseInput, fringeBenefit });
+    const senza = calc.calcolaStipendioNetto(baseInput);
+
+    it.each(['buoniAcquisto', 'buoniCarburante', 'altri'] as const)(
+      'oltre soglia %s paga le stesse imposte di un rimborso ma non entra nel netto',
+      (campo) => {
+        const buoni = con({ [campo]: 1_200 });
+        const rimborso = con({ rimborsoUtenze: 1_200 });
+
+        expect(buoni.totaleTrattenute).toBeCloseTo(rimborso.totaleTrattenute, 6);
+        expect(buoni.irpef.imponibileIrpef).toBeCloseTo(rimborso.irpef.imponibileIrpef, 6);
+        expect(buoni.costoAziendale).toBeCloseTo(rimborso.costoAziendale, 6);
+        expect(rimborso.nettoAnnuo - buoni.nettoAnnuo).toBeCloseTo(1_200, 6);
+        expect(buoni.totalePercepito).toBeCloseTo(rimborso.totalePercepito, 6);
+        expect(buoni.nettoAnnuo).toBeLessThan(senza.nettoAnnuo);
+        expect(buoni.ripartizione.entrate).toContainEqual({
+          descrizione: 'Buoni e beni tassati',
+          importo: 1_200,
+          categoria: 'fringeBenefit',
+          pagatore: 'datore',
+          destinazione: 'buoniServizi',
+        });
+      },
+    );
+
+    it('entro soglia i buoni sono esenti e il netto non cambia', () => {
+      const buoni = con({ buoniAcquisto: 1_000 });
+      expect(buoni.nettoAnnuo).toBeCloseTo(senza.nettoAnnuo, 6);
+      expect(buoni.totalePercepito).toBeCloseTo(senza.totalePercepito + 1_000, 6);
+      expect(buoni.fringeBenefit.valoreInNaturaImponibile).toBe(0);
+    });
+
+    it('la busta ordinaria porta le trattenute ma non il valore dei buoni', () => {
+      const { ordinaria } = con({ buoniAcquisto: 1_200 }).bustePaga;
+      expect(ordinaria.altreEntrate).toBe(0);
+      expect(ordinaria.netto).toBeLessThan(senza.bustePaga.ordinaria.netto);
+    });
   });
 });
 
@@ -6129,7 +6173,9 @@ describe('Mensilità ordinaria, tredicesima e quattordicesima', () => {
         ral: 30_000,
         mensilita: 13,
         fringeBenefit: {
-          buoniAcquisto: 1_500,
+          rimborsoUtenze: 1_500,
+          // I buoni non sono denaro: restano fuori dalle entrate della busta
+          buoniAcquisto: 300,
           autoAziendale: { costoKmAci: 0.5, tipoAlimentazione: 'altro', trattenutaDipendente: 600 },
         },
         rimborsiTrasferta: { rimborsoVitto: 500, pagamentiTracciabili: false },
@@ -6421,7 +6467,9 @@ describe('Property-based (fuzzy) tests', () => {
         );
         expect(somma(trattenute)).toBeCloseTo(result.totaleTrattenute, 6);
         expect(entrateVerso('netto') - somma(trattenute)).toBeCloseTo(result.nettoAnnuo, 6);
-        expect(result.nettoAnnuo + entrateVerso('esente')).toBeCloseTo(result.totalePercepito, 6);
+        expect(
+          result.nettoAnnuo + entrateVerso('esente') + entrateVerso('buoniServizi'),
+        ).toBeCloseTo(result.totalePercepito, 6);
         expect(result.nettoMensile + esentiPercepiti / 12).toBeCloseTo(
           result.nettoMensilePercepito,
           6,
@@ -6907,6 +6955,32 @@ describe('Costo aziendale', () => {
       });
       expect(result.contributiDatore.addizionaleNaspi).toBe(0);
     });
+
+    it.each([
+      ['ordinario', 0.014, 0.024],
+      ['sostituzione', 0, 0],
+      ['stagionale', 0, 0],
+      ['stagionaleContrattuale', 0.014, 0.024],
+    ] as const)(
+      'motivo %s: aliquota %d, %d con due rinnovi (art. 2, c. 29, L. 92/2012)',
+      (motivoTempoDeterminato, aliquota, aliquotaRinnovata) => {
+        const con = (rinnoviTempoDeterminato: number) =>
+          calc.calcolaStipendioNetto({
+            ...baseInput,
+            ral: 30_000,
+            tipoContratto: 'determinato',
+            opzioniDatore: { motivoTempoDeterminato, rinnoviTempoDeterminato },
+          });
+        const [primo, rinnovato] = [con(0), con(2)];
+
+        expect(primo.contributiDatore.addizionaleNaspi).toBeCloseTo(30_000 * aliquota, 6);
+        expect(rinnovato.contributiDatore.addizionaleNaspi).toBeCloseTo(
+          30_000 * aliquotaRinnovata,
+          6,
+        );
+        expect(rinnovato.nettoAnnuo).toBe(primo.nettoAnnuo);
+      },
+    );
 
     it('non cambia il netto', () => {
       const input = { ...baseInput, ral: 30_000, tipoContratto: 'determinato' as const };
