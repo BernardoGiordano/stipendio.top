@@ -1,9 +1,22 @@
-import type { OutputCalcoloStipendio, Ripartizione, VoceEntrata, VoceTrattenuta } from './types';
+import type {
+  DestinazioneVoce,
+  OutputCalcoloStipendio,
+  Ripartizione,
+  VoceEntrata,
+  VoceTrattenuta,
+} from './types';
 
 export type TotaliRipartizione = Pick<
   OutputCalcoloStipendio,
   'costoAziendale' | 'totaleTrattenute' | 'totaleBonus' | 'nettoAnnuo' | 'totalePercepito'
 >;
+
+/** Destinazioni percepite in aggiunta al netto in busta */
+const PERCEPITE_A_PARTE: readonly DestinazioneVoce[] = ['esente', 'buoniServizi'];
+
+export function percepitaAParte(voce: VoceEntrata): boolean {
+  return PERCEPITE_A_PARTE.includes(voce.destinazione);
+}
 
 /** Tiene solo le voci con importo positivo */
 export function ripartisci(entrate: VoceEntrata[], trattenute: VoceTrattenuta[]): Ripartizione {
@@ -25,7 +38,7 @@ export function totali({ entrate, trattenute }: Ripartizione): TotaliRipartizion
       entrate.filter((voce) => voce.categoria === 'bonus' && voce.destinazione === 'netto'),
     ),
     nettoAnnuo,
-    totalePercepito: nettoAnnuo + somma(entrate.filter((voce) => voce.destinazione === 'esente')),
+    totalePercepito: nettoAnnuo + somma(entrate.filter(percepitaAParte)),
   };
 }
 

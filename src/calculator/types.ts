@@ -765,8 +765,10 @@ export interface DettaglioFringeBenefit {
   valoreImponibile: number;
   /** Valore esente */
   valoreEsente: number;
-  /** Valore fringe benefit monetari imponibili (esclusa auto, sono soldi ricevuti) */
+  /** Rimborsi imponibili pagati in denaro (utenze, affitto, interessi del mutuo) */
   valoreMonetarioImponibile: number;
+  /** Buoni, beni e servizi imponibili: tassati in busta ma percepiti a parte, non in denaro */
+  valoreInNaturaImponibile: number;
   /** Valore auto aziendale imponibile (non è denaro ricevuto, solo per calcolo tasse) */
   valoreAutoImponibile: number;
 }
@@ -968,10 +970,11 @@ export type PagatoreVoce = 'datore' | 'ente' | 'stato' | 'clienti';
  * Dove arriva una voce di entrata.
  * - netto: pagata in denaro, al lordo delle trattenute
  * - esente: percepita a parte, senza trattenute
- * - inNatura: tassata ma non pagata in denaro
+ * - buoniServizi: tassata e percepita a parte in buoni, beni o servizi
+ * - inNatura: tassata ma non pagata in denaro, esclusa dal percepito
  * - accantonata: contributi, fondi e TFR, non percepiti nell'anno
  */
-export type DestinazioneVoce = 'netto' | 'esente' | 'inNatura' | 'accantonata';
+export type DestinazioneVoce = 'netto' | 'esente' | 'buoniServizi' | 'inNatura' | 'accantonata';
 
 export type CategoriaEntrata =
   | 'retribuzione'

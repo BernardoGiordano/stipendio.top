@@ -137,6 +137,17 @@ describe('GraphFunnel sankey', () => {
     );
   });
 
+  it('sends taxed vouchers to the total received, not to the netto', () => {
+    const result = calcolaStipendioNetto({
+      ...baseInput,
+      fringeBenefit: { buoniAcquisto: 1_200 },
+    });
+    expectBalanced(result);
+    expect(layout(result).links).toContainEqual(
+      expect.objectContaining({ from: 'entrata:fringeBenefit', to: 'totale', value: 1_200 }),
+    );
+  });
+
   it('balances with a premio di risultato split between cash, welfare and previdenza', () => {
     expectBalanced(
       calcolaStipendioNetto({
