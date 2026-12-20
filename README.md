@@ -68,7 +68,7 @@ STIPENDIO NETTO = Imponibile + Mance agevolate − Contributi INPS − IRPEF Fin
 Dove:
 
 - `IMPONIBILE = RAL + Retribuzione Variabile + Fringe Benefit Tassabili + Rimborsi Tassati + Benefit Eccedenti + Rimborso Affitto Neoassunti + Premio di Risultato in denaro + Maggiorazioni per turni + Mance ordinarie`
-- Buoni acquisto, buoni carburante e altri beni tassati entrano nell'imponibile ma non nel netto, perché non sono pagati in denaro. Lo stesso vale per l'auto aziendale.
+- Buoni acquisto, buoni carburante, buoni pasto oltre il limite e altri beni tassati entrano nell'imponibile ma non nel netto, perché non sono pagati in denaro. Lo stesso vale per l'auto aziendale.
 - `IMPONIBILE IRPEF = IMPONIBILE − Contributi INPS − Contributi obbligatori per qualifica − Rimborso Affitto Neoassunti Esente − Quote a imposta sostitutiva già incluse nell'imponibile`
 - `IRPEF NETTA = IRPEF Lorda − Detrazioni Lavoro − Detrazioni Familiari − Altre Detrazioni`
 - `IRPEF FINALE = MAX(0, IRPEF Netta − Detrazione Cuneo Fiscale)`
@@ -516,7 +516,7 @@ Voci completamente esenti o con limiti specifici (art. 51 comma 2 TUIR).
 | Abbonamento trasporto pubblico              | 100% esente   |
 | Servizi welfare (asili, borse studio, ecc.) | 100% esenti   |
 
-> Per i buoni pasto il limite annuo è la soglia giornaliera moltiplicata per i giorni di erogazione (default 220, modificabile nella form), assumendo buoni di pari importo giornaliero.
+> Per i buoni pasto il limite annuo è la soglia giornaliera moltiplicata per i giorni di erogazione (default 220, modificabile nella form), assumendo buoni di pari importo giornaliero. La parte oltre il limite è tassata, ma resta un buono: riduce il netto delle sole trattenute e compare nel totale percepito.
 >
 > (\*) I contributi al fondo pensione versati dall'azienda tramite welfare sono gestiti nella [previdenza complementare](#11-previdenza-complementare-fondo-pensione-integrativo): concorrono al plafond di €5.300 insieme ai contributi di lavoratore e datore e non sono una trattenuta dal netto.
 >

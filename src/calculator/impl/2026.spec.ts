@@ -1,7 +1,7 @@
 import { Calculator2026, limiteIndennitaTrasferta } from './2026';
 import { VOCE_BONUS_MAMME } from '../lavoratrice-madre';
 import { VOCE_TURISMO } from '../componenti-sostitutive';
-import { somma } from '../ripartizione';
+import { percepitaAParte, somma } from '../ripartizione';
 import type {
   CategoriaEntrata,
   FondoContrattualeId,
@@ -5230,6 +5230,35 @@ describe('Benefit non tassati', () => {
     expect(result.contributiInps.imponibilePrevidenziale).toBe(baseInput.ral + caso.tassato);
   });
 
+  it('i buoni pasto oltre il limite riducono il netto delle sole trattenute', () => {
+    const con = (buoniPasto: number) =>
+      calc.calcolaStipendioNetto({
+        ...baseInput,
+        benefitNonTassati: { buoniPasto, buoniPastoElettronici: true, giorniBuoniPasto: 220 },
+      });
+    const senza = calc.calcolaStipendioNetto(baseInput);
+    const entroLimite = con(2_200);
+    const oltreLimite = con(4_000);
+
+    expect(entroLimite.nettoAnnuo).toBeCloseTo(senza.nettoAnnuo, 6);
+    expect(oltreLimite.benefitNonTassati.buoniPastoTassati).toBe(1_800);
+    expect(oltreLimite.irpef.imponibileIrpef).toBeGreaterThan(senza.irpef.imponibileIrpef);
+    expect(oltreLimite.bustePaga.ordinaria.altreEntrate).toBe(0);
+
+    // A parità di bonus il netto scende di quanto aumentano le trattenute
+    expect(senza.nettoAnnuo - oltreLimite.nettoAnnuo).toBeCloseTo(
+      oltreLimite.totaleTrattenute -
+        oltreLimite.totaleBonus -
+        (senza.totaleTrattenute - senza.totaleBonus),
+      6,
+    );
+    expect(oltreLimite.nettoAnnuo).toBeLessThan(senza.nettoAnnuo);
+
+    // Il percepito, annuo e mensile, comprende l'intero valore dei buoni
+    expect(oltreLimite.totalePercepito).toBeCloseTo(oltreLimite.nettoAnnuo + 4_000, 6);
+    expect(oltreLimite.nettoMensilePercepito).toBeCloseTo(oltreLimite.nettoMensile + 4_000 / 12, 6);
+  });
+
   it('welfare (abbonamento + servizi): tutto esente', () => {
     const result = calc.calcolaStipendioNetto({
       ...baseInput,
@@ -6455,10 +6484,8 @@ describe('Property-based (fuzzy) tests', () => {
         const { entrate, trattenute } = result.ripartizione;
         const entrateVerso = (destinazione: string) =>
           somma(entrate.filter((voce) => voce.destinazione === destinazione));
-        const esentiPercepiti = somma(
-          entrate.filter(
-            (voce) => voce.destinazione === 'esente' && voce.categoria !== 'fringeBenefit',
-          ),
+        const percepitiAParte = somma(
+          entrate.filter((voce) => percepitaAParte(voce) && voce.categoria !== 'fringeBenefit'),
         );
 
         expect(somma(entrate.filter((voce) => voce.pagatore === 'datore'))).toBeCloseTo(
@@ -6470,7 +6497,7 @@ describe('Property-based (fuzzy) tests', () => {
         expect(
           result.nettoAnnuo + entrateVerso('esente') + entrateVerso('buoniServizi'),
         ).toBeCloseTo(result.totalePercepito, 6);
-        expect(result.nettoMensile + esentiPercepiti / 12).toBeCloseTo(
+        expect(result.nettoMensile + percepitiAParte / 12).toBeCloseTo(
           result.nettoMensilePercepito,
           6,
         );

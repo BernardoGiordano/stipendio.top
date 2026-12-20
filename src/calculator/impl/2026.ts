@@ -54,7 +54,7 @@ import {
 } from '../componenti-sostitutive';
 import { calcolaRegimeImpatriati, normalizzaRegimeImpatriati } from '../regime-impatriati';
 import { calcolaTfr } from '../tfr/2026';
-import { ripartisci, somma, totali } from '../ripartizione';
+import { percepitaAParte, ripartisci, somma, totali } from '../ripartizione';
 import {
   agevolazioneLavoratriceMadre,
   calcolaEsoneroMadri,
@@ -1022,7 +1022,8 @@ function vociBenefit(
       'rimborsiTrasferta',
       'inNatura',
     ),
-    voce('Welfare oltre soglia', benefitNonTassati.totaleTassato, 'welfare', 'netto'),
+    // Buoni pasto oltre il limite giornaliero: tassati, ma percepiti come buoni
+    voce('Welfare oltre soglia', benefitNonTassati.totaleTassato, 'welfare', 'buoniServizi'),
     // Versata alla cassa sanitaria: tassata ma non percepita in denaro
     voce(
       'Assistenza sanitaria oltre soglia',
@@ -2341,14 +2342,14 @@ export class Calculator2026 implements StipendioCalculator {
     // Stipendio netto mensile: la mensilità ordinaria
     const nettoMensile = bustePaga.ordinaria.netto;
 
-    // Il percepito mensile aggiunge al netto le entrate esenti, ripartite su 12 mesi.
-    // I fringe benefit esenti restano fuori perché includono il valore dell'auto aziendale.
-    const esentiPercepiti = somma(
+    // Il percepito mensile aggiunge al netto le entrate percepite a parte, ripartite su 12 mesi.
+    // I fringe benefit restano fuori perché quelli esenti includono il valore dell'auto aziendale.
+    const percepitiAParte = somma(
       ripartizione.entrate.filter(
-        (voce) => voce.destinazione === 'esente' && voce.categoria !== 'fringeBenefit',
+        (voce) => percepitaAParte(voce) && voce.categoria !== 'fringeBenefit',
       ),
     );
-    const nettoMensilePercepito = nettoMensile + esentiPercepiti / 12;
+    const nettoMensilePercepito = nettoMensile + percepitiAParte / 12;
 
     // Aliquota effettiva: la trattenuta auto paga un servizio, non è un'imposta
     const aliquotaEffettiva =
