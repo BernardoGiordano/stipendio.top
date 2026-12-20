@@ -1,5 +1,6 @@
 import type {
   DettaglioContributiDatore,
+  MotivoTempoDeterminato,
   OpzioniDatore,
   TipoContratto,
   TipoEsoneroContributivo,
@@ -35,6 +36,12 @@ const ADDIZIONALE_NASPI = {
   aliquota: 0.014,
   aumentoPerRinnovo: 0.005,
 } as const;
+
+/**
+ * Contratti a termine esclusi dal contributo addizionale NASpI e dall'aumento per rinnovo
+ * (art. 2, c. 29, L. 92/2012; Circolare INPS 121/2019, par. 2.4; Messaggio INPS 483/2025)
+ */
+const MOTIVI_ESENTI_NASPI: readonly MotivoTempoDeterminato[] = ['sostituzione', 'stagionale'];
 
 /**
  * Contributo di solidarietà sui contributi datore a previdenza complementare e assistenza
@@ -205,6 +212,7 @@ function aliquotaAddizionaleNaspi(
   opzioni: OpzioniDatore | undefined,
 ): number {
   if (tipoContratto !== 'determinato') return 0;
+  if (MOTIVI_ESENTI_NASPI.includes(opzioni?.motivoTempoDeterminato ?? 'ordinario')) return 0;
   const rinnovi = Math.max(0, Math.round(opzioni?.rinnoviTempoDeterminato ?? 0));
   return ADDIZIONALE_NASPI.aliquota + rinnovi * ADDIZIONALE_NASPI.aumentoPerRinnovo;
 }

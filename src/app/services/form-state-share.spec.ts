@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import {
   createDefaultFormModel,
   createDefaultTrasferta,
+  toInputCalcoloStipendio,
 } from '../components/form-container/form-group';
 import { FormStateShare } from './form-state-share';
 
@@ -60,6 +61,25 @@ describe('FormStateShare', () => {
     expect(merge('VE', 'D902')).toBe('DEFAULT');
     expect(merge('VE', 'M436')).toBe('M436');
     expect(merge('VE', 'DEFAULT')).toBe('DEFAULT');
+  });
+
+  it('keeps the reason of a fixed-term contract, and reads old links as ordinary', () => {
+    const share = TestBed.inject(FormStateShare);
+    const model = createDefaultFormModel();
+    model.ral = 30_000;
+    model.tipoContratto = 'determinato';
+    model.opzioniDatore.enabled = true;
+    model.opzioniDatore.motivoTempoDeterminato = 'sostituzione';
+
+    const merged = share.mergeWithDefaults(
+      share.deserializeFormState(share.serializeFormState(model))!,
+    );
+    expect(toInputCalcoloStipendio(merged)?.opzioniDatore).toEqual({
+      motivoTempoDeterminato: 'sostituzione',
+    });
+
+    const oldLink = share.mergeWithDefaults({ opzioniDatore: { rinnoviTempoDeterminato: 1 } });
+    expect(oldLink.opzioniDatore.motivoTempoDeterminato).toBe('ordinario');
   });
 
   it('round-trips a model through serialization', () => {

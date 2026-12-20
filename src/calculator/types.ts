@@ -331,6 +331,19 @@ export interface OpzioniTfr {
   inflazioneAttesa?: number;
 }
 
+/**
+ * Motivo del contratto a termine, che decide se il contributo addizionale NASpI è dovuto
+ * (art. 2, c. 29, L. 92/2012).
+ * - sostituzione: sostituisce un lavoratore assente
+ * - stagionale: attività del D.P.R. 1525/1963 o definite da CCNL stipulati entro il 31/12/2011
+ * - stagionaleContrattuale: attività stagionali definite solo da contratti collettivi successivi
+ */
+export type MotivoTempoDeterminato =
+  | 'ordinario'
+  | 'sostituzione'
+  | 'stagionale'
+  | 'stagionaleContrattuale';
+
 /** Voci a carico del datore che spostano il costo aziendale, non il netto */
 export interface OpzioniDatore {
   /** Tasso INAIL in per mille (es. 4 = 4‰), applicato all'imponibile previdenziale */
@@ -340,6 +353,8 @@ export interface OpzioniDatore {
    * addizionale NASpI (art. 3, c. 2, D.L. 87/2018)
    */
   rinnoviTempoDeterminato?: number;
+  /** Motivo del contratto a tempo determinato (default ordinario) */
+  motivoTempoDeterminato?: MotivoTempoDeterminato;
   /** Esonero contributivo per l'assunzione */
   esonero?: EsoneroContributivo;
   /** Apprendistato in azienda fino a 9 dipendenti: aliquota ridotta nei primi due anni */

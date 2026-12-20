@@ -6956,6 +6956,32 @@ describe('Costo aziendale', () => {
       expect(result.contributiDatore.addizionaleNaspi).toBe(0);
     });
 
+    it.each([
+      ['ordinario', 0.014, 0.024],
+      ['sostituzione', 0, 0],
+      ['stagionale', 0, 0],
+      ['stagionaleContrattuale', 0.014, 0.024],
+    ] as const)(
+      'motivo %s: aliquota %d, %d con due rinnovi (art. 2, c. 29, L. 92/2012)',
+      (motivoTempoDeterminato, aliquota, aliquotaRinnovata) => {
+        const con = (rinnoviTempoDeterminato: number) =>
+          calc.calcolaStipendioNetto({
+            ...baseInput,
+            ral: 30_000,
+            tipoContratto: 'determinato',
+            opzioniDatore: { motivoTempoDeterminato, rinnoviTempoDeterminato },
+          });
+        const [primo, rinnovato] = [con(0), con(2)];
+
+        expect(primo.contributiDatore.addizionaleNaspi).toBeCloseTo(30_000 * aliquota, 6);
+        expect(rinnovato.contributiDatore.addizionaleNaspi).toBeCloseTo(
+          30_000 * aliquotaRinnovata,
+          6,
+        );
+        expect(rinnovato.nettoAnnuo).toBe(primo.nettoAnnuo);
+      },
+    );
+
     it('non cambia il netto', () => {
       const input = { ...baseInput, ral: 30_000, tipoContratto: 'determinato' as const };
       const senza = calc.calcolaStipendioNetto(input);

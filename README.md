@@ -748,7 +748,7 @@ Reddito Complessivo = Reddito Tassabile + Altri Redditi
 
 #### 13. Costo Aziendale
 
-Il costo aziendale rappresenta la spesa complessiva che l'azienda sostiene per un dipendente, ed è sempre significativamente superiore alla RAL. Viene calcolato a partire dai dati già inseriti: contributo addizionale NASpI, contributo di solidarietà e recupero dello 0,50% sul TFR non richiedono input aggiuntivi. La sezione opzionale **Costo aziendale** del form aggiunge premio INAIL, rinnovi del tempo determinato, esoneri contributivi e aliquote agevolate dell'apprendistato. Nessuna di queste voci cambia lo stipendio netto.
+Il costo aziendale rappresenta la spesa complessiva che l'azienda sostiene per un dipendente, ed è sempre significativamente superiore alla RAL. Viene calcolato a partire dai dati già inseriti: contributo addizionale NASpI, contributo di solidarietà e recupero dello 0,50% sul TFR non richiedono input aggiuntivi. La sezione opzionale **Costo aziendale** del form aggiunge premio INAIL, motivo e rinnovi del tempo determinato, esoneri contributivi e aliquote agevolate dell'apprendistato. Nessuna di queste voci cambia lo stipendio netto.
 
 ##### Formula
 
@@ -794,7 +794,18 @@ I contratti a tempo determinato pagano un contributo addizionale dell'1,4% (art.
 Addizionale NASpI = Imponibile × (1,4% + 0,5% × Rinnovi)
 ```
 
-È una contribuzione minore: è dovuta sull'intero imponibile, senza massimale. Non si applica agli apprendisti. Il calcolatore non gestisce le altre esclusioni previste dalla norma, come le assunzioni in sostituzione di lavoratori assenti e i lavoratori stagionali.
+È una contribuzione minore: è dovuta sull'intero imponibile, senza massimale. Non si applica agli apprendisti.
+
+Il motivo del contratto, nella sezione Costo aziendale, decide se il contributo e il suo aumento per rinnovo sono dovuti (art. 2, c. 29, L. 92/2012):
+
+| Motivo del contratto                                                             | Contributo addizionale |
+| -------------------------------------------------------------------------------- | ---------------------- |
+| Ordinario                                                                        | Dovuto                 |
+| Sostituzione di un lavoratore assente                                            | Escluso                |
+| Attività stagionali del D.P.R. 1525/1963 o di CCNL stipulati entro il 31/12/2011 | Escluso                |
+| Attività stagionali definite solo da contratti collettivi successivi             | Dovuto                 |
+
+[Circolare INPS 121/2019](https://servizi2.inps.it/servizi/Bussola/VisualizzaDoc.aspx?Accessibile=yes&iIDLink=-1&sVirtualURL=%2FCircolari%2FCircolare+numero+121+del+06-09-2019.htm) · [Messaggio INPS 483/2025](https://www.inps.it/content/dam/inps-site/it/scorporati/circolari-e-messaggi/2025/02/Circolare_14821/Allegati/15893_Messaggio-numero-483-del-07-02-2025.pdf)
 
 ##### Premio INAIL
 

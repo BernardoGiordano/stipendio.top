@@ -26,6 +26,7 @@ import {
   OutputCalcoloStipendio,
   TipoAlimentazioneAuto,
   TipoContratto,
+  MotivoTempoDeterminato,
   TipoEsoneroContributivo,
   TrattamentoFiscaleFondo,
   VittoAlloggioACarico,
@@ -467,6 +468,13 @@ export class FormContainer {
     'ml-auto flex size-[34px] shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-sunken hover:text-neg focus-visible:outline-2 focus-visible:outline-focus';
   readonly addButton =
     'mt-2 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-field px-3 text-[13px] font-medium text-fg shadow-xs ring-1 ring-ring-strong transition-colors hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+
+  readonly motiviTempoDeterminato: { value: MotivoTempoDeterminato; label: string }[] = [
+    { value: 'ordinario', label: 'Ordinario' },
+    { value: 'sostituzione', label: 'Sostituzione di un assente' },
+    { value: 'stagionale', label: 'Stagionale (D.P.R. 1525/1963)' },
+    { value: 'stagionaleContrattuale', label: 'Stagionale da contratto collettivo' },
+  ];
 
   readonly esoneri: { value: TipoEsoneroContributivo | 'nessuno'; label: string }[] = [
     { value: 'nessuno', label: 'Nessuno' },
