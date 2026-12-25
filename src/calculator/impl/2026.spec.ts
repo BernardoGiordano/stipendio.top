@@ -1,4 +1,5 @@
-import { Calculator2026, limiteIndennitaTrasferta } from './2026';
+import { PARAMETRI_2026 } from '../parametri/2026';
+import { CalcolatoreStipendio, limiteIndennitaTrasferta } from './stipendio';
 import { VOCE_BONUS_MAMME } from '../lavoratrice-madre';
 import { VOCE_TURISMO } from '../componenti-sostitutive';
 import { percepitaAParte, somma } from '../ripartizione';
@@ -11,7 +12,7 @@ import type {
   Trasfertista,
 } from '../types';
 
-const calc = new Calculator2026();
+const calc = new CalcolatoreStipendio(PARAMETRI_2026);
 
 function fondo(result: OutputCalcoloStipendio, id: FondoContrattualeId) {
   return result.fondiContrattuali.find((f) => f.id === id);
@@ -189,9 +190,13 @@ describe('Componenti con imposta sostitutiva', () => {
       ),
     ).toBeCloseTo(225 + 45.405);
 
-    const annoPrecedente = calc.calcolaStipendioNetto({ ...input, annoFiscale: 2025 });
-    expect(annoPrecedente.componentiSostitutive[0].impostaSostitutiva).toBe(0);
-    expect(annoPrecedente.componentiSostitutive[0].imponibileOrdinario).toBeCloseTo(1_816.2);
+    const { mance } = PARAMETRI_2026.componentiSostitutive;
+    const senzaRegimeTurni = new CalcolatoreStipendio({
+      ...PARAMETRI_2026,
+      componentiSostitutive: { mance },
+    }).calcolaStipendioNetto(input);
+    expect(senzaRegimeTurni.componentiSostitutive[0].impostaSostitutiva).toBe(0);
+    expect(senzaRegimeTurni.componentiSostitutive[0].imponibileOrdinario).toBeCloseTo(1_816.2);
   });
 
   it('esclude solo la quota agevolata delle mance da IRPEF, INPS e INAIL e la include nelle detrazioni', () => {
@@ -416,22 +421,19 @@ describe('Agevolazioni per le lavoratrici madri', () => {
   const bonusMamme = (result: OutputCalcoloStipendio) =>
     result.ripartizione.entrate.find((voce) => voce.descrizione === VOCE_BONUS_MAMME);
 
-  it.each([2025, 2026] as const)(
-    'applica il tetto annuo nel %i, aumenta l’imponibile IRPEF e conserva il costo aziendale',
-    (annoFiscale) => {
-      const input = { ...baseInput, annoFiscale, ral: 45_000 };
-      const senza = calc.calcolaStipendioNetto(input);
-      const con = calc.calcolaStipendioNetto({ ...input, lavoratriceMadre: treFigli });
+  it('applica il tetto annuo, aumenta l’imponibile IRPEF e conserva il costo aziendale', () => {
+    const input = { ...baseInput, ral: 45_000 };
+    const senza = calc.calcolaStipendioNetto(input);
+    const con = calc.calcolaStipendioNetto({ ...input, lavoratriceMadre: treFigli });
 
-      expect(con.contributiInps.esoneroLavoratriceMadre).toBe(3_000);
-      expect(con.contributiInps.totaleContributi).toBeCloseTo(
-        senza.contributiInps.totaleContributi - 3_000,
-      );
-      expect(con.irpef.imponibileIrpef).toBeCloseTo(senza.irpef.imponibileIrpef + 3_000);
-      expect(con.costoAziendale).toBe(senza.costoAziendale);
-      expect(bonusMamme(con)).toBeUndefined();
-    },
-  );
+    expect(con.contributiInps.esoneroLavoratriceMadre).toBe(3_000);
+    expect(con.contributiInps.totaleContributi).toBeCloseTo(
+      senza.contributiInps.totaleContributi - 3_000,
+    );
+    expect(con.irpef.imponibileIrpef).toBeCloseTo(senza.irpef.imponibileIrpef + 3_000);
+    expect(con.costoAziendale).toBe(senza.costoAziendale);
+    expect(bonusMamme(con)).toBeUndefined();
+  });
 
   it('conserva la CIGS e applica un solo tetto nel mese della tredicesima', () => {
     const result = calc.calcolaStipendioNetto({
@@ -476,17 +478,21 @@ describe('Agevolazioni per le lavoratrici madri', () => {
     expect(result.premioRisultato?.imponibileSostitutiva).toBeCloseTo(1_000);
   });
 
-  it.each([
-    [2025, 40],
-    [2026, 60],
-  ] as const)('nel %i aggiunge €%i per mese al percepito', (annoFiscale, importoMensile) => {
-    const input = { ...baseInput, annoFiscale };
-    const senza = calc.calcolaStipendioNetto(input);
-    const con = calc.calcolaStipendioNetto({
-      ...input,
+  it('nel 2026 il bonus è di €60 al mese', () => {
+    expect(PARAMETRI_2026.lavoratriceMadre.bonusMensile).toBe(60);
+  });
+
+  it.each([40, 60])('con un bonus di €%i al mese lo aggiunge al percepito', (bonusMensile) => {
+    const calcolatore = new CalcolatoreStipendio({
+      ...PARAMETRI_2026,
+      lavoratriceMadre: { ...PARAMETRI_2026.lavoratriceMadre, bonusMensile },
+    });
+    const senza = calcolatore.calcolaStipendioNetto(baseInput);
+    const con = calcolatore.calcolaStipendioNetto({
+      ...baseInput,
       lavoratriceMadre: { ...dueFigli, mesiSpettanti: 7 },
     });
-    const importo = importoMensile * 7;
+    const importo = bonusMensile * 7;
 
     expect(bonusMamme(con)).toMatchObject({ importo, pagatore: 'stato', destinazione: 'esente' });
     expect(con.totalePercepito).toBeCloseTo(senza.totalePercepito + importo);
@@ -4759,7 +4765,12 @@ describe('Rimborsi trasferta', () => {
     const limite = (
       destinazione: 'italia' | 'estero',
       vittoAlloggioACarico: 'nessuno' | 'uno' | 'entrambi',
-    ) => limiteIndennitaTrasferta({ destinazione, vittoAlloggioACarico }, 'misto');
+    ) =>
+      limiteIndennitaTrasferta(
+        { destinazione, vittoAlloggioACarico },
+        'misto',
+        PARAMETRI_2026.trasferta,
+      );
 
     expect(limite('italia', 'nessuno')).toBe(46.48);
     expect(limite('italia', 'uno')).toBe(30.99);
@@ -4772,8 +4783,10 @@ describe('Rimborsi trasferta', () => {
   it('limite giornaliero: solo il sistema misto lo riduce', () => {
     const trasferta = { destinazione: 'italia', vittoAlloggioACarico: 'entrambi' } as const;
 
-    expect(limiteIndennitaTrasferta(trasferta, 'forfettario')).toBe(46.48);
-    expect(limiteIndennitaTrasferta(trasferta, 'misto')).toBe(15.49);
+    expect(limiteIndennitaTrasferta(trasferta, 'forfettario', PARAMETRI_2026.trasferta)).toBe(
+      46.48,
+    );
+    expect(limiteIndennitaTrasferta(trasferta, 'misto', PARAMETRI_2026.trasferta)).toBe(15.49);
   });
 
   it('indennità pari al limite ridotto mostrato: nessuna parte tassata', () => {
@@ -5894,10 +5907,14 @@ describe('Limiti alle detrazioni per oneri', () => {
   });
 
   it.each([
-    [2025, 760 * (35 / 120)],
-    [2026, 0],
-  ] as const)('rispetta la decorrenza delle riduzioni nel %d', (annoFiscale, attesa) => {
-    const result = calc.calcolaStipendioNetto({ ...conReddito(205_000), annoFiscale });
+    // Fino al 2025 la riduzione fissa non si applica
+    ['senza', { sogliaReddito: Infinity, importo: 0 }, 760 * (35 / 120)],
+    ['con', PARAMETRI_2026.oneriDetraibili.riduzioneFissa, 0],
+  ] as const)('%s riduzione fissa per i redditi alti', (_, riduzioneFissa, attesa) => {
+    const result = new CalcolatoreStipendio({
+      ...PARAMETRI_2026,
+      oneriDetraibili: { ...PARAMETRI_2026.oneriDetraibili, riduzioneFissa },
+    }).calcolaStipendioNetto(conReddito(205_000));
     expect(result.riepilogoDetrazioni.altre).toBeCloseTo(attesa, 6);
   });
 

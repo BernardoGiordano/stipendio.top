@@ -1,28 +1,4 @@
-import type { AddizionaleRegionale } from './2026';
-
-export const REGIONE_LABELS: Record<string, string> = {
-  AB: 'Abruzzo',
-  BA: 'Basilicata',
-  BZ: 'Provincia di Bolzano',
-  CL: 'Calabria',
-  CM: 'Campania',
-  ER: 'Emilia-Romagna',
-  FV: 'Friuli Venezia Giulia',
-  LA: 'Lazio',
-  LI: 'Liguria',
-  LO: 'Lombardia',
-  MA: 'Marche',
-  MO: 'Molise',
-  PI: 'Piemonte',
-  PU: 'Puglia',
-  SA: 'Sardegna',
-  SI: 'Sicilia',
-  TN: 'Provincia di Trento',
-  TO: 'Toscana',
-  UM: 'Umbria',
-  VA: "Valle d'Aosta",
-  VE: 'Veneto',
-};
+import type { AddizionaleRegionale } from './addizionali';
 
 // Fonte delle aliquote: elenco MEF 2026, ultimo aggiornamento 19/06/2026.
 // https://www1.finanze.gov.it/finanze2/dipartimentopolitichefiscali/fiscalitalocale/addregirpef/download/tabella.htm

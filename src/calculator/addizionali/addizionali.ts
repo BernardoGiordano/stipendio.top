@@ -5,8 +5,7 @@ import type {
   FiglioACarico,
   InputCalcoloStipendio,
 } from '../types';
-import { ADDIZIONALE_DEFAULT, ADDIZIONALI_COMUNALI } from './2026.comunali';
-import { ADDIZIONALI_REGIONALI, REGIONE_LABELS } from './2026.regionali';
+import { REGIONE_LABELS } from './regioni';
 
 /**
  * Addizionale comunale nel formato compatto generato da data/convert_addizionali_comunali.py.
@@ -87,6 +86,16 @@ export interface AddizionaleRegionale {
   note?: string;
 }
 
+/** Aliquote e regole locali di un anno fiscale */
+export interface DatiAddizionali {
+  regionali: Readonly<Record<string, AddizionaleRegionale>>;
+  comunali: Readonly<Record<string, AddizionaleComunale>>;
+  /** Aliquota usata quando il comune non è in elenco */
+  comunaleDefault: number;
+  /** Coefficiente dell'art. 12, c. 1, lett. c), TUIR, con l'aumento per ogni figlio oltre il primo */
+  quozienteArt12: { base: number; incrementoPerFiglio: number };
+}
+
 export interface InputAddizionali {
   /** Reddito complessivo, base imponibile di entrambe le addizionali */
   redditoComplessivo: number;
@@ -107,9 +116,12 @@ export interface InputAddizionali {
   altroFamiliareDisabileACarico?: InputCalcoloStipendio['altroFamiliareDisabileACarico'];
 }
 
-export function calcolaAddizionali(input: InputAddizionali): DettaglioAddizionali {
-  const regionale = calcolaAddizionaleRegionale(input);
-  const comunale = calcolaAddizionaleComunale(input);
+export function calcolaAddizionali(
+  input: InputAddizionali,
+  dati: DatiAddizionali,
+): DettaglioAddizionali {
+  const regionale = calcolaAddizionaleRegionale(input, dati);
+  const comunale = calcolaAddizionaleComunale(input, dati);
   const dovute = input.irpefDovuta;
 
   return {
@@ -123,57 +135,64 @@ export function calcolaAddizionali(input: InputAddizionali): DettaglioAddizional
 }
 
 /** Regioni selezionabili, ordinate per nome */
-export function elencoRegioni(): Array<{ codice: string; nome: string }> {
-  return Object.keys(ADDIZIONALI_REGIONALI)
+export function elencoRegioni({
+  regionali,
+}: DatiAddizionali): Array<{ codice: string; nome: string }> {
+  return Object.keys(regionali)
     .filter((codice) => codice !== 'DEFAULT')
     .map((codice) => ({ codice, nome: REGIONE_LABELS[codice] ?? codice }))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
 }
 
-const COMUNI_PER_REGIONE = new Map<string, Array<{ codice: string; nome: string }>>();
-for (const [codice, comune] of Object.entries(ADDIZIONALI_COMUNALI)) {
-  const comuni = COMUNI_PER_REGIONE.get(comune.r) ?? [];
-  comuni.push({ codice, nome: comune.n });
-  COMUNI_PER_REGIONE.set(comune.r, comuni);
-}
-for (const comuni of COMUNI_PER_REGIONE.values()) {
-  comuni.sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
-}
-
 /** Comuni della regione, ordinati per nome */
-export function elencoComuni(regione: string): ReadonlyArray<{ codice: string; nome: string }> {
-  return COMUNI_PER_REGIONE.get(regione) ?? [];
+export function elencoComuni(
+  { comunali }: DatiAddizionali,
+  regione: string,
+): ReadonlyArray<{ codice: string; nome: string }> {
+  return Object.entries(comunali)
+    .filter(([, comune]) => comune.r === regione)
+    .map(([codice, comune]) => ({ codice, nome: comune.n }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
 }
 
 /** La regione prevede una detrazione per figli proporzionata ai mesi a carico */
-export function haDetrazioneFigliRegionale(regione: string): boolean {
-  return (ADDIZIONALI_REGIONALI[regione.toUpperCase()]?.detrazioniFigli?.length ?? 0) > 0;
+export function haDetrazioneFigliRegionale(
+  { regionali }: DatiAddizionali,
+  regione: string,
+): boolean {
+  return (regionali[regione.toUpperCase()]?.detrazioniFigli?.length ?? 0) > 0;
 }
 
 /** La regione prevede un'aliquota agevolata per il contribuente o altri familiari disabili */
-export function haAgevolazioneContribuenteDisabile(regione: string): boolean {
+export function haAgevolazioneContribuenteDisabile(
+  { regionali }: DatiAddizionali,
+  regione: string,
+): boolean {
   return (
-    ADDIZIONALI_REGIONALI[regione.toUpperCase()]?.aliquotaRidotta?.requisito ===
+    regionali[regione.toUpperCase()]?.aliquotaRidotta?.requisito ===
     'contribuenteOFamiliariDisabili'
   );
 }
 
 /** La regione prevede un'aliquota agevolata per i figli disabili a carico */
-export function haAgevolazioneFigliDisabili(regione: string): boolean {
-  return ADDIZIONALI_REGIONALI[regione.toUpperCase()]?.aliquotaRidotta?.requisito !== undefined;
+export function haAgevolazioneFigliDisabili(
+  { regionali }: DatiAddizionali,
+  regione: string,
+): boolean {
+  return regionali[regione.toUpperCase()]?.aliquotaRidotta?.requisito !== undefined;
 }
 
-function calcolaAddizionaleRegionale(input: InputAddizionali): {
-  addizionale: number;
-  aliquotaMedia: number;
-} {
+function calcolaAddizionaleRegionale(
+  input: InputAddizionali,
+  { regionali, quozienteArt12 }: DatiAddizionali,
+): { addizionale: number; aliquotaMedia: number } {
   const {
     redditoComplessivo: imponibile,
     regione,
     figliACarico,
     altriRedditiSogliaAddizionale,
   } = input;
-  const config = ADDIZIONALI_REGIONALI[regione.toUpperCase()] ?? ADDIZIONALI_REGIONALI['DEFAULT'];
+  const config = regionali[regione.toUpperCase()] ?? regionali['DEFAULT'];
 
   if (config.esenzione !== undefined && imponibile <= config.esenzione) {
     return { addizionale: 0, aliquotaMedia: 0 };
@@ -221,7 +240,12 @@ function calcolaAddizionaleRegionale(input: InputAddizionali): {
   }
 
   for (const regola of config.detrazioniFigli ?? []) {
-    addizionaleTotale -= calcolaDetrazioneFigli(regola, redditoSoglia, figliACarico);
+    addizionaleTotale -= calcolaDetrazioneFigli(
+      regola,
+      redditoSoglia,
+      figliACarico,
+      quozienteArt12,
+    );
   }
 
   addizionaleTotale = Math.max(0, addizionaleTotale);
@@ -270,9 +294,6 @@ function spettaAliquotaRidotta(
   return figliACarico.some((figlio) => figlio.disabile && caricoEntroSoglia(figlio));
 }
 
-/** Art. 12, c. 1, lett. c), TUIR: 95.000 euro, aumentati di 15.000 per ogni figlio oltre il primo */
-const QUOZIENTE_ART12 = { base: 95_000, incrementoPerFiglio: 15_000 };
-
 /**
  * Detrazione regionale per figli a carico. I requisiti regionali richiamano l'art. 12, comma 2,
  * TUIR, senza i limiti di età delle detrazioni IRPEF, salvo quando la regola li prevede.
@@ -281,6 +302,7 @@ function calcolaDetrazioneFigli(
   regola: DetrazioneFigliRegionale,
   redditoSoglia: number,
   figliACarico: FiglioACarico[],
+  quozienteArt12: DatiAddizionali['quozienteArt12'],
 ): number {
   if (regola.limiteReddito !== undefined && redditoSoglia > regola.limiteReddito) return 0;
 
@@ -297,7 +319,7 @@ function calcolaDetrazioneFigli(
   let quoziente = 1;
   if (regola.quozienteArt12) {
     const coefficiente =
-      QUOZIENTE_ART12.base + (figliACarico.length - 1) * QUOZIENTE_ART12.incrementoPerFiglio;
+      quozienteArt12.base + (figliACarico.length - 1) * quozienteArt12.incrementoPerFiglio;
     quoziente = Math.max(0, (coefficiente - redditoSoglia) / coefficiente);
   }
 
@@ -314,17 +336,20 @@ function calcolaDetrazioneFigli(
   return detrazione;
 }
 
-function calcolaAddizionaleComunale({
-  redditoComplessivo: imponibile,
-  comune,
-  figliACarico,
-  soloRedditiDiLavoro = false,
-}: InputAddizionali): { addizionale: number; aliquota: number; esenzioneApplicata: boolean } {
-  const config = ADDIZIONALI_COMUNALI[comune.toUpperCase()];
+function calcolaAddizionaleComunale(
+  {
+    redditoComplessivo: imponibile,
+    comune,
+    figliACarico,
+    soloRedditiDiLavoro = false,
+  }: InputAddizionali,
+  { comunali, comunaleDefault }: DatiAddizionali,
+): { addizionale: number; aliquota: number; esenzioneApplicata: boolean } {
+  const config = comunali[comune.toUpperCase()];
 
   if (config == null) {
-    const addizionale = imponibile * ADDIZIONALE_DEFAULT;
-    return { addizionale, aliquota: ADDIZIONALE_DEFAULT, esenzioneApplicata: false };
+    const addizionale = imponibile * comunaleDefault;
+    return { addizionale, aliquota: comunaleDefault, esenzioneApplicata: false };
   }
 
   let sogliaEsenzione = config.e;

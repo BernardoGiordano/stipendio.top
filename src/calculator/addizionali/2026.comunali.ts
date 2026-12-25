@@ -1,5 +1,5 @@
 // prettier-ignore-file
-import type { AddizionaleComunale } from './2026';
+import type { AddizionaleComunale } from './addizionali';
 
 export const ADDIZIONALE_DEFAULT = 0.008; // Default 0.8% when data is missing
 export const ADDIZIONALI_COMUNALI: Record<string, AddizionaleComunale> = {

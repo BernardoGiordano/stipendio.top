@@ -1,17 +1,23 @@
-import { Calculator2026 } from '../impl/2026';
+import { CalcolatoreStipendio } from '../impl/stipendio';
+import { PARAMETRI_2026 } from '../parametri/2026';
 import { somma } from '../ripartizione';
 import type { FondoPersonalizzato, InputCalcoloStipendio } from '../types';
+import { FONDI_2026 } from './2026';
 import {
-  calcolaFondi,
+  calcolaFondi as calcolaFondiConParametri,
   dettagliFondi,
-  FONDI_CONTRATTUALI,
   GRUPPI_FONDI,
-  LIMITE_ASSISTENZA_SANITARIA,
-  PLAFOND_PREVIDENZA_COMPLEMENTARE,
-  PRESET_FONDI_PENSIONE,
   soggettoSolidarieta,
   type InputFondi,
-} from './2026';
+} from './fondi';
+
+const {
+  contrattuali: FONDI_CONTRATTUALI,
+  presetPensione: PRESET_FONDI_PENSIONE,
+  plafondPrevidenza: PLAFOND_PREVIDENZA_COMPLEMENTARE,
+  limiteAssistenzaSanitaria: LIMITE_ASSISTENZA_SANITARIA,
+} = FONDI_2026;
+const calcolaFondi = (input: InputFondi) => calcolaFondiConParametri(input, FONDI_2026);
 
 const nessunFondo: InputFondi = {
   contributoWelfare: 0,
@@ -584,7 +590,7 @@ describe('dettagliFondi', () => {
 });
 
 describe('Fondi nel calcolo dello stipendio', () => {
-  const calc = new Calculator2026();
+  const calc = new CalcolatoreStipendio(PARAMETRI_2026);
   const base: InputCalcoloStipendio = {
     ral: 60_000,
     mensilita: 13,

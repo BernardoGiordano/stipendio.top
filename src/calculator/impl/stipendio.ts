@@ -42,10 +42,9 @@ import {
   VoceEntrata,
   VoceTrattenuta,
 } from '../types';
-import { StipendioCalculator } from '../calculator';
-import { calcolaAddizionali } from '../addizionali/2026';
-import { calcolaFondi, dettagliFondi } from '../fondi/2026';
-import { calcolaCostiDatore } from '../datore/2026';
+import { calcolaAddizionali } from '../addizionali/addizionali';
+import { calcolaFondi, dettagliFondi } from '../fondi/fondi';
+import { calcolaCostiDatore } from '../datore/datore';
 import { calcolaDetrazioniOneri } from '../detrazioni-oneri';
 import {
   calcolaQuoteComponentiSostitutive,
@@ -53,7 +52,21 @@ import {
   VOCE_TURISMO,
 } from '../componenti-sostitutive';
 import { calcolaRegimeImpatriati, normalizzaRegimeImpatriati } from '../regime-impatriati';
-import { calcolaTfr } from '../tfr/2026';
+import { calcolaTfr } from '../tfr/tfr';
+import type {
+  ParametriAutoAziendale,
+  ParametriContributiInps,
+  ParametriCuneoFiscale,
+  ParametriDetrazioneConiuge,
+  ParametriDetrazioniFamiliari,
+  ParametriDetrazioniLavoro,
+  ParametriFiscali,
+  ParametriGestioneSeparataBorse,
+  ParametriPremioRisultato,
+  ParametriTrasferta,
+  ParametriTrattamentoIntegrativo,
+  Scaglione,
+} from '../parametri/types';
 import { percepitaAParte, ripartisci, somma, totali } from '../ripartizione';
 import {
   agevolazioneLavoratriceMadre,
@@ -65,210 +78,61 @@ import {
 /** Descrizione della trattenuta dei contributi INPS a carico del lavoratore */
 export const VOCE_CONTRIBUTI_INPS = 'Contributi INPS';
 
-/** Scaglioni IRPEF 2026 (aliquota intermedia ridotta) */
-const IRPEF_SCAGLIONI = [
-  { limite: 28_000, aliquota: 0.23 },
-  { limite: 50_000, aliquota: 0.33 },
-  { limite: Infinity, aliquota: 0.43 },
-] as const;
-
-/** Soglie esenzione fringe benefit 2026 */
-const FRINGE_BENEFIT = {
-  sogliaSenzaFigli: 1_000,
-  sogliaConFigli: 2_000,
-} as const;
-
-/**
- * Limite annuo di non concorrenza al reddito del rimborso affitto ai neoassunti a tempo
- * indeterminato nel 2025 (art. 1, c. 386, L. 207/2024). È una franchigia: l'eccedenza è
- * imponibile (Circ. AdE 4/E/2025, par. 2.7)
- */
-const RIMBORSO_AFFITTO_NEOASSUNTO = {
-  limiteEsenzione: 5_000,
-} as const;
-
-/** Soglia buoni pasto elettronici 2026 (aumentata) */
-const BUONI_PASTO_ELETTRONICI = 10.0;
-
-/** Art. 51, c. 4, lett. a), TUIR, come modificato dal D.Lgs. 148/2026, art. 2 */
-const AUTO_AZIENDALE = {
-  percorrenzaConvenzionale: 15_000,
-  percentualeElettrico: 0.1,
-  percentualeIbridoPlugIn: 0.2,
-  percentualeAltri: 0.5,
-  maggiorazioneVetusta: 0.5,
-  maggiorazioneAccessori: 0.05,
-} as const;
-
-/** Parametri cuneo fiscale 2026 */
-const CUNEO_FISCALE = {
-  sogliaIndennita: 20_000,
-  sogliaDetrazione: 40_000,
-  percentualiIndennita: [
-    { limite: 8_500, percentuale: 0.071 },
-    { limite: 15_000, percentuale: 0.053 },
-    { limite: Infinity, percentuale: 0.048 },
-  ],
-  detrazioneBase: 1_000,
-  sogliaDecalage: 32_000,
-} as const;
-
-/** Parametri trattamento integrativo */
-const TRATTAMENTO_INTEGRATIVO = {
-  importoMassimo: 1_200,
-  sogliaPiena: 15_000,
-  sogliaParziale: 28_000,
-  clausolaSalvaguardia: 75,
-} as const;
-
-/** Aliquote contributive INPS */
-const ALIQUOTE_INPS = {
-  baseWorker: 0.0919,
-  quotaCigs: 0.003,
-  apprendista: 0.0584,
-  aggiuntivo: 0.01,
-  // Soglie 2026 (circolare INPS n. 6 del 30 gennaio 2026)
-  sogliaAggiuntivo: 56_224,
-  massimale: 122_295,
-} as const;
-
-/** Parametri detrazioni lavoro dipendente */
-const DETRAZIONI_LAVORO_DIPENDENTE = {
-  importoFissoBase: 1_955,
-  minimoIndeterminato: 690,
-  minimoDeterminato: 1_380,
-  coefficienteFascia2: 1_190,
-  baseDetrazione: 1_910,
-  maggiorazioneRedditiMedi: 65,
-} as const;
-
-/** Parametri detrazioni carichi familiari */
-const DETRAZIONI_FAMILIARI = {
-  limiteRedditoCarico: 2_840.51,
-  limiteRedditoFigliGiovani: 4_000,
-  etaMassimaFigli: 30,
-  etaMinimaFigli: 21,
-  importoTeoricoFigli: 950,
-  coefficienteBaseFigli: 95_000,
-  incrementoPerFiglio: 15_000,
-  importoTeoricoAltri: 750,
-  coefficienteBaseAltri: 80_000,
-} as const;
-
-/** Parametri detrazione coniuge */
-const DETRAZIONE_CONIUGE = {
-  importoBaseFascia1: 800,
-  coefficienteRiduzioneFascia1: 110,
-  importoFissoFascia2: 690,
-  sogliaFascia1: 15_000,
-  sogliaFascia2: 40_000,
-  sogliaFascia3: 80_000,
-  /** Spettano oltre l'estremo inferiore e fino a quello superiore incluso (art. 12, c. 1, lett. b, TUIR) */
-  maggiorazioni: [
-    { oltre: 29_000, finoA: 29_200, importo: 10 },
-    { oltre: 29_200, finoA: 34_700, importo: 20 },
-    { oltre: 34_700, finoA: 35_000, importo: 30 },
-    { oltre: 35_000, finoA: 35_100, importo: 20 },
-    { oltre: 35_100, finoA: 35_200, importo: 10 },
-  ],
-} as const;
-
-/** Soglie rimborsi trasferta esenti */
-const RIMBORSI_TRASFERTA = {
-  forfettarioItalia: 46.48,
-  forfettarioEstero: 77.47,
-  riduzione: { nessuno: 0, uno: 1 / 3, entrambi: 2 / 3 },
-} as const;
-
-/** Quota dell'indennità del trasfertista che concorre al reddito (art. 51, c. 6, TUIR) */
-export const QUOTA_IMPONIBILE_TRASFERTISTA = 0.5;
-
-/** Limiti benefit esenti da tassazione */
-const BENEFIT_ESENTI = {
-  buoniPastoCartacei: 4.0,
-  /** Giorni di erogazione buoni pasto se non indicati */
-  giorniBuoniPastoDefault: 220,
-} as const;
-
-/**
- * Parametri dei premi di risultato (art. 1, c. 182-190, L. 208/2015). Per i premi erogati nel
- * 2026 e nel 2027 l'art. 1, c. 9, L. 199/2025 riduce l'aliquota all'1% e alza il limite a €5.000
- * (Ris. AdE 22/E/2026)
- */
-const PREMIO_RISULTATO = {
-  /** Aliquota dell'imposta sostitutiva di IRPEF e addizionali (10% ordinario, 5% nel 2025) */
-  aliquotaSostitutiva: 0.01,
-  /** Limite annuo dell'imponibile agevolabile, conversioni in welfare comprese (€3.000 fino al 2025) */
-  limite: 5_000,
-  /** Reddito di lavoro dipendente dell'anno precedente oltre il quale il regime non si applica (c. 186) */
-  limiteRedditoAnnoPrecedente: 80_000,
-  /**
-   * Quota del premio in denaro senza contributi lavoratore e con aliquota IVS datore ridotta di 20
-   * punti, nei contratti con coinvolgimento paritetico dei lavoratori (art. 55 D.L. 50/2017)
-   */
-  quotaDecontribuzione: 800,
-} as const;
-
-/** Parametri INPS Gestione Separata per borse di studio post-laurea (D.L. 45/2025, L. 79/2025) */
-const GESTIONE_SEPARATA_BORSE = {
-  /** Aliquota totale 2026 (senza altra copertura pensionistica) */
-  aliquotaTotale: 0.3503,
-  /** Aliquota ridotta 2026 (con altra copertura pensionistica obbligatoria) */
-  aliquotaRidotta: 0.24,
-  /** Quota a carico del borsista (1/3) */
-  quotaBorsista: 1 / 3,
-  /** Quota a carico dell'ente (2/3) */
-  quotaEnte: 2 / 3,
-} as const;
+/** Giorni di erogazione dei buoni pasto se non indicati */
+const GIORNI_BUONI_PASTO_DEFAULT = 220;
 
 /** Assegnazioni in salvaguardia ai sensi dell'art. 1, c. 48-bis, L. 207/2024 */
 export function autoInRegimeCO2(assegnazione: AssegnazioneAutoAziendale): boolean {
   return assegnazione === 'daLuglio2020Al2024' || assegnazione === 'nel2025ConOrdineEntro2024';
 }
 
-function percentualeBaseAuto(auto: AutoAziendale, assegnazione: AssegnazioneAutoAziendale): number {
-  // L. 160/2019, art. 1, c. 633: per i contratti ancora in essere vale il testo del 2019.
-  if (assegnazione === 'contrattoEntroGiugno2020') return 0.3;
+function percentualeBaseAuto(
+  auto: AutoAziendale,
+  assegnazione: AssegnazioneAutoAziendale,
+  params: ParametriAutoAziendale,
+): number {
+  if (assegnazione === 'contrattoEntroGiugno2020') {
+    return params.percentualeContrattiEntroGiugno2020;
+  }
 
   const co2 = auto.emissioniCO2;
   if (autoInRegimeCO2(assegnazione) && co2 !== undefined) {
-    if (co2 <= 60) return 0.25;
-    if (co2 <= 160) return 0.3;
-    if (co2 <= 190) return 0.5;
-    return 0.6;
+    const fascia = params.fasceCO2.find(({ limite }) => co2 <= limite) ?? params.fasceCO2.at(-1);
+    if (fascia) return fascia.percentuale;
   }
 
   switch (auto.tipoAlimentazione) {
     case 'elettrico':
-      return AUTO_AZIENDALE.percentualeElettrico;
+      return params.percentualeElettrico;
     case 'ibrido_plugin':
-      return AUTO_AZIENDALE.percentualeIbridoPlugIn;
+      return params.percentualeIbridoPlugIn;
     default:
-      return AUTO_AZIENDALE.percentualeAltri;
+      return params.percentualeAltri;
   }
 }
 
 function calcolaFringeBenefitAuto(
   auto: AutoAziendale,
   annoFiscale: number,
+  params: ParametriAutoAziendale,
 ): NonNullable<DettaglioFringeBenefit['autoAziendale']> {
   const mesi = auto.mesiUtilizzo ?? 12;
   const trattenuta = auto.trattenutaDipendente ?? 0;
   const assegnazione =
     auto.assegnazione ?? (auto.assegnatoPre2025 ? 'daLuglio2020Al2024' : 'ordinaria');
 
-  const percentuale = percentualeBaseAuto(auto, assegnazione);
+  const percentuale = percentualeBaseAuto(auto, assegnazione, params);
   const applicaCorrettivo = assegnazione !== 'contrattoEntroGiugno2020';
   const annoImmatricolazione = auto.annoPrimaImmatricolazione;
   const maggiorazioneVetusta =
     applicaCorrettivo &&
     annoImmatricolazione !== undefined &&
-    annoFiscale > annoImmatricolazione + 5
-      ? AUTO_AZIENDALE.maggiorazioneVetusta
+    annoFiscale > annoImmatricolazione + params.anniVetusta
+      ? params.maggiorazioneVetusta
       : 0;
   const maggiorazioneAccessori =
-    applicaCorrettivo && auto.accessoriNonInclusi ? AUTO_AZIENDALE.maggiorazioneAccessori : 0;
-  const valoreAnnuo = auto.costoKmAci * AUTO_AZIENDALE.percorrenzaConvenzionale * percentuale;
+    applicaCorrettivo && auto.accessoriNonInclusi ? params.maggiorazioneAccessori : 0;
+  const valoreAnnuo = auto.costoKmAci * params.percorrenzaConvenzionale * percentuale;
   const valoreMaggiorato = valoreAnnuo * (1 + maggiorazioneVetusta) * (1 + maggiorazioneAccessori);
   const valoreRapportato = (valoreMaggiorato * mesi) / 12;
   const valoreNetto = Math.max(0, valoreRapportato - trattenuta);
@@ -285,11 +149,11 @@ function calcolaFringeBenefitAuto(
 function calcolaFringeBenefit(
   fringeBenefit: FringeBenefit | undefined,
   haFigliACarico: boolean,
-  annoFiscale: number,
+  parametri: ParametriFiscali,
 ): DettaglioFringeBenefit {
   const sogliaEsenzione = haFigliACarico
-    ? FRINGE_BENEFIT.sogliaConFigli
-    : FRINGE_BENEFIT.sogliaSenzaFigli;
+    ? parametri.fringeBenefit.sogliaConFigli
+    : parametri.fringeBenefit.sogliaSenzaFigli;
 
   if (!fringeBenefit) {
     return {
@@ -311,7 +175,11 @@ function calcolaFringeBenefit(
   let trattenutaAutoDipendente = 0;
 
   if (fringeBenefit.autoAziendale) {
-    const calcolo = calcolaFringeBenefitAuto(fringeBenefit.autoAziendale, annoFiscale);
+    const calcolo = calcolaFringeBenefitAuto(
+      fringeBenefit.autoAziendale,
+      parametri.anno,
+      parametri.autoAziendale,
+    );
     autoAziendaleDettaglio = calcolo;
     valoreAuto = calcolo.valore;
     trattenutaAutoDipendente = fringeBenefit.autoAziendale.trattenutaDipendente ?? 0;
@@ -375,20 +243,22 @@ export function regimeTrasfertista(modalitaRimborso: ModalitaRimborsoScelta): bo
 export function limiteIndennitaTrasferta(
   trasferta: Pick<Trasferta, 'destinazione' | 'vittoAlloggioACarico'>,
   modalitaRimborso: ModalitaRimborsoScelta,
+  params: ParametriTrasferta,
 ): number {
   const limite =
-    trasferta.destinazione === 'estero'
-      ? RIMBORSI_TRASFERTA.forfettarioEstero
-      : RIMBORSI_TRASFERTA.forfettarioItalia;
+    trasferta.destinazione === 'estero' ? params.indennitaEstero : params.indennitaItalia;
   const vittoAlloggio: VittoAlloggioACarico =
     modalitaRimborso === 'misto' ? (trasferta.vittoAlloggioACarico ?? 'nessuno') : 'nessuno';
-  return Math.round(limite * (1 - RIMBORSI_TRASFERTA.riduzione[vittoAlloggio]) * 100) / 100;
+  return Math.round(limite * (1 - params.riduzione[vittoAlloggio]) * 100) / 100;
 }
 
 /** Indennità divisa tra quota imponibile ed esente, più le spese pagate dall'azienda */
-function calcolaTrasfertista(trasfertista: Trasfertista | undefined): DettaglioTrasfertista {
+function calcolaTrasfertista(
+  trasfertista: Trasfertista | undefined,
+  quotaImponibile: number,
+): DettaglioTrasfertista {
   const indennita = trasfertista?.indennitaAnnua ?? 0;
-  const indennitaTassata = indennita * QUOTA_IMPONIBILE_TRASFERTISTA;
+  const indennitaTassata = indennita * quotaImponibile;
   return {
     indennita,
     indennitaEsente: indennita - indennitaTassata,
@@ -399,6 +269,7 @@ function calcolaTrasfertista(trasfertista: Trasfertista | undefined): DettaglioT
 
 function calcolaRimborsiTrasferta(
   rimborsi: RimborsiTrasferta | undefined,
+  params: ParametriTrasferta,
 ): DettaglioRimborsiTrasferta {
   if (!rimborsi) {
     return {
@@ -421,14 +292,14 @@ function calcolaRimborsiTrasferta(
 
   const forfettario = rimborsi.modalitaRimborso === 'forfettario';
   const trasfertista = regimeTrasfertista(rimborsi.modalitaRimborso)
-    ? calcolaTrasfertista(rimborsi.trasfertista)
+    ? calcolaTrasfertista(rimborsi.trasfertista, params.quotaImponibileTrasfertista)
     : null;
 
   if (conIndennitaTrasferta(rimborsi.modalitaRimborso)) {
     for (const trasferta of rimborsi.trasferte ?? []) {
       // Il limite si riduce anche con vitto o alloggio forniti gratuitamente (Circ. AE 15/E/2025)
       const limite =
-        trasferta.giorni * limiteIndennitaTrasferta(trasferta, rimborsi.modalitaRimborso);
+        trasferta.giorni * limiteIndennitaTrasferta(trasferta, rimborsi.modalitaRimborso, params);
       const erogato =
         trasferta.indennitaGiornaliera === undefined
           ? limite
@@ -490,6 +361,7 @@ function calcolaRimborsiTrasferta(
 function calcolaBenefitNonTassati(
   benefit: BenefitNonTassati | undefined,
   assistenzaSanitariaEsente: number,
+  buoniPasto: ParametriFiscali['buoniPasto'],
 ): DettaglioBenefitNonTassati {
   if (!benefit) {
     return {
@@ -516,11 +388,11 @@ function calcolaBenefitNonTassati(
 
   const buoniPastoTotale = benefit.buoniPasto ?? 0;
   const sogliaGiornaliera = benefit.buoniPastoElettronici
-    ? BUONI_PASTO_ELETTRONICI
-    : BENEFIT_ESENTI.buoniPastoCartacei;
+    ? buoniPasto.elettronici
+    : buoniPasto.cartacei;
 
   // Il limite è giornaliero (art. 51, c.2, lett. c, TUIR), per buoni di pari importo.
-  const giorniBuoniPasto = benefit.giorniBuoniPasto ?? BENEFIT_ESENTI.giorniBuoniPastoDefault;
+  const giorniBuoniPasto = benefit.giorniBuoniPasto ?? GIORNI_BUONI_PASTO_DEFAULT;
   const sogliaAnnuaBuoniPasto = sogliaGiornaliera * giorniBuoniPasto;
   const buoniPastoEsenti = Math.min(buoniPastoTotale, sogliaAnnuaBuoniPasto);
   const buoniPastoTassati = Math.max(0, buoniPastoTotale - sogliaAnnuaBuoniPasto);
@@ -552,12 +424,12 @@ function calcolaBenefitNonTassati(
  */
 function calcolaRimborsoAffittoNeoassunto(
   rimborso: RimborsoAffittoNeoassunto | undefined,
+  { limiteEsenzione }: ParametriFiscali['rimborsoAffittoNeoassunto'],
 ): DettaglioRimborsoAffittoNeoassunto | null {
   const importo = rimborso?.importo ?? 0;
   if (importo <= 0) return null;
 
   const requisiti = rimborso?.requisiti ?? false;
-  const limiteEsenzione = RIMBORSO_AFFITTO_NEOASSUNTO.limiteEsenzione;
   const importoEsente = requisiti ? Math.min(importo, limiteEsenzione) : 0;
 
   return {
@@ -574,24 +446,25 @@ function calcolaContributiInps(
   tipoContratto: TipoContratto,
   aziendaConCigs: boolean,
   iscrittoPost1996: boolean,
+  params: ParametriContributiInps,
 ): DettaglioContributiInps {
   let aliquotaBase: number;
   if (tipoContratto === 'apprendistato') {
-    aliquotaBase = ALIQUOTE_INPS.apprendista;
+    aliquotaBase = params.apprendista;
   } else if (aziendaConCigs) {
-    aliquotaBase = ALIQUOTE_INPS.baseWorker + ALIQUOTE_INPS.quotaCigs;
+    aliquotaBase = params.base + params.quotaCigs;
   } else {
-    aliquotaBase = ALIQUOTE_INPS.baseWorker;
+    aliquotaBase = params.base;
   }
 
-  const imponibilePrevidenziale = entroMassimale(ral, iscrittoPost1996);
+  const imponibilePrevidenziale = entroMassimale(ral, iscrittoPost1996, params.massimale);
 
   const contributiBase = imponibilePrevidenziale * aliquotaBase;
 
   let contributoAggiuntivo = 0;
-  if (imponibilePrevidenziale > ALIQUOTE_INPS.sogliaAggiuntivo) {
-    const eccedenza = imponibilePrevidenziale - ALIQUOTE_INPS.sogliaAggiuntivo;
-    contributoAggiuntivo = eccedenza * ALIQUOTE_INPS.aggiuntivo;
+  if (imponibilePrevidenziale > params.sogliaAggiuntivo) {
+    const eccedenza = imponibilePrevidenziale - params.sogliaAggiuntivo;
+    contributoAggiuntivo = eccedenza * params.aggiuntivo;
   }
 
   return {
@@ -605,18 +478,18 @@ function calcolaContributiInps(
 }
 
 /** Imponibile entro il massimale contributivo, che vale solo per gli iscritti dal 1996 */
-function entroMassimale(imponibile: number, iscrittoPost1996: boolean): number {
-  return iscrittoPost1996 ? Math.min(imponibile, ALIQUOTE_INPS.massimale) : imponibile;
+function entroMassimale(imponibile: number, iscrittoPost1996: boolean, massimale: number): number {
+  return iscrittoPost1996 ? Math.min(imponibile, massimale) : imponibile;
 }
 
-function calcolaIrpefLorda(imponibile: number): DettaglioIrpef {
+function calcolaIrpefLorda(imponibile: number, scaglioni: readonly Scaglione[]): DettaglioIrpef {
   let impostaTotale = 0;
   let imponibileResiduo = imponibile;
   let limiteInferiore = 0;
   const dettaglioScaglioni: DettaglioIrpef['dettaglioScaglioni'] = [];
 
-  for (let i = 0; i < IRPEF_SCAGLIONI.length && imponibileResiduo > 0; i++) {
-    const scaglione = IRPEF_SCAGLIONI[i];
+  for (let i = 0; i < scaglioni.length && imponibileResiduo > 0; i++) {
+    const scaglione = scaglioni[i];
     const limiteSuperiore = scaglione.limite;
     const ampiezzaScaglione = limiteSuperiore - limiteInferiore;
     const imponibileScaglione = Math.min(imponibileResiduo, ampiezzaScaglione);
@@ -646,36 +519,41 @@ function calcolaDetrazioniLavoroDipendente(
   giorniLavorati: number,
   haRapportiATermine: boolean,
   ragguagliaMinimo: boolean,
+  params: ParametriDetrazioniLavoro,
 ): DettaglioDetrazioniLavoro {
-  const params = DETRAZIONI_LAVORO_DIPENDENTE;
   const coefficienteGiorni = giorniLavorati / 365;
   let detrazioneTeorica = 0;
   let minimo = 0;
 
-  if (redditoComplessivo <= 15_000) {
-    detrazioneTeorica = params.importoFissoBase;
+  if (redditoComplessivo <= params.sogliaFascia1) {
+    detrazioneTeorica = params.importoFascia1;
     if (giorniLavorati > 0) {
-      // Nel calcolo annuo basta un rapporto a termine per applicare il minimo di €1.380.
+      // Nel calcolo annuo basta un rapporto a termine per applicare il minimo più alto.
       // Il sostituto può invece ragguagliare il minimo al periodo di lavoro (Circ. AdE 15/E/2007, § 2.3).
       minimo = haRapportiATermine ? params.minimoDeterminato : params.minimoIndeterminato;
       if (ragguagliaMinimo) minimo *= coefficienteGiorni;
     }
-  } else if (redditoComplessivo <= 28_000) {
-    const coefficiente = (28_000 - redditoComplessivo) / 13_000;
-    detrazioneTeorica = params.baseDetrazione + params.coefficienteFascia2 * coefficiente;
-  } else if (redditoComplessivo <= 50_000) {
-    const coefficiente = (50_000 - redditoComplessivo) / 22_000;
-    detrazioneTeorica = params.baseDetrazione * coefficiente;
+  } else if (redditoComplessivo <= params.sogliaFascia2) {
+    const coefficiente =
+      (params.sogliaFascia2 - redditoComplessivo) / (params.sogliaFascia2 - params.sogliaFascia1);
+    detrazioneTeorica = params.importoBase + params.importoVariabileFascia2 * coefficiente;
+  } else if (redditoComplessivo <= params.sogliaFascia3) {
+    const coefficiente =
+      (params.sogliaFascia3 - redditoComplessivo) / (params.sogliaFascia3 - params.sogliaFascia2);
+    detrazioneTeorica = params.importoBase * coefficiente;
   } else {
     detrazioneTeorica = 0;
   }
 
   let maggiorazione = 0;
-  if (redditoComplessivo > 25_000 && redditoComplessivo <= 35_000) {
-    maggiorazione = params.maggiorazioneRedditiMedi;
+  if (
+    redditoComplessivo > params.maggiorazione.oltre &&
+    redditoComplessivo <= params.maggiorazione.finoA
+  ) {
+    maggiorazione = params.maggiorazione.importo;
   }
 
-  // La maggiorazione di €65 spetta per intero, senza ragguaglio al periodo di lavoro
+  // La maggiorazione spetta per intero, senza ragguaglio al periodo di lavoro
   // (Circ. AdE 4/E/2022, par. 1.2)
   const detrazioneEffettiva =
     Math.max(detrazioneTeorica * coefficienteGiorni, minimo) + maggiorazione;
@@ -690,9 +568,10 @@ function calcolaDetrazioniLavoroDipendente(
 }
 
 /** Detrazione per il coniuge a carico per l'intero anno (art. 12, c. 1, lett. a e b, TUIR) */
-function importoDetrazioneConiuge(redditoComplessivo: number): number {
-  const params = DETRAZIONE_CONIUGE;
-
+function importoDetrazioneConiuge(
+  redditoComplessivo: number,
+  params: ParametriDetrazioneConiuge,
+): number {
   if (redditoComplessivo <= params.sogliaFascia1) {
     return Math.max(
       0,
@@ -715,11 +594,15 @@ function importoDetrazioneConiuge(redditoComplessivo: number): number {
   return 0;
 }
 
-function calcolaDetrazioneConiuge(redditoComplessivo: number, coniuge?: ConiugeACarico): number {
+function calcolaDetrazioneConiuge(
+  redditoComplessivo: number,
+  coniuge: ConiugeACarico | undefined,
+  params: ParametriDetrazioneConiuge,
+): number {
   if (!coniuge) return 0;
 
   return (
-    importoDetrazioneConiuge(redditoComplessivo) *
+    importoDetrazioneConiuge(redditoComplessivo, params) *
     quotaCarico(coniuge.percentualeCarico) *
     coefficienteMesi(coniuge.mesiCarico)
   );
@@ -748,21 +631,21 @@ function coefficienteMesi(mesiCarico: number | undefined): number {
 }
 
 /** Il figlio rispetta il limite di reddito per essere a carico (art. 12, comma 2, TUIR) */
-function isFiglioACarico(figlio: FiglioACarico): boolean {
+function isFiglioACarico(figlio: FiglioACarico, params: ParametriDetrazioniFamiliari): boolean {
   const limiteReddito =
-    figlio.eta <= 24
-      ? DETRAZIONI_FAMILIARI.limiteRedditoFigliGiovani
-      : DETRAZIONI_FAMILIARI.limiteRedditoCarico;
+    figlio.eta <= params.etaMassimaFigliGiovani
+      ? params.limiteRedditoFigliGiovani
+      : params.limiteRedditoCarico;
   return (figlio.redditoAnnuo ?? 0) <= limiteReddito;
 }
 
 function calcolaDetrazioneFigli(
   redditoComplessivo: number,
   figliACarico: FiglioACarico[],
-  primoFiglioComeConiuge = false,
+  primoFiglioComeConiuge: boolean,
+  params: ParametriDetrazioniFamiliari,
+  paramsConiuge: ParametriDetrazioneConiuge,
 ): { detrazione: number; numeroFigli: number } {
-  const params = DETRAZIONI_FAMILIARI;
-
   // Il coefficiente comune conta i figli che danno diritto alla detrazione per almeno un mese
   // (art. 12, c. 1, lett. c, TUIR e circolare di liquidazione 730/2026, par. 19.7.1).
   const figliConDetrazione = figliACarico.filter(
@@ -789,7 +672,7 @@ function calcolaDetrazioneFigli(
     : undefined;
   const detrazioneAnnuaPrimoFiglio = Math.max(
     detrazioneAnnuaPerFiglio,
-    importoDetrazioneConiuge(redditoComplessivo),
+    importoDetrazioneConiuge(redditoComplessivo, paramsConiuge),
   );
 
   let detrazioneTotale = 0;
@@ -807,12 +690,12 @@ function calcolaDetrazioneAscendenti(
   redditoComplessivo: number,
   ascendenti: AscendenteACarico[] | undefined,
   cittadinanzaUeSee: boolean,
+  params: ParametriDetrazioniFamiliari,
 ): { detrazione: number; numeroAscendenti: number } {
   if (!ascendenti || ascendenti.length === 0) {
     return { detrazione: 0, numeroAscendenti: 0 };
   }
 
-  const params = DETRAZIONI_FAMILIARI;
   const rapporto = Math.max(
     0,
     (params.coefficienteBaseAltri - redditoComplessivo) / params.coefficienteBaseAltri,
@@ -842,10 +725,9 @@ function calcolaCuneoFiscale(
   redditoComplessivoImponibile: number,
   redditoLavoroDipendenteImponibile: number,
   coefficienteGiorni: number,
-  quotaEsenteRegime = 0,
+  quotaEsenteRegime: number,
+  params: ParametriCuneoFiscale,
 ): DettaglioCuneoFiscale {
-  const params = CUNEO_FISCALE;
-
   // Soglie e fascia percentuale includono la quota esente dei regimi di rientro (L. 207/2024, art. 1, c. 9)
   const redditoComplessivo = redditoComplessivoImponibile + quotaEsenteRegime;
   const redditoLavoroDipendente = redditoLavoroDipendenteImponibile + quotaEsenteRegime;
@@ -881,7 +763,9 @@ function calcolaCuneoFiscale(
     if (redditoComplessivo <= params.sogliaDecalage) {
       detrazione = params.detrazioneBase;
     } else {
-      const coefficiente = (params.sogliaDetrazione - redditoComplessivo) / 8_000;
+      const coefficiente =
+        (params.sogliaDetrazione - redditoComplessivo) /
+        (params.sogliaDetrazione - params.sogliaDecalage);
       detrazione = params.detrazioneBase * coefficiente;
     }
 
@@ -908,27 +792,27 @@ function calcolaTrattamentoIntegrativo(
   irpefLordaRedditiLavoro: number,
   detrazioniLavoro: DettaglioDetrazioniLavoro,
   detrazioniAmmesse: number,
-  quotaEsenteRegime = 0,
+  quotaEsenteRegime: number,
+  params: ParametriTrattamentoIntegrativo,
 ): DettaglioTrattamentoIntegrativo {
-  const params = TRATTAMENTO_INTEGRATIVO;
-
   // Le soglie includono la quota esente dei regimi di rientro (D.L. 3/2020, art. 3, c. 2; istruzioni 730, rigo C14)
   const redditoComplessivo = redditoComplessivoImponibile + quotaEsenteRegime;
 
   if (redditoComplessivo > params.sogliaParziale) {
+    const soglia = `€${params.sogliaParziale.toLocaleString('it-IT')}`;
     return {
       spetta: false,
       motivoNonSpettanza:
         quotaEsenteRegime > 0
-          ? 'Reddito complessivo (inclusa la quota esente del regime) superiore a €28.000'
-          : 'Reddito superiore a €28.000',
+          ? `Reddito complessivo (inclusa la quota esente del regime) superiore a ${soglia}`
+          : `Reddito superiore a ${soglia}`,
       importo: 0,
       importoPieno: false,
     };
   }
 
   if (redditoComplessivo <= params.sogliaPiena) {
-    // La riduzione di €75 si applica all'importo base, prima del confronto con i minimi
+    // La riduzione si applica all'importo base, prima del confronto con i minimi
     // (Circ. AdE 2/E/2024, § 1.3).
     const sogliaCapienza = Math.max(
       (detrazioniLavoro.detrazioneTeorica - params.clausolaSalvaguardia) *
@@ -1080,7 +964,10 @@ const NESSUN_PREMIO: QuotePremioRisultato = {
  * reddito in natura tassato ordinariamente (Circ. AdE 28/E/2016, par. 1.2). Senza il requisito di
  * reddito dell'anno precedente il premio è tassato per intero come retribuzione ordinaria.
  */
-function ripartisciPremioRisultato(premio: PremioRisultato | undefined): QuotePremioRisultato {
+function ripartisciPremioRisultato(
+  premio: PremioRisultato | undefined,
+  params: ParametriPremioRisultato,
+): QuotePremioRisultato {
   const importo = Math.max(0, premio?.importo || 0);
   if (importo <= 0) return NESSUN_PREMIO;
 
@@ -1092,14 +979,14 @@ function ripartisciPremioRisultato(premio: PremioRisultato | undefined): QuotePr
   const quotaDenaro = importo - welfare - previdenza;
 
   const agevolabile = premio?.redditoAnnoPrecedenteEntroLimite ?? true;
-  const limite = agevolabile ? PREMIO_RISULTATO.limite : 0;
+  const limite = agevolabile ? params.limite : 0;
   const quotaWelfare = Math.min(welfare, limite);
   const quotaPrevidenza = Math.min(previdenza, limite - quotaWelfare);
 
   // La decontribuzione riguarda le sole erogazioni agevolabili (art. 55 D.L. 50/2017, c. 182)
   const quotaDecontribuita =
     agevolabile && premio?.coinvolgimentoParitetico
-      ? Math.min(quotaDenaro, PREMIO_RISULTATO.quotaDecontribuzione)
+      ? Math.min(quotaDenaro, params.quotaDecontribuzione)
       : 0;
 
   return {
@@ -1123,6 +1010,7 @@ function ripartisciPremioRisultato(premio: PremioRisultato | undefined): QuotePr
 function tassaPremioRisultato(
   quote: QuotePremioRisultato,
   contributiLavoratore: number,
+  aliquotaSostitutiva: number,
 ): Omit<DettaglioPremioRisultato, 'risparmioFiscaleStimato'> | null {
   if (quote.importo <= 0) return null;
 
@@ -1137,11 +1025,11 @@ function tassaPremioRisultato(
     conversioniTassate: quote.conversioniTassate,
     agevolabile: quote.agevolabile,
     limite: quote.limite,
-    aliquotaSostitutiva: PREMIO_RISULTATO.aliquotaSostitutiva,
+    aliquotaSostitutiva,
     contributiLavoratore,
     quotaDecontribuita: quote.quotaDecontribuita,
     imponibileSostitutiva,
-    impostaSostitutiva: imponibileSostitutiva * PREMIO_RISULTATO.aliquotaSostitutiva,
+    impostaSostitutiva: imponibileSostitutiva * aliquotaSostitutiva,
     imponibileOrdinario: nettoContributi - imponibileSostitutiva,
   };
 }
@@ -1181,7 +1069,10 @@ function vociPremioRisultato(
   };
 }
 
-function calcolaBorsaDiStudio(borsa: BorsaDiStudio | undefined): {
+function calcolaBorsaDiStudio(
+  borsa: BorsaDiStudio | undefined,
+  params: ParametriGestioneSeparataBorse,
+): {
   contributoGSBorsista: number;
   imponibileBorsa: number;
   dettaglio: DettaglioBorsaDiStudio | null;
@@ -1190,9 +1081,9 @@ function calcolaBorsaDiStudio(borsa: BorsaDiStudio | undefined): {
   if (importoLordo <= 0) {
     return { contributoGSBorsista: 0, imponibileBorsa: 0, dettaglio: null };
   }
-  const contributoTotale = importoLordo * GESTIONE_SEPARATA_BORSE.aliquotaTotale;
-  const contributoGSBorsista = contributoTotale * GESTIONE_SEPARATA_BORSE.quotaBorsista;
-  const contributoGSEnte = contributoTotale * GESTIONE_SEPARATA_BORSE.quotaEnte;
+  const contributoTotale = importoLordo * params.aliquotaTotale;
+  const contributoGSBorsista = contributoTotale * params.quotaBorsista;
+  const contributoGSEnte = contributoTotale * params.quotaEnte;
   const imponibileBorsa = importoLordo - contributoGSBorsista;
 
   return {
@@ -1200,7 +1091,7 @@ function calcolaBorsaDiStudio(borsa: BorsaDiStudio | undefined): {
     imponibileBorsa,
     dettaglio: {
       importoLordo,
-      aliquotaGestioneSeparata: GESTIONE_SEPARATA_BORSE.aliquotaTotale,
+      aliquotaGestioneSeparata: params.aliquotaTotale,
       contributoGestioneSeparataTotale: contributoTotale,
       contributoGestioneSeparataBorsista: contributoGSBorsista,
       contributoGestioneSeparataEnte: contributoGSEnte,
@@ -1216,15 +1107,19 @@ function calcolaBorsaDiStudio(borsa: BorsaDiStudio | undefined): {
  * Calcola il netto per borsa di studio esente IRPEF (dottorato di ricerca, specializzazione, ecc.)
  * Art. 4 L. 476/1984, Art. 6 co. 6 L. 398/1989. Solo INPS Gestione Separata.
  */
-function calcolaBorsaDiStudioContratto(input: InputCalcoloStipendio): OutputCalcoloStipendio {
+function calcolaBorsaDiStudioContratto(
+  input: InputCalcoloStipendio,
+  parametri: ParametriFiscali,
+): OutputCalcoloStipendio {
+  const params = parametri.gestioneSeparataBorse;
   const importoLordo = input.ral;
   const aliquotaGS = input.altraCoperturaPensionistica
-    ? GESTIONE_SEPARATA_BORSE.aliquotaRidotta
-    : GESTIONE_SEPARATA_BORSE.aliquotaTotale;
+    ? params.aliquotaRidotta
+    : params.aliquotaTotale;
 
   const contributoGSTotale = importoLordo * aliquotaGS;
-  const contributoGSBorsista = contributoGSTotale * GESTIONE_SEPARATA_BORSE.quotaBorsista;
-  const contributoGSEnte = contributoGSTotale * GESTIONE_SEPARATA_BORSE.quotaEnte;
+  const contributoGSBorsista = contributoGSTotale * params.quotaBorsista;
+  const contributoGSEnte = contributoGSTotale * params.quotaEnte;
 
   const ripartizione = ripartisci(
     [
@@ -1238,7 +1133,7 @@ function calcolaBorsaDiStudioContratto(input: InputCalcoloStipendio): OutputCalc
       {
         descrizione: 'GS a carico ente (2/3)',
         importo: contributoGSEnte,
-        aliquota: aliquotaGS * GESTIONE_SEPARATA_BORSE.quotaEnte,
+        aliquota: aliquotaGS * params.quotaEnte,
         categoria: 'contributiDatore',
         pagatore: 'datore',
         destinazione: 'accantonata',
@@ -1269,7 +1164,7 @@ function calcolaBorsaDiStudioContratto(input: InputCalcoloStipendio): OutputCalc
   // Dettaglio contributi INPS (GS borsista)
   const contributiInps: DettaglioContributiInps = {
     imponibilePrevidenziale: importoLordo,
-    aliquotaApplicata: aliquotaGS * GESTIONE_SEPARATA_BORSE.quotaBorsista,
+    aliquotaApplicata: aliquotaGS * params.quotaBorsista,
     contributiBase: contributoGSBorsista,
     contributoAggiuntivo: 0,
     esoneroLavoratriceMadre: 0,
@@ -1302,7 +1197,7 @@ function calcolaBorsaDiStudioContratto(input: InputCalcoloStipendio): OutputCalc
     valoreAutoImponibile: 0,
   };
 
-  const zeroRimborsiTrasferta = calcolaRimborsiTrasferta(undefined);
+  const zeroRimborsiTrasferta = calcolaRimborsiTrasferta(undefined, parametri.trasferta);
 
   const zeroBenefitNonTassati: DettaglioBenefitNonTassati = {
     previdenzaComplementare: 0,
@@ -1318,7 +1213,7 @@ function calcolaBorsaDiStudioContratto(input: InputCalcoloStipendio): OutputCalc
   return {
     ral: importoLordo,
     retribuzioneVariabile: null,
-    annoFiscale: 2026,
+    annoFiscale: parametri.anno,
     mensilita: 12,
     contributiInps,
     fringeBenefit: zeroFringeBenefit,
@@ -1335,7 +1230,7 @@ function calcolaBorsaDiStudioContratto(input: InputCalcoloStipendio): OutputCalc
     ripartizione,
     // L'ente versa solo la sua quota di Gestione Separata: niente TFR, INAIL o addizionali
     contributiDatore: {
-      aliquotaInps: aliquotaGS * GESTIONE_SEPARATA_BORSE.quotaEnte,
+      aliquotaInps: aliquotaGS * params.quotaEnte,
       contributiInpsLordi: contributoGSEnte,
       esonero: 0,
       decontribuzionePremio: 0,
@@ -1403,7 +1298,6 @@ function calcolaBorsaDiStudioContratto(input: InputCalcoloStipendio): OutputCalc
 
 /** Parametri del calcolo di IRPEF, detrazioni, bonus e addizionali */
 interface ContestoImposte {
-  annoFiscale: InputCalcoloStipendio['annoFiscale'];
   /**
    * Reddito di lavoro dipendente al netto di contributi e deduzioni, prima dell'esenzione per il
    * rientro. Comprende la quota a imposta sostitutiva di incrementi CCNL e maggiorazioni.
@@ -1453,7 +1347,7 @@ interface RisultatoImposte {
 }
 
 /** Imposte e bonus a partire dal reddito di lavoro dipendente già ridotto delle deduzioni */
-function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
+function calcolaImposte(ctx: ContestoImposte, parametri: ParametriFiscali): RisultatoImposte {
   const {
     redditoLavoroDipendenteLordo,
     regimeImpatriati,
@@ -1489,8 +1383,8 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     redditoLavoroDipendenteLordo - importoEsenteRegime - imponibileSostitutivaRetribuzione;
 
   // 7c. CALCOLO BORSA DI STUDIO (dottorato/post-laurea tassata)
-  // INPS Gestione Separata 35,03%, 1/3 a carico borsista, cumulo IRPEF
-  const borsaCalcolo = calcolaBorsaDiStudio(ctx.borsaDiStudio);
+  // INPS Gestione Separata, 1/3 a carico borsista, cumulo IRPEF
+  const borsaCalcolo = calcolaBorsaDiStudio(ctx.borsaDiStudio, parametri.gestioneSeparataBorse);
 
   const redditoLavoroComplessivo =
     redditoLavoroDipendente + (altriRapporti?.redditoImponibile ?? 0);
@@ -1500,7 +1394,7 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
   const redditoDiRiferimento = redditoComplessivo + redditiSostitutiviDiRiferimento;
 
   // 8. CALCOLO IRPEF LORDA
-  const irpef = calcolaIrpefLorda(redditoComplessivo);
+  const irpef = calcolaIrpefLorda(redditoComplessivo, parametri.irpef);
 
   // 9. CALCOLO DETRAZIONI LAVORO DIPENDENTE
   const detrazioniLavoro = calcolaDetrazioniLavoroDipendente(
@@ -1508,12 +1402,15 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     Math.min(365, giorniLavorati + (altriRapporti?.giorniAggiuntivi ?? 0)),
     tipoContratto === 'determinato' || altriRapporti?.aTempoDeterminato === true,
     ragguagliaMinimoDetrazioneLavoro,
+    parametri.detrazioniLavoro,
   );
 
   // 10. CALCOLO DETRAZIONI CARICHI FAMILIARI
-  const figliACarico = (figli ?? []).filter(isFiglioACarico);
+  const figliACarico = (figli ?? []).filter((figlio) =>
+    isFiglioACarico(figlio, parametri.detrazioniFamiliari),
+  );
   const coniugeACarico =
-    coniuge && coniuge.redditoAnnuo <= DETRAZIONI_FAMILIARI.limiteRedditoCarico
+    coniuge && coniuge.redditoAnnuo <= parametri.detrazioniFamiliari.limiteRedditoCarico
       ? coniuge
       : undefined;
   const spetta = (familiare: Pick<FamiliareACarico, 'residenteEstero'>) =>
@@ -1521,17 +1418,21 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
   const detrazioneConiuge = calcolaDetrazioneConiuge(
     redditoDiRiferimento,
     coniugeACarico && spetta(coniugeACarico) ? coniugeACarico : undefined,
+    parametri.detrazioneConiuge,
   );
   // Con il coniuge indicato, il contribuente è coniugato e non separato
   const { detrazione: detrazioneFigli, numeroFigli } = calcolaDetrazioneFigli(
     redditoDiRiferimento,
     figliACarico.filter(spetta),
     genitoreSolo && !coniuge,
+    parametri.detrazioniFamiliari,
+    parametri.detrazioneConiuge,
   );
   const { detrazione: detrazioneAscendenti, numeroAscendenti } = calcolaDetrazioneAscendenti(
     redditoDiRiferimento,
     ascendenti,
     cittadinanzaUeSee,
+    parametri.detrazioniFamiliari,
   );
 
   const detrazioniFamiliari: DettaglioDetrazioniFamiliari = {
@@ -1549,6 +1450,7 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     redditoLavoroComplessivo + manceSostitutive,
     detrazioniLavoro.coefficienteGiorni,
     importoEsenteRegime,
+    parametri.cuneoFiscale,
   );
 
   // 12. CALCOLO TOTALE DETRAZIONI
@@ -1556,7 +1458,7 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     ctx.oneriDetraibili,
     redditoDiRiferimento,
     figliACarico,
-    ctx.annoFiscale,
+    parametri.oneriDetraibili,
   );
   const altreDetrazioni =
     ctx.altreDetrazioni +
@@ -1580,6 +1482,7 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
       borsaCalcolo.imponibileBorsa +
       manceSostitutive +
       imponibileSostitutivaRetribuzione,
+    parametri.irpef,
   ).irpefLorda;
   const trattamentoIntegrativo = calcolaTrattamentoIntegrativo(
     redditoDiRiferimento,
@@ -1588,6 +1491,7 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
     detrazioniLavoro,
     detrazioniAmmesse,
     importoEsenteRegime,
+    parametri.trattamentoIntegrativo,
   );
 
   // IRPEF netta
@@ -1603,18 +1507,21 @@ function calcolaImposte(ctx: ContestoImposte): RisultatoImposte {
   const irpefFinale = Math.max(0, irpefNetta - cuneoFiscale.detrazioneAggiuntiva);
 
   // 14. CALCOLO ADDIZIONALI
-  const addizionali = calcolaAddizionali({
-    redditoComplessivo,
-    regione,
-    comune,
-    figliACarico,
-    altriRedditiSogliaAddizionale: redditiSostitutiviDiRiferimento,
-    irpefDovuta: irpefFinale > 0,
-    soloRedditiDiLavoro,
-    contribuenteDisabile,
-    coniugeACarico,
-    altroFamiliareDisabileACarico,
-  });
+  const addizionali = calcolaAddizionali(
+    {
+      redditoComplessivo,
+      regione,
+      comune,
+      figliACarico,
+      altriRedditiSogliaAddizionale: redditiSostitutiviDiRiferimento,
+      irpefDovuta: irpefFinale > 0,
+      soloRedditiDiLavoro,
+      contribuenteDisabile,
+      coniugeACarico,
+      altroFamiliareDisabileACarico,
+    },
+    parametri.addizionali,
+  );
 
   // Riepilogo detrazioni
   const riepilogoDetrazioni: RiepilogoDetrazioni = {
@@ -1706,6 +1613,7 @@ function calcolaBustaAggiuntiva(
   ctx: ContestoBustePaga,
   lordo: number,
   numeroAggiuntive: number,
+  scaglioni: readonly Scaglione[],
 ): BustaPaga {
   const contributiLordi = ctx.contributiInps + ctx.esoneroMadriAnnuo;
   const aliquotaInps =
@@ -1724,7 +1632,7 @@ function calcolaBustaAggiuntiva(
       ctx.imponibileSostitutivaCcnl / ctx.mensilita,
   );
   const altreTrattenute = ctx.impostaSostitutivaCcnl / ctx.mensilita;
-  const irpefLorda = calcolaIrpefLorda(imponibileIrpef * 12).irpefLorda / 12;
+  const irpefLorda = calcolaIrpefLorda(imponibileIrpef * 12, scaglioni).irpefLorda / 12;
 
   // Il conguaglio di fine anno restituisce la ritenuta che eccede l'IRPEF dovuta nell'anno:
   // quando le detrazioni azzerano l'imposta, anche la tredicesima ne beneficia
@@ -1751,11 +1659,14 @@ function calcolaBustaAggiuntiva(
  * mensilità aggiuntiva è calcolata a sé, la ordinaria riceve il resto, così che
  * 12 × ordinaria + aggiuntive = importo annuo per ogni voce e per il netto.
  */
-function calcolaBustePaga(ctx: ContestoBustePaga): DettaglioBustePaga {
+function calcolaBustePaga(
+  ctx: ContestoBustePaga,
+  scaglioni: readonly Scaglione[],
+): DettaglioBustePaga {
   const numeroAggiuntive = Math.max(0, ctx.mensilita - 12);
   const lordo = ctx.ral / ctx.mensilita;
   const aggiuntiva =
-    numeroAggiuntive > 0 ? calcolaBustaAggiuntiva(ctx, lordo, numeroAggiuntive) : null;
+    numeroAggiuntive > 0 ? calcolaBustaAggiuntiva(ctx, lordo, numeroAggiuntive, scaglioni) : null;
 
   const agg = aggiuntiva ?? BUSTA_VUOTA;
   const residuo = (annuo: number, mensilitaAggiuntiva: number) =>
@@ -1781,11 +1692,16 @@ function calcolaBustePaga(ctx: ContestoBustePaga): DettaglioBustePaga {
   return { numeroAggiuntive, ordinaria, aggiuntiva };
 }
 
-export class Calculator2026 implements StipendioCalculator {
+/** Regole di calcolo comuni a tutti gli anni, applicate ai parametri di un anno fiscale */
+export class CalcolatoreStipendio {
+  constructor(private readonly parametri: ParametriFiscali) {}
+
   calcolaStipendioNetto(input: InputCalcoloStipendio): OutputCalcoloStipendio {
+    const { parametri } = this;
+
     // Borsa di studio come contratto: calcolo semplificato (solo GS INPS, esente IRPEF)
     if (input.tipoContratto === 'borsaDiStudio') {
-      return calcolaBorsaDiStudioContratto(input);
+      return calcolaBorsaDiStudioContratto(input, parametri);
     }
 
     const {
@@ -1827,44 +1743,51 @@ export class Calculator2026 implements StipendioCalculator {
 
     // 1. CALCOLO FRINGE BENEFIT
     // Contano solo i figli entro il limite di reddito dell'art. 12, c. 2, TUIR
-    const haFigliPerFringeBenefit = haFigliACarico || (figli ?? []).some(isFiglioACarico);
+    const haFigliPerFringeBenefit =
+      haFigliACarico ||
+      (figli ?? []).some((figlio) => isFiglioACarico(figlio, parametri.detrazioniFamiliari));
     const fringeBenefit = calcolaFringeBenefit(
       fringeBenefitInput,
       haFigliPerFringeBenefit,
-      input.annoFiscale,
+      parametri,
     );
 
     // 2. CALCOLO RIMBORSI TRASFERTA
-    const rimborsiTrasferta = calcolaRimborsiTrasferta(rimborsiTrasfertaInput);
+    const rimborsiTrasferta = calcolaRimborsiTrasferta(rimborsiTrasfertaInput, parametri.trasferta);
 
     // 3. CALCOLO FONDI CONTRATTUALI, PREVIDENZA COMPLEMENTARE E ASSISTENZA SANITARIA
     // Il contributo welfare al fondo pensione condivide il plafond della previdenza complementare;
     // l'assistenza sanitaria welfare condivide il limite di esenzione con i fondi sanitari
-    const fondi = calcolaFondi({
-      ...input,
-      contributoWelfare: benefitNonTassatiInput?.previdenzaComplementare ?? 0,
-      assistenzaSanitariaWelfare: benefitNonTassatiInput?.assistenzaSanitaria ?? 0,
-      mensilita,
-    });
+    const fondi = calcolaFondi(
+      {
+        ...input,
+        contributoWelfare: benefitNonTassatiInput?.previdenzaComplementare ?? 0,
+        assistenzaSanitariaWelfare: benefitNonTassatiInput?.assistenzaSanitaria ?? 0,
+        mensilita,
+      },
+      parametri.fondi,
+    );
 
     // 3b. CALCOLO BENEFIT NON TASSATI
     const benefitNonTassati = calcolaBenefitNonTassati(
       benefitNonTassatiInput,
       fondi.assistenzaSanitariaWelfareEsente,
+      parametri.buoniPasto,
     );
 
     // 3c. PREMIO DI RISULTATO: quota in denaro e conversioni in welfare e previdenza
-    const quotePremio = ripartisciPremioRisultato(input.premioRisultato);
+    const quotePremio = ripartisciPremioRisultato(input.premioRisultato, parametri.premioRisultato);
 
     // 3d. CALCOLO RIMBORSO AFFITTO NEOASSUNTI 2025
     const rimborsoAffittoNeoassunto = calcolaRimborsoAffittoNeoassunto(
       rimborsoAffittoNeoassuntoInput,
+      parametri.rimborsoAffittoNeoassunto,
     );
     const componenti = calcolaQuoteComponentiSostitutive(
-      input.annoFiscale,
       ral,
       retribuzioneVariabile,
       input.componentiSostitutive,
+      parametri.componentiSostitutive,
     );
     const manceOrdinarie = componenti.mance - componenti.manceAgevolate;
 
@@ -1886,13 +1809,14 @@ export class Calculator2026 implements StipendioCalculator {
 
     // 5. CALCOLO CONTRIBUTI INPS
     // Il lavoratore non versa contributi sulla quota decontribuita del premio (art. 55 D.L. 50/2017)
-    const agevolazioneMadre = agevolazioneLavoratriceMadre(input);
+    const agevolazioneMadre = agevolazioneLavoratriceMadre(input, parametri.lavoratriceMadre);
     const contributi = (imponibile: number, quotaDecontribuita = 0) => {
       const dettaglio = calcolaContributiInps(
         imponibile - quotaDecontribuita,
         tipoContratto,
         aziendaConCigs,
         iscrittoPost1996,
+        parametri.contributiInps,
       );
       if (agevolazioneMadre?.tipo !== 'esonero' || imponibile <= 0) {
         return { dettaglio, esoneroPerAggiuntiva: 0 };
@@ -1901,7 +1825,7 @@ export class Calculator2026 implements StipendioCalculator {
       // L'esonero vale sulla quota IVS, incluso l'1% aggiuntivo. La quota CIGS resta dovuta.
       const cigs =
         aziendaConCigs && tipoContratto !== 'apprendistato'
-          ? dettaglio.imponibilePrevidenziale * ALIQUOTE_INPS.quotaCigs
+          ? dettaglio.imponibilePrevidenziale * parametri.contributiInps.quotaCigs
           : 0;
       const ivs = dettaglio.totaleContributi - cigs;
       const ivsPerAggiuntiva = (ivs / imponibile) * (ral / mensilita);
@@ -1910,6 +1834,7 @@ export class Calculator2026 implements StipendioCalculator {
         ivsPerAggiuntiva,
         Math.max(0, mensilita - 12),
         agevolazioneMadre.mesiSpettanti,
+        parametri.lavoratriceMadre.tettoEsoneroMensile,
       );
       dettaglio.esoneroLavoratriceMadre = esonero.totale;
       dettaglio.totaleContributi = Math.max(0, dettaglio.totaleContributi - esonero.totale);
@@ -1928,7 +1853,11 @@ export class Calculator2026 implements StipendioCalculator {
         ? contributi(baseSenzaPremio).dettaglio.totaleContributi
         : contributiInps.totaleContributi;
     const contributiPremio = contributiInps.totaleContributi - contributiSenzaPremio;
-    const premioRisultato = tassaPremioRisultato(quotePremio, contributiPremio);
+    const premioRisultato = tassaPremioRisultato(
+      quotePremio,
+      contributiPremio,
+      parametri.premioRisultato.aliquotaSostitutiva,
+    );
     const imponibileSostitutivaPremio = premioRisultato?.imponibileSostitutiva ?? 0;
 
     // 7. CALCOLO IMPONIBILE IRPEF
@@ -2032,13 +1961,13 @@ export class Calculator2026 implements StipendioCalculator {
       redditoForfettario +
       (input.lavoratriceMadre?.altriRedditiLavoro ?? 0);
     const bonusMamme =
-      agevolazioneMadre?.tipo === 'bonus' && spettaBonusMamme(redditoLavoroBonusMamme)
+      agevolazioneMadre?.tipo === 'bonus' &&
+      spettaBonusMamme(redditoLavoroBonusMamme, parametri.lavoratriceMadre.sogliaRedditoBonus)
         ? agevolazioneMadre.importo
         : 0;
 
     // 7b-14. REGIME DI RIENTRO, BORSA DI STUDIO, IRPEF, DETRAZIONI, BONUS E ADDIZIONALI
     const contestoImposte: ContestoImposte = {
-      annoFiscale: input.annoFiscale,
       redditoLavoroDipendenteLordo,
       regimeImpatriati: regimeRientro,
       regimeImpatriatiMinorenni,
@@ -2066,7 +1995,7 @@ export class Calculator2026 implements StipendioCalculator {
       altroFamiliareDisabileACarico,
       soloRedditiDiLavoro,
     };
-    const imposte = calcolaImposte(contestoImposte);
+    const imposte = calcolaImposte(contestoImposte, parametri);
     const {
       dettaglioRegimeImpatriati,
       borsaCalcolo,
@@ -2088,10 +2017,13 @@ export class Calculator2026 implements StipendioCalculator {
     const risparmioFiscaleDeduzioni =
       fondi.deduzione > 0
         ? caricoFiscale(
-            calcolaImposte({
-              ...contestoImposte,
-              redditoLavoroDipendenteLordo: redditoLavoroDipendenteLordo + fondi.deduzione,
-            }),
+            calcolaImposte(
+              {
+                ...contestoImposte,
+                redditoLavoroDipendenteLordo: redditoLavoroDipendenteLordo + fondi.deduzione,
+              },
+              parametri,
+            ),
           ) - caricoFiscale(imposte)
         : 0;
     const { fondiContrattuali, fondoPensioneIntegrativo } = dettagliFondi(
@@ -2107,11 +2039,14 @@ export class Calculator2026 implements StipendioCalculator {
       risparmioFiscaleStimato:
         imponibileSostitutivaPremio > 0
           ? caricoFiscale(
-              calcolaImposte({
-                ...contestoImposte,
-                redditoLavoroDipendenteLordo:
-                  redditoLavoroDipendenteLordo + imponibileSostitutivaPremio,
-              }),
+              calcolaImposte(
+                {
+                  ...contestoImposte,
+                  redditoLavoroDipendenteLordo:
+                    redditoLavoroDipendenteLordo + imponibileSostitutivaPremio,
+                },
+                parametri,
+              ),
             ) -
             caricoFiscale(imposte) -
             premioRisultato.impostaSostitutiva
@@ -2123,19 +2058,26 @@ export class Calculator2026 implements StipendioCalculator {
     // Costo aziendale, trattenute, bonus, netto e percepito sono somme di queste voci.
     // Il contributo di solidarietà grava anche sull'assistenza sanitaria pagata come welfare e
     // sul premio versato alla previdenza complementare (art. 16 D.Lgs. 252/2005)
-    const costiDatore = calcolaCostiDatore({
-      ral,
-      indennitaUtileTfr: rimborsiTrasferta.trasfertista?.indennita ?? 0,
-      retribuzioneVariabileUtileTfr: quotaUtileTfr,
-      tipoContratto,
-      aziendaConCigs,
-      isDirigente: fondi.isDirigente,
-      imponibilePrevidenziale,
-      imponibileEntroMassimale: entroMassimale(imponibilePrevidenziale, iscrittoPost1996),
-      baseContributoSolidarieta: fondi.baseContributoSolidarieta + quotePremio.quotaPrevidenza,
-      quotaPremioDecontribuita: quotePremio.quotaDecontribuita,
-      opzioni: input.opzioniDatore,
-    });
+    const costiDatore = calcolaCostiDatore(
+      {
+        ral,
+        indennitaUtileTfr: rimborsiTrasferta.trasfertista?.indennita ?? 0,
+        retribuzioneVariabileUtileTfr: quotaUtileTfr,
+        tipoContratto,
+        aziendaConCigs,
+        isDirigente: fondi.isDirigente,
+        imponibilePrevidenziale,
+        imponibileEntroMassimale: entroMassimale(
+          imponibilePrevidenziale,
+          iscrittoPost1996,
+          parametri.contributiInps.massimale,
+        ),
+        baseContributoSolidarieta: fondi.baseContributoSolidarieta + quotePremio.quotaPrevidenza,
+        quotaPremioDecontribuita: quotePremio.quotaDecontribuita,
+        opzioni: input.opzioniDatore,
+      },
+      parametri.datore,
+    );
     const entrate: VoceEntrata[] = [
       {
         descrizione: incrementiCcnl.lordo > 0 ? 'RAL al netto degli incrementi CCNL' : 'RAL',
@@ -2260,11 +2202,14 @@ export class Calculator2026 implements StipendioCalculator {
       totali(ripartizione);
 
     // 17. TFR NETTO (stima alla cessazione, fuori dal netto annuo)
-    const tfr = calcolaTfr({
-      quotaAnnua: costiDatore.dettaglio.tfrLordo - costiDatore.dettaglio.riduzioneTfr,
-      opzioni: input.tfr,
-      irpefLorda: (imponibile) => calcolaIrpefLorda(imponibile).irpefLorda,
-    });
+    const tfr = calcolaTfr(
+      {
+        quotaAnnua: costiDatore.dettaglio.tfrLordo - costiDatore.dettaglio.riduzioneTfr,
+        opzioni: input.tfr,
+        irpefLorda: (imponibile) => calcolaIrpefLorda(imponibile, parametri.irpef).irpefLorda,
+      },
+      parametri.tfr,
+    );
 
     // Calcolo netto annuo borsa di studio (se presente)
     // Il netto borsa = importo lordo − contributo GS borsista − quota IRPEF/addizionali sulla borsa
@@ -2294,50 +2239,53 @@ export class Calculator2026 implements StipendioCalculator {
     const fondoPensione = fondi.fondoPensioneIntegrativo;
     const bustePaga =
       senzaVariabile?.bustePaga ??
-      calcolaBustePaga({
-        ral,
-        mensilita,
-        imponibilePrevidenziale,
-        contributiInps: contributiInps.totaleContributi,
-        esoneroMadriAnnuo: contributiInps.esoneroLavoratriceMadre,
-        esoneroMadriPerAggiuntiva: esoneroPerAggiuntiva,
-        fondoPensionePerMensilita:
-          fondoPensione && input.fondoPensioneIntegrativo?.ripartizionePerMensilita
-            ? {
-                contributoAnnuo: fondoPensione.contributoLavoratoreAnnuo,
-                quotaDedotta:
-                  fondoPensione.totaleContributi > 0
-                    ? fondoPensione.deduzioneEffettiva / fondoPensione.totaleContributi
-                    : 0,
-              }
-            : null,
-        fondi: somma(ripartizione.trattenute.filter((voce) => voce.categoria === 'fondi')),
-        quotaEsenteRegime,
-        imponibileIrpef: irpef.imponibileIrpef,
-        irpefLorda: irpef.irpefLorda,
-        irpefFinale,
-        addizionali: addizionali.totaleAddizionali,
-        bonus: totaleBonus,
-        altreEntrate: somma(
-          ripartizione.entrate.filter(
-            (voce) =>
-              voce.destinazione === 'netto' &&
-              voce.categoria !== 'retribuzione' &&
-              voce.categoria !== 'bonus',
+      calcolaBustePaga(
+        {
+          ral,
+          mensilita,
+          imponibilePrevidenziale,
+          contributiInps: contributiInps.totaleContributi,
+          esoneroMadriAnnuo: contributiInps.esoneroLavoratriceMadre,
+          esoneroMadriPerAggiuntiva: esoneroPerAggiuntiva,
+          fondoPensionePerMensilita:
+            fondoPensione && input.fondoPensioneIntegrativo?.ripartizionePerMensilita
+              ? {
+                  contributoAnnuo: fondoPensione.contributoLavoratoreAnnuo,
+                  quotaDedotta:
+                    fondoPensione.totaleContributi > 0
+                      ? fondoPensione.deduzioneEffettiva / fondoPensione.totaleContributi
+                      : 0,
+                }
+              : null,
+          fondi: somma(ripartizione.trattenute.filter((voce) => voce.categoria === 'fondi')),
+          quotaEsenteRegime,
+          imponibileIrpef: irpef.imponibileIrpef,
+          irpefLorda: irpef.irpefLorda,
+          irpefFinale,
+          addizionali: addizionali.totaleAddizionali,
+          bonus: totaleBonus,
+          altreEntrate: somma(
+            ripartizione.entrate.filter(
+              (voce) =>
+                voce.destinazione === 'netto' &&
+                voce.categoria !== 'retribuzione' &&
+                voce.categoria !== 'bonus',
+            ),
           ),
-        ),
-        altreTrattenute: somma(
-          ripartizione.trattenute.filter(
-            (voce) =>
-              voce.categoria === 'autoAziendale' ||
-              voce.categoria === 'impostaSostitutiva' ||
-              (voce.categoria === 'contributi' && voce.descrizione !== VOCE_CONTRIBUTI_INPS),
+          altreTrattenute: somma(
+            ripartizione.trattenute.filter(
+              (voce) =>
+                voce.categoria === 'autoAziendale' ||
+                voce.categoria === 'impostaSostitutiva' ||
+                (voce.categoria === 'contributi' && voce.descrizione !== VOCE_CONTRIBUTI_INPS),
+            ),
           ),
-        ),
-        imponibileSostitutivaCcnl: incrementiCcnl.imponibileSostitutiva,
-        impostaSostitutivaCcnl: incrementiCcnl.impostaSostitutiva,
-        nettoAnnuo,
-      });
+          imponibileSostitutivaCcnl: incrementiCcnl.imponibileSostitutiva,
+          impostaSostitutivaCcnl: incrementiCcnl.impostaSostitutiva,
+          nettoAnnuo,
+        },
+        parametri.irpef,
+      );
 
     // Stipendio netto mensile: la mensilità ordinaria
     const nettoMensile = bustePaga.ordinaria.netto;
@@ -2363,7 +2311,7 @@ export class Calculator2026 implements StipendioCalculator {
         nettoStimato: nettoAnnuo - senzaVariabile.nettoAnnuo,
         quotaUtileTfr,
       },
-      annoFiscale: 2026,
+      annoFiscale: parametri.anno,
       mensilita,
       contributiInps,
       fringeBenefit,

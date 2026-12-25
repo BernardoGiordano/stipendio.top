@@ -5,7 +5,8 @@ import {
   calcolaStipendioNetto,
   isAnnoFiscaleSupportato,
 } from './calculator';
-import { Calculator2026 } from './impl/2026';
+import { CalcolatoreStipendio } from './impl/stipendio';
+import { PARAMETRI_2026 } from './parametri/2026';
 import type { AnnoFiscale, InputCalcoloStipendio } from './types';
 
 const input: InputCalcoloStipendio = {
@@ -30,7 +31,9 @@ describe('Registro dei calcolatori', () => {
   });
 
   it('usa il calcolatore dell’anno richiesto', () => {
-    expect(calcolaStipendioNetto(input)).toEqual(new Calculator2026().calcolaStipendioNetto(input));
+    expect(calcolaStipendioNetto(input)).toEqual(
+      new CalcolatoreStipendio(PARAMETRI_2026).calcolaStipendioNetto(input),
+    );
   });
 
   it.each([2025, 2027, 2028])(

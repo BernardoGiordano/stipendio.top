@@ -1,17 +1,15 @@
 import { AnnoFiscale, InputCalcoloStipendio, OutputCalcoloStipendio } from './types';
-import { Calculator2026 } from './impl/2026';
+import { CalcolatoreStipendio } from './impl/stipendio';
+import { PARAMETRI_PER_ANNO } from './parametri/registro';
 
-export interface StipendioCalculator {
-  calcolaStipendioNetto(input: InputCalcoloStipendio): OutputCalcoloStipendio;
-}
-
-/** Un calcolatore per ogni anno fiscale implementato: è l'unica fonte degli anni selezionabili */
-const calculators = new Map<number, StipendioCalculator>([[2026, new Calculator2026()]]);
+const calculators = new Map<number, CalcolatoreStipendio>(
+  PARAMETRI_PER_ANNO.map((parametri) => [parametri.anno, new CalcolatoreStipendio(parametri)]),
+);
 
 /** Anni fiscali con un calcolatore registrato, in ordine crescente */
-export const ANNI_FISCALI_SUPPORTATI: readonly AnnoFiscale[] = [...calculators.keys()]
-  .sort((a, b) => a - b)
-  .map((anno) => anno as AnnoFiscale);
+export const ANNI_FISCALI_SUPPORTATI: readonly AnnoFiscale[] = PARAMETRI_PER_ANNO.map(
+  ({ anno }) => anno,
+).sort((a, b) => a - b);
 
 export function isAnnoFiscaleSupportato(anno: unknown): anno is AnnoFiscale {
   return typeof anno === 'number' && calculators.has(anno);

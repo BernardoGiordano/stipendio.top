@@ -1,13 +1,17 @@
 import type { FiglioACarico } from '../types';
+import { PARAMETRI_2026 } from '../parametri/2026';
 import {
-  calcolaAddizionali,
+  calcolaAddizionali as calcolaAddizionaliConDati,
   elencoComuni,
   elencoRegioni,
   haAgevolazioneContribuenteDisabile,
   type InputAddizionali,
-} from './2026';
+} from './addizionali';
 import { ADDIZIONALI_COMUNALI } from './2026.comunali';
 import { ADDIZIONALI_REGIONALI } from './2026.regionali';
+
+const dati = PARAMETRI_2026.addizionali;
+const calcolaAddizionali = (input: InputAddizionali) => calcolaAddizionaliConDati(input, dati);
 
 // Massimo consentito ai capoluoghi in disavanzo (0,8% + 0,4%)
 const ALIQUOTA_COMUNALE_MASSIMA = 0.012;
@@ -595,27 +599,29 @@ describe('Agevolazioni regionali per figli e disabili', () => {
   );
 
   it('haAgevolazioneContribuenteDisabile solo per il Veneto', () => {
-    const regioni = Object.keys(ADDIZIONALI_REGIONALI).filter(haAgevolazioneContribuenteDisabile);
+    const regioni = Object.keys(ADDIZIONALI_REGIONALI).filter((regione) =>
+      haAgevolazioneContribuenteDisabile(dati, regione),
+    );
     expect(regioni).toEqual(['VE']);
   });
 });
 
 describe('Elenchi per la form', () => {
   it('le regioni escludono DEFAULT e sono ordinate per nome', () => {
-    const nomi = elencoRegioni().map((r) => r.nome);
-    expect(elencoRegioni().some((r) => r.codice === 'DEFAULT')).toBe(false);
+    const nomi = elencoRegioni(dati).map((r) => r.nome);
+    expect(elencoRegioni(dati).some((r) => r.codice === 'DEFAULT')).toBe(false);
     expect(nomi).toEqual([...nomi].sort((a, b) => a.localeCompare(b, 'it')));
   });
 
   it('i comuni sono filtrati per regione', () => {
-    const comuni = elencoComuni('LO');
+    const comuni = elencoComuni(dati, 'LO');
     expect(comuni).toContainEqual({ codice: 'F205', nome: 'Milano' });
     expect(comuni.every((c) => ADDIZIONALI_COMUNALI[c.codice].r === 'LO')).toBe(true);
-    expect(elencoComuni('ZZ')).toEqual([]);
+    expect(elencoComuni(dati, 'ZZ')).toEqual([]);
   });
 
   it('i comuni che non applicano l’addizionale restano selezionabili', () => {
-    expect(elencoComuni('PI')).toContainEqual({ codice: 'A113', nome: 'Aisone' });
-    expect(elencoComuni('LO')).toContainEqual({ codice: 'G108', nome: 'Orio Al Serio' });
+    expect(elencoComuni(dati, 'PI')).toContainEqual({ codice: 'A113', nome: 'Aisone' });
+    expect(elencoComuni(dati, 'LO')).toContainEqual({ codice: 'G108', nome: 'Orio Al Serio' });
   });
 });

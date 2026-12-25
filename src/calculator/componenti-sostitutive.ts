@@ -1,35 +1,18 @@
+import type { ParametriComponentiSostitutive } from './parametri/types';
 import type { ComponentiSostitutive, DettaglioComponenteSostitutiva } from './types';
 
-// L. 197/2022, art. 1, c. 58-62, come modificata dalla L. 207/2024, art. 1, c. 520.
-const MANCE_DAL_2025 = { aliquota: 0.05, sogliaReddito: 75_000, quotaReddito: 0.3 };
-
-// L. 199/2025, art. 1, c. 7 e 10-11 (sostitutive), c. 18-21 (trattamento integrativo).
-const REGOLE_2026 = {
-  incrementiCcnl: { aliquota: 0.05, sogliaReddito: 33_000, rinnoviDal: 2024, rinnoviAl: 2026 },
-  maggiorazioniTurni: { aliquota: 0.15, sogliaReddito: 40_000, limite: 1_500 },
-  turismo: { aliquota: 0.15, sogliaReddito: 40_000, periodo: '1° gennaio–30 settembre' },
-};
-
 export const VOCE_TURISMO = 'Trattamento integrativo speciale turismo';
-
-export function regoleComponentiSostitutive(anno: number) {
-  return {
-    ...(anno === 2026 ? REGOLE_2026 : undefined),
-    mance: anno >= 2025 ? MANCE_DAL_2025 : undefined,
-  };
-}
 
 function importo(valore = 0): number {
   return Number.isFinite(valore) ? Math.max(0, valore) : 0;
 }
 
 export function calcolaQuoteComponentiSostitutive(
-  anno: number,
   ral: number,
   retribuzioneVariabile: number,
   dati: ComponentiSostitutive | undefined,
+  regole: ParametriComponentiSostitutive,
 ) {
-  const regole = regoleComponentiSostitutive(anno);
   const reddito = dati?.redditoAnnoPrecedente ?? NaN;
   const entroSoglia = (soglia: number) => reddito >= 0 && reddito <= soglia;
   // Incrementi e turni ammettono la rinuncia del lavoratore (L. 199/2025, art. 1, c. 7 e 10-11):

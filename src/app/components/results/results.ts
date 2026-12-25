@@ -19,15 +19,13 @@ import {
   TrattamentoFiscaleFondo,
 } from '../../../calculator/types';
 import { ANNI_FISCALI_SUPPORTATI } from '../../../calculator/calculator';
-import { REGIONE_LABELS } from '../../../calculator/addizionali/2026.regionali';
-import { QUOTA_IMPONIBILE_TRASFERTISTA } from '../../../calculator/impl/2026';
+import { REGIONE_LABELS } from '../../../calculator/addizionali/regioni';
 import { percepitaAParte } from '../../../calculator/ripartizione';
 import { VOCE_BONUS_MAMME } from '../../../calculator/lavoratrice-madre';
 import { VOCE_TURISMO } from '../../../calculator/componenti-sostitutive';
 import { REGIMI_IMPATRIATI } from '../../../calculator/regime-impatriati';
-import { PLAFOND_PREVIDENZA_COMPLEMENTARE } from '../../../calculator/fondi/2026';
-import { VOCE_INPS_DATORE } from '../../../calculator/datore/2026';
-import { ALIQUOTA_FONDO_PENSIONE } from '../../../calculator/tfr/2026';
+import { PARAMETRI_2026 as PARAMETRI } from '../../../calculator/parametri/2026';
+import { VOCE_INPS_DATORE } from '../../../calculator/datore/datore';
 import { GraphFunnel } from '../graph-funnel/graph-funnel';
 import { GraphProjection } from '../graph-projection/graph-projection';
 import { LedgerCard, LedgerRow, LedgerVoce } from '../ledger/ledger';
@@ -84,11 +82,11 @@ export class Results {
   readonly formatPercent = formatPercent;
   readonly formatCurrency = formatCurrency;
   readonly regimiImpatriati = REGIMI_IMPATRIATI;
-  readonly plafond = PLAFOND_PREVIDENZA_COMPLEMENTARE;
+  readonly plafond = PARAMETRI.fondi.plafondPrevidenza;
   /** Shares of the trasfertista allowance, for the ledger labels */
   readonly quoteTrasfertista = {
-    esente: formatPercent(1 - QUOTA_IMPONIBILE_TRASFERTISTA, 0),
-    tassata: formatPercent(QUOTA_IMPONIBILE_TRASFERTISTA, 0),
+    esente: formatPercent(1 - PARAMETRI.trasferta.quotaImponibileTrasfertista, 0),
+    tassata: formatPercent(PARAMETRI.trasferta.quotaImponibileTrasfertista, 0),
   };
   readonly tabs = TABS;
   /** A line of context under a card's rows */
@@ -454,11 +452,11 @@ export class Results {
         });
       }
     } else {
-      const base = formatPercent(ALIQUOTA_FONDO_PENSIONE.base, 0);
+      const base = formatPercent(PARAMETRI.tfr.aliquotaFondoPensione.base, 0);
       righe.push({
         label:
-          anni > ALIQUOTA_FONDO_PENSIONE.anniPieni
-            ? `${base} meno 0,30 punti per ${anni - ALIQUOTA_FONDO_PENSIONE.anniPieni} anni oltre il 15°`
+          anni > PARAMETRI.tfr.aliquotaFondoPensione.anniPieni
+            ? `${base} meno 0,30 punti per ${anni - PARAMETRI.tfr.aliquotaFondoPensione.anniPieni} anni oltre il 15°`
             : `${base} fino a 15 anni di iscrizione`,
         percent: tfr.aliquota,
         level: 'detail',

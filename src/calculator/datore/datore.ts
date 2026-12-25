@@ -7,63 +7,11 @@ import type {
   VoceEntrata,
 } from '../types';
 
-/** Aliquote contributive INPS a carico del datore di lavoro (Commercio/Terziario 2026) */
-const ALIQUOTE_INPS_DATORE = {
-  /** Quota IVS (FPLD) inclusa nelle aliquote, l'unica soggetta al massimale contributivo */
-  ivs: 0.2381,
-  /** Operai/impiegati senza CIGS (≤50 dip. commercio) */
-  base: 0.2898,
-  /** Con CIGS */
-  conCigs: 0.2968,
-  /** Apprendistato (aliquota agevolata, comprende il premio INAIL) */
-  apprendista: 0.1161,
-  /**
-   * Apprendistato in aziende fino a 9 dipendenti: 1,5% il primo anno e 3% il secondo al posto
-   * del 10% (art. 1, c. 773, L. 296/2006), più NASpI 1,31% e formazione 0,30%
-   */
-  apprendistaFinoA9Dipendenti: [0.0311, 0.0461],
-  /** Dirigenti senza CIGS */
-  dirigente: 0.2654,
-  /** Dirigenti con CIGS */
-  dirigenteConCigs: 0.2724,
-} as const;
-
-/**
- * Contributo addizionale NASpI sui contratti a tempo determinato (art. 2, c. 28, L. 92/2012),
- * aumentato di 0,5 punti a ogni rinnovo (art. 3, c. 2, D.L. 87/2018)
- */
-const ADDIZIONALE_NASPI = {
-  aliquota: 0.014,
-  aumentoPerRinnovo: 0.005,
-} as const;
-
 /**
  * Contratti a termine esclusi dal contributo addizionale NASpI e dall'aumento per rinnovo
  * (art. 2, c. 29, L. 92/2012; Circolare INPS 121/2019, par. 2.4; Messaggio INPS 483/2025)
  */
 const MOTIVI_ESENTI_NASPI: readonly MotivoTempoDeterminato[] = ['sostituzione', 'stagionale'];
-
-/**
- * Contributo di solidarietà sui contributi datore a previdenza complementare e assistenza
- * sanitaria (art. 16 D.Lgs. 252/2005, art. 9-bis D.L. 103/1991)
- */
-const CONTRIBUTO_SOLIDARIETA = 0.1;
-
-/**
- * Riduzione dell'aliquota IVS datore sulla quota decontribuita del premio di risultato, nei
- * contratti con coinvolgimento paritetico dei lavoratori (art. 55 D.L. 50/2017)
- */
-export const RIDUZIONE_ALIQUOTA_PREMIO_RISULTATO = 0.2;
-
-/** Parametri TFR (Art. 2120 c.c.) */
-const TFR = {
-  divisore: 13.5,
-  /**
-   * Contributo aggiuntivo IVS, compreso nell'aliquota datore, che il datore recupera sulla quota
-   * di TFR (art. 3, c. 15-16, L. 297/1982). Non è dovuto per gli apprendisti.
-   */
-  contributoAggiuntivoIvs: 0.005,
-} as const;
 
 /** Descrizione della voce dei contributi INPS datore, al netto dell'esonero */
 export const VOCE_INPS_DATORE = 'Contributi INPS Datore';
@@ -79,41 +27,38 @@ export interface EsoneroPredefinito {
   descrizione: string;
 }
 
-/** Esoneri per le assunzioni del D.L. 60/2024 (Decreto Coesione), fino a 24 mesi */
-export const ESONERI_CONTRIBUTIVI: readonly EsoneroPredefinito[] = [
-  {
-    id: 'giovani',
-    nome: 'Bonus Giovani',
-    percentuale: 1,
-    tettoMensile: 500,
-    descrizione:
-      'Under 35 mai assunti a tempo indeterminato (art. 22 D.L. 60/2024): 100% dei contributi fino a 500 euro al mese.',
-  },
-  {
-    id: 'giovaniZes',
-    nome: 'Bonus Giovani (ZES unica)',
-    percentuale: 1,
-    tettoMensile: 650,
-    descrizione:
-      'Bonus Giovani per sedi nella ZES unica del Mezzogiorno (art. 22, c. 3, D.L. 60/2024): 100% dei contributi fino a 650 euro al mese.',
-  },
-  {
-    id: 'donne',
-    nome: 'Bonus Donne',
-    percentuale: 1,
-    tettoMensile: 650,
-    descrizione:
-      'Donne svantaggiate (art. 23 D.L. 60/2024): 100% dei contributi fino a 650 euro al mese.',
-  },
-  {
-    id: 'zes',
-    nome: 'Bonus ZES',
-    percentuale: 1,
-    tettoMensile: 650,
-    descrizione:
-      'Over 35 disoccupati da almeno 24 mesi, in aziende fino a 10 dipendenti nella ZES unica (art. 24 D.L. 60/2024): 100% dei contributi fino a 650 euro al mese.',
-  },
-];
+export interface ParametriDatore {
+  aliquoteInps: {
+    /** Quota IVS (FPLD) inclusa nelle aliquote, l'unica soggetta al massimale contributivo */
+    ivs: number;
+    /** Operai e impiegati senza CIGS */
+    base: number;
+    conCigs: number;
+    /** Aliquota agevolata, comprende il premio INAIL */
+    apprendista: number;
+    /** Primo e secondo anno di apprendistato in aziende fino a 9 dipendenti */
+    apprendistaFinoA9Dipendenti: readonly number[];
+    /** Dirigenti senza CIGS */
+    dirigente: number;
+    dirigenteConCigs: number;
+  };
+  /** Contributo addizionale NASpI sui contratti a tempo determinato */
+  addizionaleNaspi: { aliquota: number; aumentoPerRinnovo: number };
+  /** Aliquota sui contributi datore a previdenza complementare e assistenza sanitaria */
+  contributoSolidarieta: number;
+  /** Riduzione dell'aliquota IVS datore sulla quota decontribuita del premio di risultato */
+  riduzioneAliquotaPremioRisultato: number;
+  tfr: {
+    divisore: number;
+    /**
+     * Contributo aggiuntivo IVS, compreso nell'aliquota datore, che il datore recupera sulla quota
+     * di TFR. Non è dovuto per gli apprendisti.
+     */
+    contributoAggiuntivoIvs: number;
+  };
+  /** Esoneri per le assunzioni */
+  esoneri: readonly EsoneroPredefinito[];
+}
 
 export interface InputCostiDatore {
   ral: number;
@@ -145,22 +90,20 @@ function calcolaAliquotaInpsDatore(
   tipoContratto: TipoContratto,
   aziendaConCigs: boolean,
   isDirigente: boolean,
-  opzioni?: OpzioniDatore,
+  opzioni: OpzioniDatore | undefined,
+  aliquote: ParametriDatore['aliquoteInps'],
 ): number {
   if (tipoContratto === 'apprendistato') {
     if (opzioni?.apprendistatoFinoA9Dipendenti) {
       const anno = opzioni.annoApprendistato ?? 3;
-      return (
-        ALIQUOTE_INPS_DATORE.apprendistaFinoA9Dipendenti[anno - 1] ??
-        ALIQUOTE_INPS_DATORE.apprendista
-      );
+      return aliquote.apprendistaFinoA9Dipendenti[anno - 1] ?? aliquote.apprendista;
     }
-    return ALIQUOTE_INPS_DATORE.apprendista;
+    return aliquote.apprendista;
   }
   if (isDirigente) {
-    return aziendaConCigs ? ALIQUOTE_INPS_DATORE.dirigenteConCigs : ALIQUOTE_INPS_DATORE.dirigente;
+    return aziendaConCigs ? aliquote.dirigenteConCigs : aliquote.dirigente;
   }
-  return aziendaConCigs ? ALIQUOTE_INPS_DATORE.conCigs : ALIQUOTE_INPS_DATORE.base;
+  return aziendaConCigs ? aliquote.conCigs : aliquote.base;
 }
 
 /**
@@ -174,11 +117,12 @@ function calcolaContributiInpsDatore(
   imponibileEntroMassimale: number,
   aliquota: number,
   tipoContratto: TipoContratto,
+  aliquotaIvs: number,
 ): number {
   if (tipoContratto === 'apprendistato') {
     return imponibileEntroMassimale * aliquota;
   }
-  const quotaIvs = Math.min(aliquota, ALIQUOTE_INPS_DATORE.ivs);
+  const quotaIvs = Math.min(aliquota, aliquotaIvs);
   return imponibileEntroMassimale * quotaIvs + imponibileLordo * (aliquota - quotaIvs);
 }
 
@@ -192,11 +136,15 @@ function mesiNellAnno(mesi: number | undefined): number {
  * è annuo: la quota si applica ai contributi dei mesi di esonero, nel limite del tetto mensile
  * moltiplicato per gli stessi mesi.
  */
-function calcolaEsonero(contributiInps: number, opzioni: OpzioniDatore | undefined): number {
+function calcolaEsonero(
+  contributiInps: number,
+  opzioni: OpzioniDatore | undefined,
+  esoneri: readonly EsoneroPredefinito[],
+): number {
   const esonero = opzioni?.esonero;
   if (!esonero) return 0;
 
-  const predefinito = ESONERI_CONTRIBUTIVI.find((e) => e.id === esonero.tipo);
+  const predefinito = esoneri.find((e) => e.id === esonero.tipo);
   const percentuale = predefinito
     ? predefinito.percentuale
     : Math.min(100, Math.max(0, esonero.percentuale ?? 0)) / 100;
@@ -210,14 +158,18 @@ function calcolaEsonero(contributiInps: number, opzioni: OpzioniDatore | undefin
 function aliquotaAddizionaleNaspi(
   tipoContratto: TipoContratto,
   opzioni: OpzioniDatore | undefined,
+  { aliquota, aumentoPerRinnovo }: ParametriDatore['addizionaleNaspi'],
 ): number {
   if (tipoContratto !== 'determinato') return 0;
   if (MOTIVI_ESENTI_NASPI.includes(opzioni?.motivoTempoDeterminato ?? 'ordinario')) return 0;
   const rinnovi = Math.max(0, Math.round(opzioni?.rinnoviTempoDeterminato ?? 0));
-  return ADDIZIONALE_NASPI.aliquota + rinnovi * ADDIZIONALE_NASPI.aumentoPerRinnovo;
+  return aliquota + rinnovi * aumentoPerRinnovo;
 }
 
-export function calcolaCostiDatore(input: InputCostiDatore): CalcoloCostiDatore {
+export function calcolaCostiDatore(
+  input: InputCostiDatore,
+  parametri: ParametriDatore,
+): CalcoloCostiDatore {
   const {
     ral,
     indennitaUtileTfr = 0,
@@ -239,21 +191,31 @@ export function calcolaCostiDatore(input: InputCostiDatore): CalcoloCostiDatore 
     aziendaConCigs,
     isDirigente,
     opzioni,
+    parametri.aliquoteInps,
   );
   const contributiInpsLordi = calcolaContributiInpsDatore(
     imponibilePrevidenziale,
     imponibileEntroMassimale,
     aliquotaInps,
     tipoContratto,
+    parametri.aliquoteInps.ivs,
   );
   // Sulla quota decontribuita del premio di risultato l'aliquota scende di 20 punti
   // (art. 55 D.L. 50/2017); l'esonero si applica ai contributi residui
   const decontribuzionePremio =
-    quotaPremioDecontribuita * Math.min(RIDUZIONE_ALIQUOTA_PREMIO_RISULTATO, aliquotaInps);
-  const esonero = calcolaEsonero(contributiInpsLordi - decontribuzionePremio, opzioni);
+    quotaPremioDecontribuita * Math.min(parametri.riduzioneAliquotaPremioRisultato, aliquotaInps);
+  const esonero = calcolaEsonero(
+    contributiInpsLordi - decontribuzionePremio,
+    opzioni,
+    parametri.esoneri,
+  );
 
   // Addizionale NASpI: contribuzione minore, dovuta sull'intero imponibile
-  const aliquotaNaspi = aliquotaAddizionaleNaspi(tipoContratto, opzioni);
+  const aliquotaNaspi = aliquotaAddizionaleNaspi(
+    tipoContratto,
+    opzioni,
+    parametri.addizionaleNaspi,
+  );
   const addizionaleNaspi = imponibilePrevidenziale * aliquotaNaspi;
 
   // INAIL: stessa base imponibile INPS, senza massimale. Per gli apprendisti il premio è
@@ -261,18 +223,19 @@ export function calcolaCostiDatore(input: InputCostiDatore): CalcoloCostiDatore 
   const tassoInail = apprendista ? 0 : Math.max(0, opzioni?.tassoInail ?? 0) / 1000;
   const premioInail = imponibilePrevidenziale * tassoInail;
 
-  const contributoSolidarieta = baseContributoSolidarieta * CONTRIBUTO_SOLIDARIETA;
+  const contributoSolidarieta = baseContributoSolidarieta * parametri.contributoSolidarieta;
 
   // TFR al netto dello 0,50% IVS già versato con i contributi datore. Se l'esonero copre i
   // contributi, lo 0,50% non è versato e non si recupera (Messaggio INPS 1817/2019): la riduzione
   // segue la quota di contributi non esonerata
-  const tfrLordo = (ral + indennitaUtileTfr + retribuzioneVariabileUtileTfr) / TFR.divisore;
+  const tfrLordo =
+    (ral + indennitaUtileTfr + retribuzioneVariabileUtileTfr) / parametri.tfr.divisore;
   const quotaNonEsonerata = contributiInpsLordi > 0 ? 1 - esonero / contributiInpsLordi : 1;
   const riduzioneTfr = apprendista
     ? 0
     : Math.min(
         tfrLordo,
-        imponibileEntroMassimale * TFR.contributoAggiuntivoIvs * quotaNonEsonerata,
+        imponibileEntroMassimale * parametri.tfr.contributoAggiuntivoIvs * quotaNonEsonerata,
       );
 
   const voce = (
@@ -302,7 +265,7 @@ export function calcolaCostiDatore(input: InputCostiDatore): CalcoloCostiDatore 
         'Contributo di solidarietà',
         contributoSolidarieta,
         'contributiDatore',
-        CONTRIBUTO_SOLIDARIETA,
+        parametri.contributoSolidarieta,
       ),
       voce('Premio INAIL', premioInail, 'inail', tassoInail),
       voce('TFR', tfrLordo - riduzioneTfr, 'tfr'),

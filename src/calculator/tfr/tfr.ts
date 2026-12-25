@@ -1,52 +1,41 @@
 import type { DestinazioneTfr, DettaglioTfr, OpzioniTfr } from '../types';
 
-/**
- * Rivalutazione annua del TFR accantonato (art. 2120, c. 4, c.c.): 1,5% fisso più il 75%
- * dell'aumento dell'indice FOI ISTAT, dicembre su dicembre. Se l'indice scende la quota
- * variabile è zero. Si applica al fondo accantonato al 31 dicembre dell'anno precedente.
- */
-export const RIVALUTAZIONE_TFR = {
-  fissa: 0.015,
-  quotaInflazione: 0.75,
-} as const;
-
-/**
- * Imposta sostitutiva sulla rivalutazione (art. 11, c. 3, D.Lgs. 47/2000), al 17% dal 2015
- * (art. 1, c. 623, L. 190/2014). È a carico del lavoratore e trattenuta dal fondo TFR.
- */
-export const IMPOSTA_SOSTITUTIVA_RIVALUTAZIONE = 0.17;
-
-/**
- * Tassazione della prestazione del fondo pensione (art. 11, c. 6, D.Lgs. 252/2005): ritenuta
- * a titolo d'imposta del 15%, ridotta di 0,30 punti per ogni anno di partecipazione oltre il
- * quindicesimo, fino al 9% (riduzione massima di 6 punti)
- */
-export const ALIQUOTA_FONDO_PENSIONE = {
-  base: 0.15,
-  anniPieni: 15,
-  riduzioneAnnua: 0.003,
-  minima: 0.09,
-} as const;
-
 /** Inflazione FOI annua attesa se non indicata, in percentuale (obiettivo BCE) */
 export const INFLAZIONE_ATTESA_DEFAULT = 2;
 
-/**
- * Detrazione sul TFR (art. 2, c. 514, L. 244/2007 e D.M. 20 marzo 2008), per i rapporti cessati
- * dal 1° aprile 2008: spetta una sola volta per cessazione, decresce con il reddito di riferimento
- * e si azzera a 30.000 euro
- */
-export const DETRAZIONE_TFR = {
-  /** Detrazione piena fino a 7.500 euro di reddito di riferimento */
-  piena: 70,
-  sogliaPiena: 7_500,
-  /** Tra 7.500 e 28.000 euro: 50 euro più 20 euro × (28.000 − reddito) / 20.500 */
-  intermedia: 50,
-  variabile: 20,
-  sogliaIntermedia: 28_000,
-  /** Tra 28.000 e 30.000 euro: 50 euro × (30.000 − reddito) / 2.000 */
-  sogliaFinale: 30_000,
-} as const;
+export interface ParametriTfr {
+  /**
+   * Rivalutazione annua del TFR accantonato: quota fissa più una quota dell'aumento dell'indice FOI
+   * ISTAT, dicembre su dicembre. Se l'indice scende la quota variabile è zero. Si applica al fondo
+   * accantonato al 31 dicembre dell'anno precedente.
+   */
+  rivalutazione: { fissa: number; quotaInflazione: number };
+  /** Imposta sulla rivalutazione, a carico del lavoratore e trattenuta dal fondo TFR */
+  impostaSostitutivaRivalutazione: number;
+  /**
+   * Ritenuta sulla prestazione del fondo pensione: aliquota base ridotta per ogni anno di
+   * partecipazione oltre `anniPieni`, fino alla minima
+   */
+  aliquotaFondoPensione: {
+    base: number;
+    anniPieni: number;
+    riduzioneAnnua: number;
+    minima: number;
+  };
+  /**
+   * Detrazione sul TFR: piena fino a `sogliaPiena`, poi `intermedia` più una quota decrescente di
+   * `variabile` fino a `sogliaIntermedia`, infine una quota decrescente di `intermedia` fino a
+   * zero a `sogliaFinale`
+   */
+  detrazione: {
+    piena: number;
+    sogliaPiena: number;
+    intermedia: number;
+    variabile: number;
+    sogliaIntermedia: number;
+    sogliaFinale: number;
+  };
+}
 
 export interface InputTfr {
   /** Quota annua accantonata: RAL / 13,5 meno lo 0,50% IVS recuperato dal datore */
@@ -57,8 +46,7 @@ export interface InputTfr {
 }
 
 /** Detrazione del D.M. 20 marzo 2008 in base al reddito di riferimento */
-export function detrazioneTfr(redditoRiferimento: number): number {
-  const d = DETRAZIONE_TFR;
+function detrazioneTfr(redditoRiferimento: number, d: ParametriTfr['detrazione']): number {
   if (redditoRiferimento <= d.sogliaPiena) return d.piena;
   if (redditoRiferimento <= d.sogliaIntermedia) {
     return (
@@ -76,18 +64,20 @@ export function detrazioneTfr(redditoRiferimento: number): number {
 }
 
 /** Aliquota sulla prestazione del fondo pensione per gli anni di partecipazione */
-export function aliquotaFondoPensione(anniPartecipazione: number): number {
-  const a = ALIQUOTA_FONDO_PENSIONE;
+function aliquotaFondoPensione(
+  anniPartecipazione: number,
+  a: ParametriTfr['aliquotaFondoPensione'],
+): number {
   const anniOltre = Math.max(0, anniPartecipazione - a.anniPieni);
   return Math.max(a.minima, a.base - anniOltre * a.riduzioneAnnua);
 }
 
 /** Tasso di rivalutazione annuo del TFR per un'inflazione FOI attesa (in percentuale) */
-export function tassoRivalutazioneTfr(inflazioneAttesa: number): number {
-  return (
-    RIVALUTAZIONE_TFR.fissa +
-    RIVALUTAZIONE_TFR.quotaInflazione * Math.max(0, inflazioneAttesa / 100)
-  );
+function tassoRivalutazioneTfr(
+  inflazioneAttesa: number,
+  { fissa, quotaInflazione }: ParametriTfr['rivalutazione'],
+): number {
+  return fissa + quotaInflazione * Math.max(0, inflazioneAttesa / 100);
 }
 
 /**
@@ -106,7 +96,10 @@ export function tassoRivalutazioneTfr(inflazioneAttesa: number): number {
  * non sono stimati); la prestazione è tassata al 15%, ridotto fino al 9% con l'anzianità di
  * iscrizione, che si assume pari agli anni di servizio.
  */
-export function calcolaTfr({ quotaAnnua, opzioni, irpefLorda }: InputTfr): DettaglioTfr {
+export function calcolaTfr(
+  { quotaAnnua, opzioni, irpefLorda }: InputTfr,
+  parametri: ParametriTfr,
+): DettaglioTfr {
   const anniServizio = Math.max(1, Math.round(opzioni?.anniServizio ?? 1));
   const destinazione: DestinazioneTfr = opzioni?.destinazione ?? 'azienda';
   const inflazioneAttesa = opzioni?.inflazioneAttesa ?? INFLAZIONE_ATTESA_DEFAULT;
@@ -116,11 +109,11 @@ export function calcolaTfr({ quotaAnnua, opzioni, irpefLorda }: InputTfr): Detta
   let rivalutazione = 0;
   let impostaSostitutiva = 0;
   if (destinazione === 'azienda') {
-    tassoRivalutazione = tassoRivalutazioneTfr(inflazioneAttesa);
+    tassoRivalutazione = tassoRivalutazioneTfr(inflazioneAttesa, parametri.rivalutazione);
     let fondo = 0;
     for (let anno = 1; anno <= anniServizio; anno++) {
       const rivalutazioneAnno = fondo * tassoRivalutazione;
-      const impostaAnno = rivalutazioneAnno * IMPOSTA_SOSTITUTIVA_RIVALUTAZIONE;
+      const impostaAnno = rivalutazioneAnno * parametri.impostaSostitutivaRivalutazione;
       rivalutazione += rivalutazioneAnno;
       impostaSostitutiva += impostaAnno;
       fondo += rivalutazioneAnno - impostaAnno + quotaAnnua;
@@ -135,11 +128,11 @@ export function calcolaTfr({ quotaAnnua, opzioni, irpefLorda }: InputTfr): Detta
   if (destinazione === 'azienda') {
     aliquota = redditoRiferimento > 0 ? irpefLorda(redditoRiferimento) / redditoRiferimento : 0;
   } else {
-    aliquota = aliquotaFondoPensione(anniServizio);
+    aliquota = aliquotaFondoPensione(anniServizio, parametri.aliquotaFondoPensione);
   }
   const impostaLorda = quoteAccantonate * aliquota;
   if (destinazione === 'azienda') {
-    detrazione = Math.min(impostaLorda, detrazioneTfr(redditoRiferimento));
+    detrazione = Math.min(impostaLorda, detrazioneTfr(redditoRiferimento, parametri.detrazione));
   }
   const imposta = impostaLorda - detrazione;
   const nettoTotale = montanteLordo - imposta;

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { FormField } from '@angular/forms/signals';
 import { NgSelectComponent } from '@ng-select/ng-select';
 import {
+  regoleComponentiSostitutive,
   createDefaultAscendente,
   createDefaultFiglio,
   createDefaultFondoPersonalizzato,
@@ -40,31 +41,23 @@ import {
   elencoRegioni,
   haAgevolazioneContribuenteDisabile,
   haAgevolazioneFigliDisabili,
-} from '../../../calculator/addizionali/2026';
+} from '../../../calculator/addizionali/addizionali';
 import {
-  FONDI_CONTRATTUALI,
   FondoContrattuale,
   FondoPensionePresetId,
   GRUPPI_FONDI,
   GruppoFondiId,
-  LIMITE_ASSISTENZA_SANITARIA,
-  PLAFOND_PREVIDENZA_COMPLEMENTARE,
-  PRESET_FONDI_PENSIONE,
-} from '../../../calculator/fondi/2026';
-import { ESONERI_CONTRIBUTIVI } from '../../../calculator/datore/2026';
-import {
-  regoleComponentiSostitutive,
-  VOCE_TURISMO,
-} from '../../../calculator/componenti-sostitutive';
+} from '../../../calculator/fondi/fondi';
+import { PARAMETRI_2026 as PARAMETRI } from '../../../calculator/parametri/2026';
+import { VOCE_TURISMO } from '../../../calculator/componenti-sostitutive';
 import { VOCE_BONUS_MAMME } from '../../../calculator/lavoratrice-madre';
 import { REGIMI_IMPATRIATI } from '../../../calculator/regime-impatriati';
 import {
   autoInRegimeCO2,
   conIndennitaTrasferta,
   limiteIndennitaTrasferta,
-  QUOTA_IMPONIBILE_TRASFERTISTA,
   regimeTrasfertista,
-} from '../../../calculator/impl/2026';
+} from '../../../calculator/impl/stipendio';
 import { HUE } from '../../services/chart-palette';
 import { formatCurrency, formatNumber, formatPercent } from '../../utils/intl';
 
@@ -100,12 +93,12 @@ export const TRATTAMENTI_FONDO: readonly {
   {
     value: 'assistenzaSanitaria',
     label: 'Assistenza sanitaria (esente entro 3.615,20 €)',
-    effetto: `Esente da IRPEF entro ${formatCurrency(LIMITE_ASSISTENZA_SANITARIA)} l'anno, limite condiviso tra contributo azienda, contributo lavoratore e assistenza sanitaria welfare. L'eccedenza è imponibile.`,
+    effetto: `Esente da IRPEF entro ${formatCurrency(PARAMETRI.fondi.limiteAssistenzaSanitaria)} l'anno, limite condiviso tra contributo azienda, contributo lavoratore e assistenza sanitaria welfare. L'eccedenza è imponibile.`,
   },
   {
     value: 'previdenzaComplementare',
     label: 'Previdenza complementare (plafond 5.300 €)',
-    effetto: `Contributi di lavoratore e azienda dedotti entro il plafond di ${formatCurrency(PLAFOND_PREVIDENZA_COMPLEMENTARE, 0)} l'anno, condiviso con il fondo pensione. L'eccedenza è imponibile.`,
+    effetto: `Contributi di lavoratore e azienda dedotti entro il plafond di ${formatCurrency(PARAMETRI.fondi.plafondPrevidenza, 0)} l'anno, condiviso con il fondo pensione. L'eccedenza è imponibile.`,
   },
   {
     value: 'deducibileSenzaLimite',
@@ -126,15 +119,17 @@ function effettoTrattamento(trattamento: TrattamentoFiscaleFondo): string {
 }
 
 function vociFondi(gruppo: GruppoFondiId) {
-  return FONDI_CONTRATTUALI.filter((fondo) => fondo.gruppo === gruppo).map((fondo) => ({
-    id: fondo.id,
-    nome: fondo.nome,
-    tooltip: tooltipFondo(fondo),
-    nota:
-      fondo.contributoLavoratore > 0
-        ? `${formatCurrency(fondo.contributoLavoratore)} / anno`
-        : `azienda ${formatCurrency(fondo.contributoDatore)} / anno`,
-  }));
+  return PARAMETRI.fondi.contrattuali
+    .filter((fondo) => fondo.gruppo === gruppo)
+    .map((fondo) => ({
+      id: fondo.id,
+      nome: fondo.nome,
+      tooltip: tooltipFondo(fondo),
+      nota:
+        fondo.contributoLavoratore > 0
+          ? `${formatCurrency(fondo.contributoLavoratore)} / anno`
+          : `azienda ${formatCurrency(fondo.contributoDatore)} / anno`,
+    }));
 }
 
 function tooltipFondo(fondo: FondoContrattuale): string {
@@ -171,7 +166,9 @@ export class FormContainer {
   /** Latest result, for the summaries next to each section */
   readonly result = input<OutputCalcoloStipendio | null>(null);
 
-  readonly regioniDisponibili: { value: string; label: string }[] = elencoRegioni().map((r) => ({
+  readonly regioniDisponibili: { value: string; label: string }[] = elencoRegioni(
+    PARAMETRI.addizionali,
+  ).map((r) => ({
     value: r.codice,
     label: r.nome,
   }));
@@ -180,7 +177,10 @@ export class FormContainer {
 
   readonly comuniFiltrati = computed(() => [
     ALTRO_OPTION,
-    ...elencoComuni(this.selectedRegione()).map((c) => ({ value: c.codice, label: c.nome })),
+    ...elencoComuni(PARAMETRI.addizionali, this.selectedRegione()).map((c) => ({
+      value: c.codice,
+      label: c.nome,
+    })),
   ]);
 
   readonly totaleRedditiSostitutivi = computed(() => {
@@ -214,10 +214,10 @@ export class FormContainer {
   } satisfies Record<TipoOnereDetraibile, string>);
 
   readonly mostraAgevolazioneDisabilitaVeneto = computed(() =>
-    haAgevolazioneContribuenteDisabile(this.selectedRegione()),
+    haAgevolazioneContribuenteDisabile(PARAMETRI.addizionali, this.selectedRegione()),
   );
   readonly mostraAgevolazioneFigliDisabili = computed(() =>
-    haAgevolazioneFigliDisabili(this.selectedRegione()),
+    haAgevolazioneFigliDisabili(PARAMETRI.addizionali, this.selectedRegione()),
   );
   readonly haCaricoRipartito = haCaricoRipartito;
   readonly haFamiliariEsteri = computed(() => haFamiliariEsteri(this.formModel()()));
@@ -242,21 +242,21 @@ export class FormContainer {
     label: string;
   }[] = [
     { value: 'personalizzato', label: 'Personalizzato' },
-    ...PRESET_FONDI_PENSIONE.map((preset) => ({
+    ...PARAMETRI.fondi.presetPensione.map((preset) => ({
       value: preset.id,
       label: `${preset.nome} (${preset.ccnl})`,
     })),
   ];
   readonly infoPresetFondiPensione = [
     'Un preset imposta le percentuali del CCNL e, come base, la RAL inserita: correggila se il contratto usa una base diversa.',
-    ...PRESET_FONDI_PENSIONE.map(
+    ...PARAMETRI.fondi.presetPensione.map(
       (preset) => `${preset.nome}: ${preset.descrizione} Base: ${preset.base}.`,
     ),
   ].join(' ');
 
   /** Hint under the reference RAL fields, from the chosen preset */
   readonly basePreset = computed(() => {
-    const preset = PRESET_FONDI_PENSIONE.find(
+    const preset = PARAMETRI.fondi.presetPensione.find(
       (p) => p.id === this.formModel()().fondoPensioneIntegrativo.fondo,
     );
     return preset ? `${preset.nome}: ${preset.base}` : undefined;
@@ -283,7 +283,7 @@ export class FormContainer {
   readonly infoRinunciaSostitutiva =
     "Con la rinuncia scritta al datore l'importo torna a IRPEF e addizionali ordinarie. Contributi e altre componenti non cambiano.";
   readonly regoleComponenti = computed(() =>
-    regoleComponentiSostitutive(Number(this.formModel()().annoFiscale)),
+    regoleComponentiSostitutive(this.formModel()().annoFiscale),
   );
   readonly formatCurrency = formatCurrency;
   readonly formatPercent = formatPercent;
@@ -457,8 +457,8 @@ export class FormContainer {
     if (!fp) return null;
     return {
       usato: formatCurrency(fp.deduzioneEffettiva, 0),
-      plafond: formatCurrency(PLAFOND_PREVIDENZA_COMPLEMENTARE, 0),
-      quota: Math.min(1, fp.deduzioneEffettiva / PLAFOND_PREVIDENZA_COMPLEMENTARE),
+      plafond: formatCurrency(PARAMETRI.fondi.plafondPrevidenza, 0),
+      quota: Math.min(1, fp.deduzioneEffettiva / PARAMETRI.fondi.plafondPrevidenza),
     };
   });
 
@@ -478,7 +478,7 @@ export class FormContainer {
 
   readonly esoneri: { value: TipoEsoneroContributivo | 'nessuno'; label: string }[] = [
     { value: 'nessuno', label: 'Nessuno' },
-    ...ESONERI_CONTRIBUTIVI.map((esonero) => ({
+    ...PARAMETRI.datore.esoneri.map((esonero) => ({
       value: esonero.id,
       label: `${esonero.nome} (fino a ${formatCurrency(esonero.tettoMensile, 0)} / mese)`,
     })),
@@ -488,7 +488,7 @@ export class FormContainer {
   /** Tooltip of the exemption select, listing what each preset covers */
   readonly infoEsoneri = [
     'Esonero dai contributi INPS a carico del datore per alcune assunzioni, per un massimo di 24 mesi. Non riduce il premio INAIL, il contributo addizionale NASpI e il contributo di solidarietà.',
-    ...ESONERI_CONTRIBUTIVI.map((esonero) => `${esonero.nome}: ${esonero.descrizione}`),
+    ...PARAMETRI.datore.esoneri.map((esonero) => `${esonero.nome}: ${esonero.descrizione}`),
     'Verifica i requisiti e le finestre di assunzione con le circolari INPS: per esoneri diversi, proroghe o quote ridotte usa Personalizzato.',
   ].join(' ');
 
@@ -539,7 +539,11 @@ export class FormContainer {
   readonly righeTrasferta = computed(() => {
     const rimborsi = this.formModel()().rimborsiTrasferta;
     return rimborsi.trasferte.map((trasferta) => {
-      const limite = limiteIndennitaTrasferta(trasferta, rimborsi.modalitaRimborso);
+      const limite = limiteIndennitaTrasferta(
+        trasferta,
+        rimborsi.modalitaRimborso,
+        PARAMETRI.trasferta,
+      );
       const eccedente = trasferta.indennitaGiornaliera - limite;
       return {
         limite: formatNumber(limite, 2),
@@ -563,7 +567,7 @@ export class FormContainer {
   );
 
   /** Taxable share of the trasfertista allowance, for the tooltips */
-  readonly quotaTrasfertista = formatPercent(QUOTA_IMPONIBILE_TRASFERTISTA, 0);
+  readonly quotaTrasfertista = formatPercent(PARAMETRI.trasferta.quotaImponibileTrasfertista, 0);
 
   /** Reimbursements that the selected method taxes in full or doesn't expect */
   readonly avvisoRimborsi = computed(() => {
@@ -698,7 +702,7 @@ export class FormContainer {
 
   /** Fills the pension fund percentages from the CCNL preset, with the RAL as reference base */
   onPresetFondoPensioneChange(value: string): void {
-    const preset = PRESET_FONDI_PENSIONE.find((p) => p.id === value);
+    const preset = PARAMETRI.fondi.presetPensione.find((p) => p.id === value);
     this.formModel().update((model) => {
       const base = Math.min(model.ral || 0, preset?.massimaleBase ?? Infinity);
       return {
