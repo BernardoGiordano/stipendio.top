@@ -9,7 +9,12 @@ export function agevolazioneLavoratriceMadre(
     tipoContratto,
     lavoratriceMadre,
   }: Pick<InputCalcoloStipendio, 'tipoContratto' | 'lavoratriceMadre'>,
-  { esoneroTreFigli, bonusMensile }: ParametriLavoratriceMadre,
+  {
+    esoneroTreFigli,
+    bonusMensile,
+    sogliaRedditoBonus,
+    sogliaRedditoTreFigli,
+  }: ParametriLavoratriceMadre,
 ) {
   if (!lavoratriceMadre || tipoContratto === 'borsaDiStudio') return null;
 
@@ -36,7 +41,11 @@ export function agevolazioneLavoratriceMadre(
   }
 
   if (bonusMensile !== undefined) {
-    return { tipo: 'bonus', importo: bonusMensile * mesiSpettanti } as const;
+    return {
+      tipo: 'bonus',
+      importo: bonusMensile * mesiSpettanti,
+      sogliaReddito: almenoTreFigli && !sogliaRedditoTreFigli ? Infinity : sogliaRedditoBonus,
+    } as const;
   }
 
   return null;

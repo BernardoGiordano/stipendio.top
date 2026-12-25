@@ -227,6 +227,29 @@
           </app-ledger-card>
         }
 
+        <!-- Primo impiego stabile -->
+        @if (r.primoImpiego; as primo) {
+          <app-ledger-card heading="Primo impiego stabile" [total]="primo.importoEsente">
+            <dl>
+              <div
+                appLedgerRow
+                label="Esenzione applicata"
+                [value]="formatPercent(primo.percentualeEsenzione, 0)"
+              ></div>
+              <div
+                appLedgerRow
+                label="Reddito agevolabile"
+                [amount]="primo.redditoAgevolabile"
+              ></div>
+              <div appLedgerRow label="Importo esente IRPEF" [amount]="primo.importoEsente"></div>
+            </dl>
+            <p [class]="note">
+              Riduce l'imponibile IRPEF e quello delle addizionali, ma conta nei limiti di reddito
+              delle detrazioni
+            </p>
+          </app-ledger-card>
+        }
+
         <!-- IRPEF -->
         <app-ledger-card heading="IRPEF" [total]="r.irpefFinale" flow="out">
           <dl>

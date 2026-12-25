@@ -861,7 +861,10 @@ describe('App fiscal years', () => {
     const { fixture, app } = render();
 
     const field = yearField(fixture.nativeElement, form.selector);
-    expect(field.options).toEqual([{ value: '2026', label: '2026', disabled: false }]);
+    expect(field.options).toEqual([
+      { value: '2026', label: '2026', disabled: false },
+      { value: '2027', label: '2027 (provvisorio)', disabled: false },
+    ]);
     expect(field.select.value).toBe('2026');
     expect(field.error).toBeUndefined();
     expect(app.calculationResult()?.annoFiscale).toBe(2026);
@@ -895,13 +898,16 @@ describe('App fiscal years', () => {
       expect(field.options).toEqual([
         { value: '2028', label: '2028 (non supportato)', disabled: true },
         { value: '2026', label: '2026', disabled: false },
+        { value: '2027', label: '2027 (provvisorio)', disabled: false },
       ]);
       expect(field.select.value).toBe('2028');
       expect(field.select.getAttribute('aria-invalid')).toBe('true');
-      expect(field.error).toBe('Il calcolo per il 2028 non è disponibile. Anni supportati: 2026.');
+      expect(field.error).toBe(
+        'Il calcolo per il 2028 non è disponibile. Anni supportati: 2026, 2027.',
+      );
       expect(app.calculationResult()).toBeNull();
       expect(results()).toContain("Il calcolo per l'anno fiscale 2028 non è disponibile.");
-      expect(results()).toContain('Anni supportati: 2026.');
+      expect(results()).toContain('Anni supportati: 2026, 2027.');
 
       field.select.value = '2026';
       field.select.dispatchEvent(new Event('input'));
@@ -910,6 +916,7 @@ describe('App fiscal years', () => {
       expect(app.formModel().annoFiscale).toBe('2026');
       expect(yearField(page, selector).options).toEqual([
         { value: '2026', label: '2026', disabled: false },
+        { value: '2027', label: '2027 (provvisorio)', disabled: false },
       ]);
       expect(yearField(page, selector).error).toBeUndefined();
       expect(app.calculationResult()?.annoFiscale).toBe(2026);

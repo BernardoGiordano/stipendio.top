@@ -278,10 +278,12 @@ export interface StipendioFormModel extends Record<FondoContrattualeId, boolean>
   altreDetrazioni: number;
   rateDetrazioniFinoAl2021: number;
   haFigliACarico: boolean;
+  under31: boolean;
   genitoreSolo: boolean;
   cittadinanzaUeSee: boolean;
   regimeImpatriati: RegimeImpatriati;
   regimeImpatriatiMinorenni: boolean;
+  primoImpiegoStabile: boolean;
   altraCoperturaPensionistica: boolean;
 
   // Optional nested objects
@@ -517,6 +519,7 @@ export function createDefaultFormModel(): StipendioFormModel {
     rateDetrazioniFinoAl2021: 0,
     oneriDetraibili: [],
     haFigliACarico: false,
+    under31: false,
     genitoreSolo: false,
     cittadinanzaUeSee: true,
     ...(Object.fromEntries(
@@ -527,6 +530,7 @@ export function createDefaultFormModel(): StipendioFormModel {
     ) as Record<FondoContrattualeId, boolean>),
     regimeImpatriati: 'nessuno',
     regimeImpatriatiMinorenni: false,
+    primoImpiegoStabile: false,
     altraCoperturaPensionistica: false,
     borsaDiStudio: createDefaultBorsaDiStudio(),
     premioRisultato: createDefaultPremioRisultato(),
@@ -767,13 +771,14 @@ export function annoFiscaleSupportato(annoFiscale: string): boolean {
 }
 
 /**
- * The years both forms offer, from the calculator registry. An unsupported year from a
- * shared link or saved form stays visible as a disabled option, so the select shows it.
+ * The years both forms offer, from the calculator registry, with the provisional ones marked.
+ * An unsupported year from a shared link or saved form stays visible as a disabled option, so
+ * the select shows it.
  */
 export function opzioniAnnoFiscale(annoFiscale: string): OpzioneAnnoFiscale[] {
   const supportati = ANNI_FISCALI_SUPPORTATI.map((anno) => ({
     value: String(anno),
-    label: String(anno),
+    label: parametriFiscali(anno)?.provvisorio ? `${anno} (provvisorio)` : String(anno),
     disabled: false,
   }));
   return annoFiscaleSupportato(annoFiscale)
@@ -838,6 +843,15 @@ export function regoleComponentiSostitutive(annoFiscale: string): ParametriCompo
 export function mostraAgevolazioniMadri(annoFiscale: string): boolean {
   const madri = parametriFiscali(Number(annoFiscale))?.lavoratriceMadre;
   return madri !== undefined && (madri.esoneroTreFigli || madri.bonusMensile !== undefined);
+}
+
+/** L'anno prevede l'esenzione, il contratto è stabile e nessun regime per il rientro la esclude */
+export function mostraPrimoImpiego(model: StipendioFormModel): boolean {
+  return (
+    parametriFiscali(Number(model.annoFiscale))?.primoImpiego !== undefined &&
+    (model.tipoContratto === 'indeterminato' || model.tipoContratto === 'apprendistato') &&
+    model.regimeImpatriati === 'nessuno'
+  );
 }
 
 const ascendenteSchema = schema<AscendenteACaricoFormModel>((path) => {
@@ -1455,6 +1469,7 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
       },
     }),
     ...(model.haFigliACarico && { haFigliACarico: true }),
+    ...(parametri.fringeBenefit.sogliaUnder31 !== undefined && model.under31 && { under31: true }),
     ...(agevolazioniMadriAttive &&
       mostraAgevolazioniMadri(model.annoFiscale) && {
         lavoratriceMadre: {
@@ -1470,6 +1485,7 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
     ...(model.regimeImpatriati !== 'nessuno' && { regimeImpatriati: model.regimeImpatriati }),
     ...(model.regimeImpatriati === 'nuovo' &&
       model.regimeImpatriatiMinorenni && { regimeImpatriatiMinorenni: true }),
+    ...(mostraPrimoImpiego(model) && model.primoImpiegoStabile && { primoImpiegoStabile: true }),
 
     // Nested objects
     ...(() => {

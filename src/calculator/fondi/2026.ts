@@ -1,7 +1,7 @@
 import type { FondoContrattuale, ParametriFondi, PresetFondoPensione } from './fondi';
 
 /** Retribuzione convenzionale Fondo Mario Negri 2026 */
-const CONVENZIONALE_NEGRI = 59_224.54;
+export const CONVENZIONALE_NEGRI = 59_224.54;
 /** Retribuzione convenzionale FASDAC 2026 */
 const CONVENZIONALE_FASDAC = 45_940;
 /** Premio annuo Long Term Care compreso nel contributo azienda FASDAC */

@@ -127,6 +127,7 @@ export const PARAMETRI_2026: ParametriFiscali = {
     tettoEsoneroMensile: 250,
     bonusMensile: 60,
     sogliaRedditoBonus: 40_000,
+    sogliaRedditoTreFigli: true,
   },
 
   // Soglie valide per il triennio 2025-2027 (L. 207/2024, art. 1, c. 390-391)

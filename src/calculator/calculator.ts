@@ -15,13 +15,20 @@ export function isAnnoFiscaleSupportato(anno: unknown): anno is AnnoFiscale {
   return typeof anno === 'number' && calculators.has(anno);
 }
 
+/** Anni con valori definitivi, in ordine crescente */
+const ANNI_DEFINITIVI: readonly AnnoFiscale[] = PARAMETRI_PER_ANNO.filter(
+  ({ provvisorio }) => provvisorio === undefined,
+)
+  .map(({ anno }) => anno)
+  .sort((a, b) => a - b);
+
 /**
- * L'anno proposto all'apertura: quello in corso se implementato, altrimenti il più recente
- * che lo precede o, se l'anno in corso viene prima di tutti, il primo disponibile.
+ * L'anno proposto all'apertura: quello in corso se ha valori definitivi, altrimenti il più
+ * recente che lo precede o, se l'anno in corso viene prima di tutti, il primo disponibile.
  */
 export function annoFiscalePredefinito(annoCorrente: number): AnnoFiscale {
-  const precedenti = ANNI_FISCALI_SUPPORTATI.filter((anno) => anno <= annoCorrente);
-  return precedenti.at(-1) ?? ANNI_FISCALI_SUPPORTATI[0];
+  const precedenti = ANNI_DEFINITIVI.filter((anno) => anno <= annoCorrente);
+  return precedenti.at(-1) ?? ANNI_DEFINITIVI[0];
 }
 
 /** Richiesta per un anno senza calcolatore: i parametri di un altro anno darebbero un netto errato */

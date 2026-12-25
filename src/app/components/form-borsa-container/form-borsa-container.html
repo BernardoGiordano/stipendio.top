@@ -19,6 +19,7 @@
         label="Anno fiscale"
         required
         info="Anno di riferimento per il calcolo."
+        [hint]="p.provvisorio"
         class="flex-[1_1_120px]"
       >
         <select appControl [formField]="form.annoFiscale" (change)="onAnnoFiscaleChange()">

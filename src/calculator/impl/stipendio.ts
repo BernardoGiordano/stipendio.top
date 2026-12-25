@@ -17,6 +17,7 @@ import {
   DettaglioFringeBenefit,
   DettaglioIrpef,
   DettaglioPremioRisultato,
+  DettaglioPrimoImpiego,
   DettaglioRegimeImpatriati,
   DettaglioRimborsiTrasferta,
   DettaglioTrasfertista,
@@ -63,10 +64,12 @@ import type {
   ParametriFiscali,
   ParametriGestioneSeparataBorse,
   ParametriPremioRisultato,
+  ParametriPrimoImpiego,
   ParametriTrasferta,
   ParametriTrattamentoIntegrativo,
   Scaglione,
 } from '../parametri/types';
+import { calcolaPrimoImpiego, regolaPrimoImpiego } from '../primo-impiego';
 import { percepitaAParte, ripartisci, somma, totali } from '../ripartizione';
 import {
   agevolazioneLavoratriceMadre,
@@ -149,11 +152,14 @@ function calcolaFringeBenefitAuto(
 function calcolaFringeBenefit(
   fringeBenefit: FringeBenefit | undefined,
   haFigliACarico: boolean,
+  under31: boolean,
   parametri: ParametriFiscali,
 ): DettaglioFringeBenefit {
-  const sogliaEsenzione = haFigliACarico
-    ? parametri.fringeBenefit.sogliaConFigli
-    : parametri.fringeBenefit.sogliaSenzaFigli;
+  const { sogliaSenzaFigli, sogliaConFigli, sogliaUnder31 } = parametri.fringeBenefit;
+  const sogliaEsenzione = Math.max(
+    haFigliACarico ? sogliaConFigli : sogliaSenzaFigli,
+    under31 ? (sogliaUnder31 ?? 0) : 0,
+  );
 
   if (!fringeBenefit) {
     return {
@@ -1224,6 +1230,7 @@ function calcolaBorsaDiStudioContratto(
     fondoPensioneIntegrativo: null,
     assistenzaSanitaria: null,
     regimeImpatriati: null,
+    primoImpiego: null,
     borsaDiStudio,
     premioRisultato: null,
     componentiSostitutive: [],
@@ -1300,11 +1307,14 @@ function calcolaBorsaDiStudioContratto(
 interface ContestoImposte {
   /**
    * Reddito di lavoro dipendente al netto di contributi e deduzioni, prima dell'esenzione per il
-   * rientro. Comprende la quota a imposta sostitutiva di incrementi CCNL e maggiorazioni.
+   * rientro o per il primo impiego. Comprende la quota a imposta sostitutiva di incrementi CCNL e
+   * maggiorazioni.
    */
   redditoLavoroDipendenteLordo: number;
   regimeImpatriati: RegimeImpatriati;
   regimeImpatriatiMinorenni: boolean;
+  /** Regola dell'esenzione per il primo impiego, solo se spetta */
+  regolaPrimoImpiego: ParametriPrimoImpiego | undefined;
   borsaDiStudio: BorsaDiStudio | undefined;
   altriRedditi: number;
   altriRapporti: InputCalcoloStipendio['altriRapporti'];
@@ -1333,6 +1343,7 @@ interface ContestoImposte {
 
 interface RisultatoImposte {
   dettaglioRegimeImpatriati: DettaglioRegimeImpatriati | null;
+  dettaglioPrimoImpiego: DettaglioPrimoImpiego | null;
   borsaCalcolo: ReturnType<typeof calcolaBorsaDiStudio>;
   redditoComplessivo: number;
   irpef: DettaglioIrpef;
@@ -1372,13 +1383,18 @@ function calcolaImposte(ctx: ContestoImposte, parametri: ParametriFiscali): Risu
     soloRedditiDiLavoro,
   } = ctx;
 
-  // 7b. AGEVOLAZIONE PER IL RIENTRO IN ITALIA
+  // 7b. AGEVOLAZIONI PER IL RIENTRO IN ITALIA E PER IL PRIMO IMPIEGO, NON CUMULABILI
   const dettaglioRegimeImpatriati = calcolaRegimeImpatriati(
     regimeImpatriati,
     redditoLavoroDipendenteLordo,
     regimeImpatriatiMinorenni,
   );
-  const importoEsenteRegime = dettaglioRegimeImpatriati?.importoEsente ?? 0;
+  const dettaglioPrimoImpiego = calcolaPrimoImpiego(
+    ctx.regolaPrimoImpiego,
+    redditoLavoroDipendenteLordo,
+  );
+  const esentePrimoImpiego = dettaglioPrimoImpiego?.importoEsente ?? 0;
+  const importoEsenteRegime = (dettaglioRegimeImpatriati?.importoEsente ?? 0) + esentePrimoImpiego;
   const redditoLavoroDipendente =
     redditoLavoroDipendenteLordo - importoEsenteRegime - imponibileSostitutivaRetribuzione;
 
@@ -1391,7 +1407,10 @@ function calcolaImposte(ctx: ContestoImposte, parametri: ParametriFiscali): Risu
   const redditoComplessivo = redditoLavoroComplessivo + altriRedditi + borsaCalcolo.imponibileBorsa;
   // Circ. AdE 4/E/2025, §§ 1.1-1.3: cedolare, forfettario e mance a sostitutiva
   // concorrono al reddito di riferimento per le agevolazioni.
-  const redditoDiRiferimento = redditoComplessivo + redditiSostitutiviDiRiferimento;
+  const redditoConSostitutivi = redditoComplessivo + redditiSostitutiviDiRiferimento;
+  // La quota esente del primo impiego conta nei requisiti di reddito delle detrazioni
+  // (art. 360-octies, c. 4, D.Lgs. 117/2026). Quella dei regimi per il rientro no.
+  const redditoDiRiferimento = redditoConSostitutivi + esentePrimoImpiego;
 
   // 8. CALCOLO IRPEF LORDA
   const irpef = calcolaIrpefLorda(redditoComplessivo, parametri.irpef);
@@ -1446,7 +1465,7 @@ function calcolaImposte(ctx: ContestoImposte, parametri: ParametriFiscali): Risu
 
   // 11. CALCOLO CUNEO FISCALE
   const cuneoFiscale = calcolaCuneoFiscale(
-    redditoDiRiferimento,
+    redditoConSostitutivi,
     redditoLavoroComplessivo + manceSostitutive,
     detrazioniLavoro.coefficienteGiorni,
     importoEsenteRegime,
@@ -1485,7 +1504,7 @@ function calcolaImposte(ctx: ContestoImposte, parametri: ParametriFiscali): Risu
     parametri.irpef,
   ).irpefLorda;
   const trattamentoIntegrativo = calcolaTrattamentoIntegrativo(
-    redditoDiRiferimento,
+    redditoConSostitutivi,
     irpef.irpefLorda,
     irpefLordaRedditiLavoro,
     detrazioniLavoro,
@@ -1513,7 +1532,7 @@ function calcolaImposte(ctx: ContestoImposte, parametri: ParametriFiscali): Risu
       regione,
       comune,
       figliACarico,
-      altriRedditiSogliaAddizionale: redditiSostitutiviDiRiferimento,
+      altriRedditiSogliaAddizionale: redditiSostitutiviDiRiferimento + esentePrimoImpiego,
       irpefDovuta: irpefFinale > 0,
       soloRedditiDiLavoro,
       contribuenteDisabile,
@@ -1535,6 +1554,7 @@ function calcolaImposte(ctx: ContestoImposte, parametri: ParametriFiscali): Risu
 
   return {
     dettaglioRegimeImpatriati,
+    dettaglioPrimoImpiego,
     borsaCalcolo,
     redditoComplessivo,
     irpef,
@@ -1572,7 +1592,7 @@ interface ContestoBustePaga {
   fondoPensionePerMensilita: { contributoAnnuo: number; quotaDedotta: number } | null;
   /** Trattenute annue per fondi contrattuali e fondo pensione */
   fondi: number;
-  /** Quota del reddito di lavoro dipendente esente per il regime di rientro */
+  /** Quota del reddito di lavoro dipendente esente per il rientro o per il primo impiego */
   quotaEsenteRegime: number;
   imponibileIrpef: number;
   irpefLorda: number;
@@ -1749,6 +1769,7 @@ export class CalcolatoreStipendio {
     const fringeBenefit = calcolaFringeBenefit(
       fringeBenefitInput,
       haFigliPerFringeBenefit,
+      input.under31 ?? false,
       parametri,
     );
 
@@ -1867,7 +1888,7 @@ export class CalcolatoreStipendio {
     // La quota esente del rimborso affitto ai neoassunti è nell'imponibile INPS ma non IRPEF
     // Le mance agevolate sono già fuori dall'imponibile previdenziale; l'eccedenza è inclusa.
     // Incrementi CCNL e maggiorazioni restano inclusi: la quota a imposta sostitutiva si separa
-    // dopo l'esenzione per il rientro.
+    // dopo l'esenzione per il rientro o per il primo impiego.
     const redditoLavoroDipendenteLordo =
       imponibilePrevidenziale +
       fondi.redditoFondoPensione +
@@ -1879,14 +1900,16 @@ export class CalcolatoreStipendio {
 
     // 7a. COMPONENTI CON IMPOSTA SOSTITUTIVA
     const regimeRientro = normalizzaRegimeImpatriati(regimeImpatriati);
-    const esenzioneRientro = calcolaRegimeImpatriati(
-      regimeRientro,
-      redditoLavoroDipendenteLordo,
-      regimeImpatriatiMinorenni,
-    );
+    const primoImpiego = regolaPrimoImpiego(input, regimeRientro, parametri.primoImpiego);
+    const esenzione =
+      calcolaRegimeImpatriati(
+        regimeRientro,
+        redditoLavoroDipendenteLordo,
+        regimeImpatriatiMinorenni,
+      ) ?? calcolaPrimoImpiego(primoImpiego, redditoLavoroDipendenteLordo);
     const quotaEsenteRegime =
-      esenzioneRientro && redditoLavoroDipendenteLordo > 0
-        ? esenzioneRientro.importoEsente / redditoLavoroDipendenteLordo
+      esenzione && redditoLavoroDipendenteLordo > 0
+        ? esenzione.importoEsente / redditoLavoroDipendenteLordo
         : 0;
 
     // Attribuisce i contributi marginali una sola volta, tenendo conto di soglie e massimale.
@@ -1962,7 +1985,7 @@ export class CalcolatoreStipendio {
       (input.lavoratriceMadre?.altriRedditiLavoro ?? 0);
     const bonusMamme =
       agevolazioneMadre?.tipo === 'bonus' &&
-      spettaBonusMamme(redditoLavoroBonusMamme, parametri.lavoratriceMadre.sogliaRedditoBonus)
+      spettaBonusMamme(redditoLavoroBonusMamme, agevolazioneMadre.sogliaReddito)
         ? agevolazioneMadre.importo
         : 0;
 
@@ -1971,6 +1994,7 @@ export class CalcolatoreStipendio {
       redditoLavoroDipendenteLordo,
       regimeImpatriati: regimeRientro,
       regimeImpatriatiMinorenni,
+      regolaPrimoImpiego: primoImpiego,
       borsaDiStudio: borsaDiStudioInput,
       altriRedditi,
       altriRapporti:
@@ -1998,6 +2022,7 @@ export class CalcolatoreStipendio {
     const imposte = calcolaImposte(contestoImposte, parametri);
     const {
       dettaglioRegimeImpatriati,
+      dettaglioPrimoImpiego,
       borsaCalcolo,
       redditoComplessivo,
       irpef,
@@ -2202,11 +2227,16 @@ export class CalcolatoreStipendio {
       totali(ripartizione);
 
     // 17. TFR NETTO (stima alla cessazione, fuori dal netto annuo)
+    // Con più di un anno di servizio la cessazione cade in un anno successivo
+    const scaglioniCessazione =
+      (input.tfr?.anniServizio ?? 1) > 1
+        ? (parametri.irpefAnniSuccessivi ?? parametri.irpef)
+        : parametri.irpef;
     const tfr = calcolaTfr(
       {
         quotaAnnua: costiDatore.dettaglio.tfrLordo - costiDatore.dettaglio.riduzioneTfr,
         opzioni: input.tfr,
-        irpefLorda: (imponibile) => calcolaIrpefLorda(imponibile, parametri.irpef).irpefLorda,
+        irpefLorda: (imponibile) => calcolaIrpefLorda(imponibile, scaglioniCessazione).irpefLorda,
       },
       parametri.tfr,
     );
@@ -2322,6 +2352,7 @@ export class CalcolatoreStipendio {
       fondoPensioneIntegrativo,
       assistenzaSanitaria: fondi.assistenzaSanitaria,
       regimeImpatriati: dettaglioRegimeImpatriati,
+      primoImpiego: dettaglioPrimoImpiego,
       borsaDiStudio: dettaglioBorsaDiStudio,
       premioRisultato: dettaglioPremioRisultato,
       componentiSostitutive,

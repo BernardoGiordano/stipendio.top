@@ -183,7 +183,8 @@
         class="inline-flex items-center gap-2 font-mono text-xs/5 font-semibold tracking-widest text-muted uppercase"
       >
         <span aria-hidden="true" class="size-2 rounded-full bg-accent"></span>
-        Legge di bilancio {{ annoMostrato() }} · dipendenti privati
+        Legge di bilancio {{ parametri().anno }} ·
+        {{ parametri().provvisorio ? 'valori provvisori' : 'dipendenti privati' }}
       </p>
       <h1
         class="mt-1.5 text-[28px]/tight font-medium tracking-[-0.045em] text-fg lg:text-[40px]/[1.1]"

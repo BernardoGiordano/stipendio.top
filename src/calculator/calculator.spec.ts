@@ -7,6 +7,7 @@ import {
 } from './calculator';
 import { CalcolatoreStipendio } from './impl/stipendio';
 import { PARAMETRI_2026 } from './parametri/2026';
+import { PARAMETRI_2027 } from './parametri/2027';
 import type { AnnoFiscale, InputCalcoloStipendio } from './types';
 
 const input: InputCalcoloStipendio = {
@@ -22,31 +23,32 @@ describe('Registro dei calcolatori', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('copre gli anni dichiarati nel README', () => {
-    expect(ANNI_FISCALI_SUPPORTATI).toEqual([2026]);
-    expect(isAnnoFiscaleSupportato(2026)).toBe(true);
+    expect(ANNI_FISCALI_SUPPORTATI).toEqual([2026, 2027]);
+    expect(ANNI_FISCALI_SUPPORTATI.every(isAnnoFiscaleSupportato)).toBe(true);
   });
 
-  it.each([2025, 2027, 2028, '2026', NaN, undefined])('non considera supportato %s', (anno) => {
+  it.each([2025, 2028, '2026', NaN, undefined])('non considera supportato %s', (anno) => {
     expect(isAnnoFiscaleSupportato(anno)).toBe(false);
   });
 
-  it('usa il calcolatore dell’anno richiesto', () => {
-    expect(calcolaStipendioNetto(input)).toEqual(
-      new CalcolatoreStipendio(PARAMETRI_2026).calcolaStipendioNetto(input),
-    );
-  });
-
-  it.each([2025, 2027, 2028])(
-    'rifiuta il %i senza ripiegare sui parametri di un altro anno',
-    (anno) => {
-      const console = vi.spyOn(globalThis.console, 'error');
-      const calcolo = () => calcolaStipendioNetto({ ...input, annoFiscale: anno as AnnoFiscale });
-
-      expect(calcolo).toThrow(AnnoFiscaleNonSupportatoError);
-      expect(calcolo).toThrow(`Anno fiscale ${anno} non supportato. Anni disponibili: 2026.`);
-      expect(console).not.toHaveBeenCalled();
+  it.each([PARAMETRI_2026, PARAMETRI_2027])(
+    'usa il calcolatore dell’anno richiesto ($anno)',
+    (parametri) => {
+      const richiesta = { ...input, annoFiscale: parametri.anno };
+      expect(calcolaStipendioNetto(richiesta)).toEqual(
+        new CalcolatoreStipendio(parametri).calcolaStipendioNetto(richiesta),
+      );
     },
   );
+
+  it.each([2025, 2028])('rifiuta il %i senza ripiegare sui parametri di un altro anno', (anno) => {
+    const console = vi.spyOn(globalThis.console, 'error');
+    const calcolo = () => calcolaStipendioNetto({ ...input, annoFiscale: anno as AnnoFiscale });
+
+    expect(calcolo).toThrow(AnnoFiscaleNonSupportatoError);
+    expect(calcolo).toThrow(`Anno fiscale ${anno} non supportato. Anni disponibili: 2026, 2027.`);
+    expect(console).not.toHaveBeenCalled();
+  });
 
   it('espone l’anno rifiutato nell’errore', () => {
     try {
@@ -65,5 +67,10 @@ describe('Registro dei calcolatori', () => {
     [2024, 2026],
   ])('nel %i propone il %i', (annoCorrente, atteso) => {
     expect(annoFiscalePredefinito(annoCorrente)).toBe(atteso);
+  });
+
+  it('non propone un anno con valori provvisori', () => {
+    expect(PARAMETRI_2027.provvisorio).toBeDefined();
+    expect(annoFiscalePredefinito(2027)).toBe(2026);
   });
 });

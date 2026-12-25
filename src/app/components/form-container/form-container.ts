@@ -15,6 +15,7 @@ import {
   haCaricoRipartito,
   haFamiliariEsteri,
   mostraAgevolazioniMadri,
+  mostraPrimoImpiego,
   opzioniAnnoFiscale,
   puoEssereGenitoreSolo,
   RimborsiTrasfertaFormModel,
@@ -304,7 +305,25 @@ export class FormContainer {
           : `${label} (${formatPercent(percentualeEsenzione, 0)})`,
     }),
   );
+  /** The first stable job exemption, when the year and the contract allow it */
+  readonly primoImpiego = computed(() =>
+    mostraPrimoImpiego(this.formModel()()) ? this.parametri().primoImpiego : undefined,
+  );
   readonly mostraAgevolazioniMadri = mostraAgevolazioniMadri;
+  readonly infoMadri = computed(() => {
+    const { esoneroTreFigli, sogliaRedditoBonus, sogliaRedditoTreFigli } =
+      this.parametri().lavoratriceMadre;
+    return [
+      esoneroTreFigli
+        ? 'L’esonero IVS spetta con almeno tre figli, il più piccolo sotto i 18 anni, e un contratto a tempo indeterminato (compreso l’apprendistato).'
+        : '',
+      `Il Bonus mamme INPS richiede redditi da lavoro fino a ${formatImporto(sogliaRedditoBonus)} euro${sogliaRedditoTreFigli ? '' : ' con due figli, senza limiti di reddito con almeno tre'}.`,
+      'Con due figli spetta fino ai 10 anni del più piccolo.',
+      `Con almeno tre figli spetta fino ai 18 anni del più piccolo${esoneroTreFigli ? ', per i mesi senza contratto a tempo indeterminato' : ''}.`,
+    ]
+      .filter(Boolean)
+      .join(' ');
+  });
   readonly infoRinunciaSostitutiva =
     "Con la rinuncia scritta al datore l'importo torna a IRPEF e addizionali ordinarie. Contributi e altre componenti non cambiano.";
   readonly regoleComponenti = computed(() =>

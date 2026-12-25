@@ -64,7 +64,8 @@
         <app-field
           label="Anno fiscale"
           required
-          info="Dal 2026 l'aliquota IRPEF del 2° scaglione scende dal 35% al 33%. Possono variare anche soglie e limiti."
+          info="Dal 2026 l'aliquota IRPEF del 2° scaglione scende dal 35% al 33%. Nel 2027 lo scaglione arriva a 55.000 euro invece di 50.000. Possono variare anche soglie e limiti."
+          [hint]="p.provvisorio"
         >
           <select appControl [formField]="form.annoFiscale" (change)="onAnnoFiscaleChange()">
             @for (anno of anniFiscali(); track anno.value) {
@@ -200,6 +201,24 @@
             class="ml-[26px]"
           >
             <input appControl type="checkbox" [formField]="form.regimeImpatriatiMinorenni" />
+          </app-check>
+        }
+
+        @if (primoImpiego(); as primo) {
+          <app-check
+            label="Primo impiego stabile prima dei {{ primo.etaMassima }} anni"
+            info="Il {{
+              formatPercent(primo.percentualeEsenzione, 0)
+            }} del reddito di lavoro dipendente è esente da IRPEF e addizionali, su un massimo di {{
+              importo(primo.limiteReddito)
+            }} euro di reddito. Spetta nel settore privato a chi è assunto a tempo indeterminato per la prima volta nel {{
+              primo.assunzioniDal
+            }} o nel {{ primo.assunzioniAl }} e all'assunzione non ha compiuto {{
+              primo.etaMassima
+            }} anni. Non si cumula con i regimi per il rientro in Italia. Con redditi bassi può ridurre il netto, perché un'IRPEF lorda più bassa può far perdere il trattamento integrativo."
+            class="mt-2.5"
+          >
+            <input appControl type="checkbox" [formField]="form.primoImpiegoStabile" />
           </app-check>
         }
       </div>
@@ -772,9 +791,7 @@
         [active]="attive().lavoratriceMadre"
         [toggle]="form.lavoratriceMadre.enabled"
         [summary]="riepilogo.lavoratriceMadre"
-        info="L’esonero IVS spetta con almeno tre figli, il più piccolo sotto i 18 anni, e un contratto a tempo indeterminato (compreso l’apprendistato). Il Bonus mamme INPS richiede redditi da lavoro fino a {{
-          importo(p.lavoratriceMadre.sogliaRedditoBonus)
-        }} euro. Con due figli spetta fino ai 10 anni del più piccolo. Con almeno tre figli spetta fino ai 18 anni del più piccolo, per i mesi senza contratto a tempo indeterminato."
+        [info]="infoMadri()"
       >
         @if (model.lavoratriceMadre.enabled) {
           <div class="flex flex-wrap items-end gap-3">
@@ -809,7 +826,9 @@
               unit="€ / anno"
               info="Indica i redditi di altri rapporti di lavoro o attività autonome, al netto dei contributi obbligatori, per la soglia di {{
                 importo(p.lavoratriceMadre.sogliaRedditoBonus)
-              }} euro del Bonus mamme. Il calcolo aggiunge già il forfettario e le mance dei campi dedicati."
+              }} euro del Bonus mamme{{
+                p.lavoratriceMadre.sogliaRedditoTreFigli ? '' : ' con due figli'
+              }}. Il calcolo aggiunge già il forfettario e le mance dei campi dedicati."
               class="flex-[1_1_135px]"
             >
               <input
@@ -959,9 +978,9 @@
       [summary]="riepilogo.fringeBenefit"
       info="Compensi in natura. Esenti fino a {{
         importo(p.fringeBenefit.sogliaSenzaFigli)
-      }} euro all'anno ({{
-        importo(p.fringeBenefit.sogliaConFigli)
-      }} con figli a carico) per il triennio 2025-2027. ATTENZIONE: sistema a soglia secca - se superi anche di 1 centesimo, tutto diventa imponibile!"
+      }} euro all'anno ({{ importo(p.fringeBenefit.sogliaConFigli) }} con figli a carico{{
+        p.fringeBenefit.sogliaUnder31 ? ' o sotto i 31 anni' : ''
+      }}) per il triennio 2025-2027. ATTENZIONE: sistema a soglia secca - se superi anche di 1 centesimo, tutto diventa imponibile!"
     >
       @if (model.fringeBenefit.enabled) {
         <div class="flex flex-wrap items-end gap-3">
@@ -993,6 +1012,18 @@
             <input appControl type="number" [formField]="form.fringeBenefit.altri" />
           </app-field>
         </div>
+
+        @if (p.fringeBenefit.sogliaUnder31; as soglia) {
+          <app-check
+            label="Ho meno di 31 anni"
+            info="Sotto i 31 anni la soglia di esenzione è di {{
+              importo(soglia)
+            }} euro anche senza figli a carico."
+            class="mt-2"
+          >
+            <input appControl type="checkbox" [formField]="form.under31" />
+          </app-check>
+        }
 
         <app-check
           label="Ho auto aziendale"

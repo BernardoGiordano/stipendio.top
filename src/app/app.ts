@@ -121,8 +121,8 @@ export class App {
     return annoFiscaleSupportato(anno) ? null : anno;
   });
 
-  /** The year whose rules the page shows */
-  readonly annoMostrato = computed(() => parametriModulo(this.formModel().annoFiscale).anno);
+  /** The rules the page shows, from the selected year */
+  readonly parametri = computed(() => parametriModulo(this.formModel().annoFiscale));
 
   /** Whether the form was loaded from a shared URL */
   readonly loadedFromUrl = signal(false);

@@ -210,7 +210,7 @@ export interface DettaglioComponenteSostitutiva {
 }
 
 /** Anno fiscale di riferimento */
-export type AnnoFiscale = 2025 | 2026;
+export type AnnoFiscale = 2025 | 2026 | 2027;
 
 /** Fondi contrattuali selezionabili. Ogni id è anche il flag di input che seleziona il fondo */
 export type FondoContrattualeId =
@@ -302,7 +302,13 @@ export interface DettaglioAssistenzaSanitaria {
 }
 
 /** Esoneri contributivi per le nuove assunzioni, con quota e tetto mensile predefiniti */
-export type TipoEsoneroContributivo = 'giovani' | 'giovaniZes' | 'donne' | 'zes' | 'personalizzato';
+export type TipoEsoneroContributivo =
+  | 'giovani'
+  | 'giovaniZes'
+  | 'donne'
+  | 'donneZes'
+  | 'zes'
+  | 'personalizzato';
 
 /** Esonero dai contributi INPS a carico del datore, esclusi i premi INAIL */
 export interface EsoneroContributivo {
@@ -541,6 +547,9 @@ export interface InputCalcoloStipendio extends Partial<Record<FondoContrattualeI
   /** Indica se il lavoratore ha figli a carico (per soglia fringe benefit) */
   haFigliACarico?: boolean;
 
+  /** Lavoratore di età inferiore a 31 anni, per la soglia fringe benefit negli anni che la prevedono */
+  under31?: boolean;
+
   /** Rimborsi spese trasferta */
   rimborsiTrasferta?: RimborsiTrasferta;
 
@@ -561,6 +570,12 @@ export interface InputCalcoloStipendio extends Partial<Record<FondoContrattualeI
 
   /** Applica l'esenzione del 60% del regime 2024+ se spettante per un figlio minorenne. */
   regimeImpatriatiMinorenni?: boolean;
+
+  /**
+   * Prima assunzione a tempo indeterminato, prima dei 30 anni, negli anni che prevedono l'esenzione.
+   * Non ha effetto con un contratto a termine o con un regime per il rientro.
+   */
+  primoImpiegoStabile?: boolean;
 
   /** Previdenza complementare (fondo pensione integrativo) - D.Lgs. 252/2005 */
   fondoPensioneIntegrativo?: FondoPensioneIntegrativo;
@@ -1055,6 +1070,15 @@ export interface DettaglioRegimeImpatriati {
   haFigliMinorenni: boolean;
 }
 
+/** Esenzione per la prima assunzione a tempo indeterminato (art. 360-octies, D.Lgs. 117/2026) */
+export interface DettaglioPrimoImpiego {
+  percentualeEsenzione: number;
+  /** Reddito su cui si applica l'esenzione, entro il limite annuo */
+  redditoAgevolabile: number;
+  /** Importo esente da IRPEF e addizionali */
+  importoEsente: number;
+}
+
 /** Voci di una singola busta paga, mensilità ordinaria o aggiuntiva */
 export interface BustaPaga {
   /** Lordo della mensilità (RAL / mensilità) */
@@ -1162,6 +1186,9 @@ export interface OutputCalcoloStipendio {
 
   /** Dettaglio del regime fiscale per il rientro in Italia (se applicabile) */
   regimeImpatriati: DettaglioRegimeImpatriati | null;
+
+  /** Esenzione per la prima assunzione a tempo indeterminato (se applicabile) */
+  primoImpiego: DettaglioPrimoImpiego | null;
 
   /** Dettaglio borsa di studio (se presente) */
   borsaDiStudio: DettaglioBorsaDiStudio | null;

@@ -182,12 +182,33 @@ export interface ParametriLavoratriceMadre {
   /** Bonus mensile erogato dall'INPS, assente se non previsto nell'anno */
   bonusMensile?: number;
   sogliaRedditoBonus: number;
+  /** La soglia di reddito del bonus vale anche con almeno tre figli */
+  sogliaRedditoTreFigli: boolean;
+}
+
+/** Esenzione sui redditi della prima assunzione a tempo indeterminato */
+export interface ParametriPrimoImpiego {
+  percentualeEsenzione: number;
+  /** Reddito annuo massimo su cui si applica l'esenzione */
+  limiteReddito: number;
+  /** Il lavoratore non ha compiuto questa età all'assunzione */
+  etaMassima: number;
+  /** Anni di assunzione ammessi */
+  assunzioniDal: number;
+  assunzioniAl: number;
 }
 
 /** Valori di legge di un anno fiscale. Le regole di calcolo li ricevono e non ne contengono */
 export interface ParametriFiscali {
   anno: AnnoFiscale;
+  /**
+   * Avviso per un anno con valori non definitivi, assente se i valori sono verificati. Un anno
+   * provvisorio si può scegliere, ma non è mai l'anno predefinito
+   */
+  provvisorio?: string;
   irpef: readonly Scaglione[];
+  /** Scaglioni dall'anno successivo, se quelli di `irpef` valgono solo per l'anno */
+  irpefAnniSuccessivi?: readonly Scaglione[];
   detrazioniLavoro: ParametriDetrazioniLavoro;
   detrazioniFamiliari: ParametriDetrazioniFamiliari;
   detrazioneConiuge: ParametriDetrazioneConiuge;
@@ -197,8 +218,10 @@ export interface ParametriFiscali {
   contributiInps: ParametriContributiInps;
   gestioneSeparataBorse: ParametriGestioneSeparataBorse;
   lavoratriceMadre: ParametriLavoratriceMadre;
-  /** Soglie di esenzione dei fringe benefit */
-  fringeBenefit: { sogliaSenzaFigli: number; sogliaConFigli: number };
+  /** Assente se l'anno non prevede l'esenzione */
+  primoImpiego?: ParametriPrimoImpiego;
+  /** Soglie di esenzione dei fringe benefit. Quella sotto i 31 anni manca se l'anno non la prevede */
+  fringeBenefit: { sogliaSenzaFigli: number; sogliaConFigli: number; sogliaUnder31?: number };
   autoAziendale: ParametriAutoAziendale;
   /** Limiti giornalieri di esenzione dei buoni pasto */
   buoniPasto: { cartacei: number; elettronici: number };
