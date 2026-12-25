@@ -2,12 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, input, WritableSignal } f
 import { FormsModule } from '@angular/forms';
 import { FormField } from '@angular/forms/signals';
 import {
+  adattaAllAnno,
   opzioniAnnoFiscale,
+  parametriModulo,
   StipendioFieldTree,
   StipendioFormModel,
 } from '../form-container/form-group';
 import { TipoContratto } from '../../../calculator/types';
 import { Check, Control, Field } from '../field/field';
+import { formatAliquota } from '../../utils/intl';
 import { Section } from '../section/section';
 
 @Component({
@@ -28,4 +31,12 @@ export class FormBorsaContainer {
   ];
 
   readonly anniFiscali = computed(() => opzioniAnnoFiscale(this.formModel()().annoFiscale));
+  /** Values and rules of the selected year, for the texts */
+  readonly parametri = computed(() => parametriModulo(this.formModel()().annoFiscale));
+  readonly aliquota = formatAliquota;
+
+  /** The other form shares the model, with lists that change with the year */
+  onAnnoFiscaleChange(): void {
+    this.formModel().update(adattaAllAnno);
+  }
 }

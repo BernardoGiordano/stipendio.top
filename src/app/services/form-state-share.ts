@@ -1,5 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import {
+  adattaAllAnno,
   AutoAziendaleFormModel,
   createDefaultAscendente,
   createDefaultFiglio,
@@ -11,19 +12,21 @@ import {
   StipendioFormModel,
   TrasfertaFormModel,
 } from '../components/form-container/form-group';
-import { elencoComuni } from '../../calculator/addizionali/addizionali';
-import { PARAMETRI_2026 as PARAMETRI } from '../../calculator/parametri/2026';
 import { normalizzaRegimeImpatriati } from '../../calculator/regime-impatriati';
 import { DestinazioneTrasferta, VittoAlloggioACarico } from '../../calculator/types';
 
 type DeepPartial<T> = T extends object ? { [P in keyof T]?: DeepPartial<T[P]> } : T;
+
+/** The year of links and saved forms that don't store one, from when 2026 was the only year */
+const ANNO_SENZA_INDICAZIONE = '2026';
 
 @Injectable({ providedIn: 'root' })
 export class FormStateShare {
   readonly linkCopied = signal(false);
 
   /**
-   * Serializes the form model by only including non-default values.
+   * Serializes the form model by only including non-default values, plus the year: its
+   * default changes over time, and a link must reopen on the year it was made for.
    * Returns a URL-safe base64 encoded string.
    */
   serializeFormState(model: StipendioFormModel): string {
@@ -34,7 +37,7 @@ export class FormStateShare {
       return '';
     }
 
-    const json = JSON.stringify(diff);
+    const json = JSON.stringify({ ...diff, annoFiscale: model.annoFiscale });
     return this.toUrlSafeBase64(json);
   }
 
@@ -91,6 +94,9 @@ export class FormStateShare {
   mergeWithDefaults(partial: DeepPartial<StipendioFormModel>): StipendioFormModel {
     const defaults = createDefaultFormModel();
     const model = this.deepMerge(defaults, partial) as StipendioFormModel;
+    if (partial.annoFiscale === undefined && Object.keys(partial).length > 0) {
+      model.annoFiscale = ANNO_SENZA_INDICAZIONE;
+    }
     // Old links and saved forms only recorded the CO₂ flag, without a registration year.
     const { assegnatoPre2025, ...auto } = model.fringeBenefit
       .autoAziendale as AutoAziendaleFormModel & {
@@ -107,14 +113,6 @@ export class FormStateShare {
       // An empty value comes back from JSON as NaN
       model.annoFiscale = Number.isFinite(anno) ? String(anno) : '';
     }
-    // The list loses the comuni abolished by a merger, which the form can no longer show.
-    if (
-      !elencoComuni(PARAMETRI.addizionali, model.regione).some(
-        ({ codice }) => codice === model.comune,
-      )
-    ) {
-      model.comune = 'DEFAULT';
-    }
     model.regimeImpatriati = normalizzaRegimeImpatriati(model.regimeImpatriati);
     model.figli = model.figli.map((figlio) => ({ ...createDefaultFiglio(), ...figlio }));
     model.ascendenti = model.ascendenti.map((ascendente) => ({
@@ -130,7 +128,8 @@ export class FormStateShare {
       ...onere,
     }));
     model.rimborsiTrasferta = this.withTrasferte(model.rimborsiTrasferta);
-    return model;
+    // The year's lists lose, for example, the comuni abolished by a merger.
+    return adattaAllAnno(model);
   }
 
   /**

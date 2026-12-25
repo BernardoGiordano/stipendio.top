@@ -19,6 +19,7 @@ import { ShareLink } from './components/share-link/share-link';
 import { LINKS, NAV_LINKS } from './links';
 import {
   annoFiscaleSupportato,
+  parametriModulo,
   createDefaultFormModel,
   createStipendioForm,
   RAL_ESEMPIO,
@@ -119,6 +120,9 @@ export class App {
     const anno = this.formModel().annoFiscale;
     return annoFiscaleSupportato(anno) ? null : anno;
   });
+
+  /** The year whose rules the page shows */
+  readonly annoMostrato = computed(() => parametriModulo(this.formModel().annoFiscale).anno);
 
   /** Whether the form was loaded from a shared URL */
   readonly loadedFromUrl = signal(false);

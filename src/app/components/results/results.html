@@ -180,7 +180,7 @@
             @if (r.contributiInps.contributoAggiuntivo > 0) {
               <div
                 appLedgerRow
-                label="Contributo aggiuntivo 1%"
+                label="Contributo aggiuntivo {{ aliquota(parametri().contributiInps.aggiuntivo) }}"
                 [amount]="r.contributiInps.contributoAggiuntivo"
                 flow="out"
               ></div>
@@ -379,7 +379,9 @@
                 @if (oneri.riduzioneReddito > 0) {
                   <div
                     appLedgerRow
-                    label="Riduzione oltre 120.000 € (art. 15)"
+                    label="Riduzione oltre {{
+                      importo(parametri().oneriDetraibili.riduzioneReddito.oltre)
+                    }} € (art. 15)"
                     [amount]="oneri.riduzioneReddito"
                     flow="out"
                     level="detail"
@@ -388,7 +390,9 @@
                 @if (oneri.riduzioneFissa > 0) {
                   <div
                     appLedgerRow
-                    label="Riduzione oltre 200.000 € (art. 16-ter, c. 5-bis)"
+                    label="Riduzione oltre {{
+                      importo(parametri().oneriDetraibili.riduzioneFissa.sogliaReddito)
+                    }} € (art. 16-ter, c. 5-bis)"
                     [amount]="oneri.riduzioneFissa"
                     flow="out"
                     level="detail"
@@ -528,7 +532,8 @@
               ></div>
             </dl>
             <p [class]="note">
-              INPS GS 35,03%: 1/3 borsista, 2/3 ente. Cumulo IRPEF con il reddito da lavoro
+              INPS GS {{ aliquota(r.borsaDiStudio.aliquotaGestioneSeparata) }}: 1/3 borsista, 2/3
+              ente. Cumulo IRPEF con il reddito da lavoro
             </p>
           </app-ledger-card>
         }
@@ -649,11 +654,15 @@
             </dl>
             <p [class]="note">
               @if (premio.agevolabile) {
-                Imposta sostitutiva di IRPEF e addizionali all'1% entro 5.000 € (L. 199/2025, art.
-                1, c. 9). Il premio in denaro resta imponibile INPS
+                Imposta sostitutiva di IRPEF e addizionali all'{{
+                  aliquota(premio.aliquotaSostitutiva)
+                }}
+                entro {{ importo(premio.limite) }} € (L. 199/2025, art. 1, c. 9). Il premio in
+                denaro resta imponibile INPS
               } @else {
-                Reddito dell'anno precedente oltre 80.000 €: premio tassato come retribuzione
-                ordinaria
+                Reddito dell'anno precedente oltre
+                {{ importo(parametri().premioRisultato.limiteRedditoAnnoPrecedente) }} €: premio
+                tassato come retribuzione ordinaria
               }
             </p>
           </app-ledger-card>
@@ -704,7 +713,12 @@
                 ></div>
               }
               <div appLedgerRow label="Deduzione effettiva" [amount]="fp.deduzioneEffettiva"></div>
-              <div appLedgerRow label="limite annuo" [amount]="plafond" level="detail"></div>
+              <div
+                appLedgerRow
+                label="limite annuo"
+                [amount]="parametri().fondi.plafondPrevidenza"
+                level="detail"
+              ></div>
               @if (fp.eccedenzaNonDeducibile > 0) {
                 <div
                   appLedgerRow
@@ -817,12 +831,12 @@
                 @if (trasfertista.indennita > 0) {
                   <div
                     appLedgerRow
-                    label="Indennità trasfertista ({{ quoteTrasfertista.esente }} esente)"
+                    label="Indennità trasfertista ({{ quoteTrasfertista().esente }} esente)"
                     [amount]="trasfertista.indennitaEsente"
                   ></div>
                   <div
                     appLedgerRow
-                    label="Indennità trasfertista ({{ quoteTrasfertista.tassata }} tassata)"
+                    label="Indennità trasfertista ({{ quoteTrasfertista().tassata }} tassata)"
                     [amount]="trasfertista.indennitaTassata"
                   ></div>
                 }

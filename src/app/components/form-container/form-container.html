@@ -3,6 +3,7 @@
   @let form = stipendioForm();
   @let model = formModel()();
   @let riepilogo = riepiloghi();
+  @let p = parametri();
 
   <ng-template #caricoDisabile let-dati="dati" let-campi="campi">
     @if ((dati.percentualeCarico ?? 100) === 100) {
@@ -18,7 +19,9 @@
       <app-field
         label="Imponibile degli altri contribuenti"
         unit="€ / anno"
-        info="Somma gli imponibili annui per l'addizionale regionale degli altri contribuenti che hanno fiscalmente a carico la stessa persona. Il totale, incluso il tuo imponibile, può arrivare a 50.000 euro."
+        info="Somma gli imponibili annui per l'addizionale regionale degli altri contribuenti che hanno fiscalmente a carico la stessa persona. Il totale, incluso il tuo imponibile, può arrivare a {{
+          importo(agevolazioneRegionale()?.limiteReddito ?? 0)
+        }} euro."
         [hint]="
           dati.imponibileAltriDichiaranti >= 0
             ? undefined
@@ -63,7 +66,7 @@
           required
           info="Dal 2026 l'aliquota IRPEF del 2° scaglione scende dal 35% al 33%. Possono variare anche soglie e limiti."
         >
-          <select appControl [formField]="form.annoFiscale">
+          <select appControl [formField]="form.annoFiscale" (change)="onAnnoFiscaleChange()">
             @for (anno of anniFiscali(); track anno.value) {
               <option [value]="anno.value" [disabled]="anno.disabled">{{ anno.label }}</option>
             }
@@ -73,7 +76,15 @@
         <app-field
           label="Tipo contratto"
           required
-          info="Gli apprendisti hanno un'aliquota INPS ridotta (5,84%). Fino a 15.000 euro di reddito complessivo il minimo annuo della detrazione è di 1.380 euro in presenza di un rapporto a termine e di 690 euro negli altri casi."
+          info="Gli apprendisti hanno un'aliquota INPS ridotta ({{
+            aliquota(p.contributiInps.apprendista)
+          }}). Fino a {{
+            importo(p.detrazioniLavoro.sogliaFascia1)
+          }} euro di reddito complessivo il minimo annuo della detrazione è di {{
+            importo(p.detrazioniLavoro.minimoDeterminato)
+          }} euro in presenza di un rapporto a termine e di {{
+            importo(p.detrazioniLavoro.minimoIndeterminato)
+          }} euro negli altri casi."
         >
           <select appControl [formField]="form.tipoContratto">
             @for (tipo of tipiContratto; track tipo.value) {
@@ -88,7 +99,7 @@
           info="Determina l'addizionale regionale IRPEF, che varia da 1,23% a 3,33% a seconda della regione e del reddito."
         >
           <select appControl [formField]="form.regione" (change)="onRegioneChange()">
-            @for (regione of regioniDisponibili; track regione.value) {
+            @for (regione of regioniDisponibili(); track regione.value) {
               <option [value]="regione.value">{{ regione.label }}</option>
             }
           </select>
@@ -117,7 +128,11 @@
         @if (mostraAgevolazioneDisabilitaVeneto()) {
           <app-check
             label="Contribuente con disabilità (L. 104/92)"
-            info="Il Veneto applica l'aliquota agevolata dello 0,90% ai contribuenti con disabilità ai sensi dell'art. 3 della L. 104/1992 e con reddito imponibile fino a 50.000 euro."
+            info="Il Veneto applica l'aliquota agevolata dello {{
+              formatPercent(agevolazioneRegionale()?.aliquota)
+            }} ai contribuenti con disabilità ai sensi dell'art. 3 della L. 104/1992 e con reddito imponibile fino a {{
+              importo(agevolazioneRegionale()?.limiteReddito ?? 0)
+            }} euro."
             class="@min-[26rem]:col-span-2"
           >
             <input appControl type="checkbox" [formField]="form.contribuenteDisabile" />
@@ -141,14 +156,18 @@
       <div class="flex min-w-0 flex-[1_1_260px] flex-col sm:pt-[18px]">
         <app-check
           label="Azienda con più di 15 dipendenti (CIGS)"
-          info="CIGS = Cassa Integrazione Guadagni Straordinaria. Le aziende con oltre 15 dipendenti versano un contributo aggiuntivo, portando l'aliquota INPS dal 9,19% al 9,49%."
+          info="CIGS = Cassa Integrazione Guadagni Straordinaria. Le aziende con oltre 15 dipendenti versano un contributo aggiuntivo, portando l'aliquota INPS dal {{
+            aliquota(p.contributiInps.base)
+          }} al {{ aliquota(p.contributiInps.base + p.contributiInps.quotaCigs) }}."
         >
           <input appControl type="checkbox" [formField]="form.aziendaConCigs" />
         </app-check>
 
         <app-check
           label="Iscritto alla previdenza dal 1996 in poi"
-          info="Chi si è iscritto alla previdenza dopo il 1995 ha un massimale contributivo di 122.295 euro (2026)."
+          info="Chi si è iscritto alla previdenza dopo il 1995 ha un massimale contributivo di {{
+            importo(p.contributiInps.massimale)
+          }} euro ({{ p.anno }})."
         >
           <input appControl type="checkbox" [formField]="form.iscrittoPost1996" />
         </app-check>
@@ -233,7 +252,11 @@
         <app-field
           label="Rate di detrazioni per spese fino al 2021"
           unit="€ / anno"
-          info="Indica la detrazione spettante per l’anno simulato per spese sostenute e rateizzate entro il 31 dicembre 2021, ad esempio per ristrutturazioni o riqualificazione energetica. L’importo riduce l’IRPEF e, oltre 15.000 € di reddito e fino a 28.000 €, concorre al trattamento integrativo. Inseriscilo una sola volta, in questo campo."
+          info="Indica la detrazione spettante per l’anno simulato per spese sostenute e rateizzate entro il 31 dicembre 2021, ad esempio per ristrutturazioni o riqualificazione energetica. L’importo riduce l’IRPEF e, oltre {{
+            importo(p.trattamentoIntegrativo.sogliaPiena)
+          }} € di reddito e fino a {{
+            importo(p.trattamentoIntegrativo.sogliaParziale)
+          }} €, concorre al trattamento integrativo. Inseriscilo una sola volta, in questo campo."
           class="flex-[1_1_150px]"
         >
           <input
@@ -342,7 +365,9 @@
           @if (model.tipoContratto !== 'determinato') {
             <app-check
               label="Almeno un altro rapporto a tempo determinato"
-              info="Per il calcolo annuo basta un rapporto a termine per applicare il minimo di 1.380 euro una sola volta."
+              info="Per il calcolo annuo basta un rapporto a termine per applicare il minimo di {{
+                importo(p.detrazioniLavoro.minimoDeterminato)
+              }} euro una sola volta."
               class="basis-full"
             >
               <input
@@ -415,13 +440,15 @@
       [active]="attive().previdenza"
       [toggle]="form.fondoPensioneIntegrativo.enabled"
       [summary]="riepilogo.previdenza"
-      info="Previdenza complementare (D.Lgs. 252/2005). I contributi del lavoratore e del datore sono deducibili dall'imponibile IRPEF fino a un massimo di 5.300 euro/anno (dal 2026, L. 199/2025). Non riducono i contributi INPS."
+      info="Previdenza complementare (D.Lgs. 252/2005). I contributi del lavoratore e del datore sono deducibili dall'imponibile IRPEF fino a un massimo di {{
+        importo(p.fondi.plafondPrevidenza)
+      }} euro/anno (dal 2026, L. 199/2025). Non riducono i contributi INPS."
     >
       @if (model.fondoPensioneIntegrativo.enabled) {
         <div class="flex flex-col gap-3">
           <app-field
             label="Fondo"
-            [info]="infoPresetFondiPensione"
+            [info]="infoPresetFondiPensione()"
             [hint]="basePreset()"
             class="max-w-[320px]"
           >
@@ -430,7 +457,7 @@
               [formField]="form.fondoPensioneIntegrativo.fondo"
               (change)="onPresetFondoPensioneChange($any($event.target).value)"
             >
-              @for (preset of presetFondiPensione; track preset.value) {
+              @for (preset of presetFondiPensione(); track preset.value) {
                 <option [value]="preset.value">{{ preset.label }}</option>
               }
             </select>
@@ -471,7 +498,9 @@
             <app-field
               label="Contributo datore"
               unit="%"
-              info="Percentuale della RAL versata dal datore di lavoro al fondo pensione. Non è una trattenuta dalla busta paga ma concorre al limite di deducibilità di 5.300 euro. Valore tipico: 1% - 2%."
+              info="Percentuale della RAL versata dal datore di lavoro al fondo pensione. Non è una trattenuta dalla busta paga ma concorre al limite di deducibilità di {{
+                importo(p.fondi.plafondPrevidenza)
+              }} euro. Valore tipico: 1% - 2%."
               class="flex-[1_1_130px]"
             >
               <input
@@ -502,7 +531,9 @@
             <app-field
               label="Contributo EBITEMP"
               unit="%"
-              info="Contributo dell'ente bilaterale EBITEMP al fondo pensione, previsto per i lavoratori somministrati. Non è una trattenuta dalla busta paga ma concorre al limite di deducibilità di 5.300 euro. Valore tipico: 2%."
+              info="Contributo dell'ente bilaterale EBITEMP al fondo pensione, previsto per i lavoratori somministrati. Non è una trattenuta dalla busta paga ma concorre al limite di deducibilità di {{
+                importo(p.fondi.plafondPrevidenza)
+              }} euro. Valore tipico: 2%."
               class="flex-[1_1_130px]"
             >
               <input
@@ -569,21 +600,27 @@
       [active]="attive().coniuge"
       [toggle]="form.coniuge.enabled"
       [summary]="riepilogo.coniuge"
-      info="Il coniuge con reddito fino a 2.840,51 euro annui da diritto a una detrazione fiscale da 0 a 800 euro, in base al tuo reddito."
+      info="Il coniuge con reddito fino a {{
+        importo(p.detrazioniFamiliari.limiteRedditoCarico)
+      }} euro annui da diritto a una detrazione fiscale da 0 a {{
+        importo(p.detrazioneConiuge.importoBaseFascia1)
+      }} euro, in base al tuo reddito."
     >
       @if (model.coniuge.enabled) {
         <div class="flex flex-wrap items-end gap-3">
           <app-field
             label="Reddito annuo"
             unit="€"
-            info="Limite massimo 2.840,51 euro per essere considerato a carico. Include tutti i redditi, anche quelli esenti."
+            info="Limite massimo {{
+              importo(p.detrazioniFamiliari.limiteRedditoCarico)
+            }} euro per essere considerato a carico. Include tutti i redditi, anche quelli esenti."
             class="flex-[1_1_150px]"
           >
             <input
               appControl
               type="number"
               [formField]="form.coniuge.redditoAnnuo"
-              placeholder="Max 2.840,51"
+              placeholder="Max {{ importo(p.detrazioniFamiliari.limiteRedditoCarico) }}"
             />
           </app-field>
 
@@ -610,7 +647,11 @@
         @if (mostraAgevolazioneDisabilitaVeneto()) {
           <app-check
             label="Coniuge con disabilità (L. 104/92)"
-            info="In Veneto l'aliquota agevolata dello 0,90% spetta anche a chi ha un coniuge con disabilità fiscalmente a carico, entro 50.000 euro di imponibile."
+            info="In Veneto l'aliquota agevolata dello {{
+              formatPercent(agevolazioneRegionale()?.aliquota)
+            }} spetta anche a chi ha un coniuge con disabilità fiscalmente a carico, entro {{
+              importo(agevolazioneRegionale()?.limiteReddito ?? 0)
+            }} euro di imponibile."
             class="mt-2"
           >
             <input appControl type="checkbox" [formField]="form.coniuge.disabile" />
@@ -634,7 +675,9 @@
     >
       <app-check
         label="Ho figli a carico (per soglia fringe benefit)"
-        info="Chi ha figli a carico beneficia di una soglia fringe benefit raddoppiata: 2.000 euro invece di 1.000 euro."
+        info="Chi ha figli a carico beneficia di una soglia fringe benefit più alta: {{
+          importo(p.fringeBenefit.sogliaConFigli)
+        }} euro invece di {{ importo(p.fringeBenefit.sogliaSenzaFigli) }} euro."
       >
         <input appControl type="checkbox" [formField]="form.haFigliACarico" />
       </app-check>
@@ -729,7 +772,9 @@
         [active]="attive().lavoratriceMadre"
         [toggle]="form.lavoratriceMadre.enabled"
         [summary]="riepilogo.lavoratriceMadre"
-        info="L’esonero IVS spetta con almeno tre figli, il più piccolo sotto i 18 anni, e un contratto a tempo indeterminato (compreso l’apprendistato). Il Bonus mamme INPS richiede redditi da lavoro fino a 40.000 euro. Con due figli spetta fino ai 10 anni del più piccolo. Con almeno tre figli spetta fino ai 18 anni del più piccolo, per i mesi senza contratto a tempo indeterminato."
+        info="L’esonero IVS spetta con almeno tre figli, il più piccolo sotto i 18 anni, e un contratto a tempo indeterminato (compreso l’apprendistato). Il Bonus mamme INPS richiede redditi da lavoro fino a {{
+          importo(p.lavoratriceMadre.sogliaRedditoBonus)
+        }} euro. Con due figli spetta fino ai 10 anni del più piccolo. Con almeno tre figli spetta fino ai 18 anni del più piccolo, per i mesi senza contratto a tempo indeterminato."
       >
         @if (model.lavoratriceMadre.enabled) {
           <div class="flex flex-wrap items-end gap-3">
@@ -762,7 +807,9 @@
             <app-field
               label="Altri redditi da lavoro"
               unit="€ / anno"
-              info="Indica i redditi di altri rapporti di lavoro o attività autonome, al netto dei contributi obbligatori, per la soglia di 40.000 euro del Bonus mamme. Il calcolo aggiunge già il forfettario e le mance dei campi dedicati."
+              info="Indica i redditi di altri rapporti di lavoro o attività autonome, al netto dei contributi obbligatori, per la soglia di {{
+                importo(p.lavoratriceMadre.sogliaRedditoBonus)
+              }} euro del Bonus mamme. Il calcolo aggiunge già il forfettario e le mance dei campi dedicati."
               class="flex-[1_1_135px]"
             >
               <input
@@ -795,7 +842,11 @@
             <app-field
               label="Reddito annuo"
               unit="€"
-              info="Limite massimo 2.840,51 euro per essere a carico. La detrazione massima è 750 euro e decresce col reddito."
+              info="Limite massimo {{
+                importo(p.detrazioniFamiliari.limiteRedditoCarico)
+              }} euro per essere a carico. La detrazione massima è {{
+                importo(p.detrazioniFamiliari.importoTeoricoAltri)
+              }} euro e decresce col reddito."
               class="flex-[1_1_130px]"
             >
               <input appControl type="number" [formField]="form.ascendenti[$index].redditoAnnuo" />
@@ -883,7 +934,9 @@
         heading="Altro familiare con disabilità a carico"
         [active]="model.altroFamiliareDisabile.enabled"
         [toggle]="form.altroFamiliareDisabile.enabled"
-        info="Indica un altro familiare ai sensi dell'art. 12 del TUIR, per esempio un genitore, con disabilità ai sensi dell'art. 3 della L. 104/1992 e fiscalmente a tuo carico. Se hai più familiari idonei, basta indicarne uno che rispetti la soglia di 50.000 euro."
+        info="Indica un altro familiare ai sensi dell'art. 12 del TUIR, per esempio un genitore, con disabilità ai sensi dell'art. 3 della L. 104/1992 e fiscalmente a tuo carico. Se hai più familiari idonei, basta indicarne uno che rispetti la soglia di {{
+          importo(agevolazioneRegionale()?.limiteReddito ?? 0)
+        }} euro."
       >
         @if (model.altroFamiliareDisabile.enabled) {
           <ng-container
@@ -904,7 +957,11 @@
       [active]="attive().fringeBenefit"
       [toggle]="form.fringeBenefit.enabled"
       [summary]="riepilogo.fringeBenefit"
-      info="Compensi in natura. Esenti fino a 1.000 euro all'anno (2.000 con figli a carico) per il triennio 2025-2027. ATTENZIONE: sistema a soglia secca - se superi anche di 1 centesimo, tutto diventa imponibile!"
+      info="Compensi in natura. Esenti fino a {{
+        importo(p.fringeBenefit.sogliaSenzaFigli)
+      }} euro all'anno ({{
+        importo(p.fringeBenefit.sogliaConFigli)
+      }} con figli a carico) per il triennio 2025-2027. ATTENZIONE: sistema a soglia secca - se superi anche di 1 centesimo, tutto diventa imponibile!"
     >
       @if (model.fringeBenefit.enabled) {
         <div class="flex flex-wrap items-end gap-3">
@@ -990,7 +1047,13 @@
               } @else if (assegnazione === 'ordinaria') {
                 <app-field
                   label="Tipo alimentazione"
-                  info="Percentuale base del 10% per l’elettrico, 20% per l’ibrido plug-in, 50% per le altre alimentazioni."
+                  info="Percentuale base del {{
+                    aliquota(p.autoAziendale.percentualeElettrico)
+                  }} per l’elettrico, {{
+                    aliquota(p.autoAziendale.percentualeIbridoPlugIn)
+                  }} per l’ibrido plug-in, {{
+                    aliquota(p.autoAziendale.percentualeAltri)
+                  }} per le altre alimentazioni."
                   class="flex-[2_1_200px]"
                 >
                   <select
@@ -1006,7 +1069,9 @@
               @if (assegnazione !== 'contrattoEntroGiugno2020') {
                 <app-field
                   label="Anno prima immatricolazione"
-                  info="Dal 1° gennaio del sesto anno successivo alla prima immatricolazione il valore aumenta del 50%. Se l’anno è ignoto, la maggiorazione per anzianità resta a zero."
+                  info="Dal 1° gennaio del sesto anno successivo alla prima immatricolazione il valore aumenta del {{
+                    aliquota(p.autoAziendale.maggiorazioneVetusta)
+                  }}. Se l’anno è ignoto, la maggiorazione per anzianità resta a zero."
                   class="flex-[1_1_165px]"
                 >
                   <input
@@ -1042,7 +1107,9 @@
             @if (assegnazione !== 'contrattoEntroGiugno2020') {
               <app-check
                 label="Accessori o allestimenti fuori tabella ACI"
-                info="Seleziona se l’auto ha accessori o allestimenti fuori tabella ACI che il dipendente non ha acquistato direttamente. Il valore aumenta del 5%."
+                info="Seleziona se l’auto ha accessori o allestimenti fuori tabella ACI che il dipendente non ha acquistato direttamente. Il valore aumenta del {{
+                  aliquota(p.autoAziendale.maggiorazioneAccessori)
+                }}."
                 class="mt-3"
               >
                 <input
@@ -1064,14 +1131,18 @@
       [active]="attive().rimborsi"
       [toggle]="form.rimborsiTrasferta.enabled"
       [summary]="riepilogo.rimborsi"
-      info="Rimborsi per trasferte fuori dal comune di lavoro. Possono essere forfettari (46,48 euro/giorno Italia, 77,47 euro estero) o a pie' di lista. Ciò che non è esente si somma all'imponibile: paga INPS, IRPEF e addizionali."
+      info="Rimborsi per trasferte fuori dal comune di lavoro. Possono essere forfettari ({{
+        importo(p.trasferta.indennitaItalia)
+      }} euro/giorno Italia, {{
+        importo(p.trasferta.indennitaEstero)
+      }} euro estero) o a pie' di lista. Ciò che non è esente si somma all'imponibile: paga INPS, IRPEF e addizionali."
     >
       @if (model.rimborsiTrasferta.enabled) {
         <div class="flex flex-wrap items-end gap-3">
           <app-field
             label="Modalità rimborso"
             info="Forfettario: solo indennità giornaliera, senza vitto o alloggio a carico dell'azienda. Misto: indennità con vitto o alloggio rimborsati o forniti gratuitamente, e il limite esente si riduce. Analitico: solo rimborsi a pie' di lista documentati. Trasfertista: indennità fissa per chi lavora in luoghi sempre variabili, imponibile al {{
-              quotaTrasfertista
+              quotaTrasfertista()
             }}."
             class="flex-[2_1_160px]"
           >
@@ -1181,7 +1252,7 @@
               label="Indennità annua"
               unit="€ / anno"
               info="Indennità o maggiorazione fissa dell'anno (art. 51, c. 6, TUIR), da non includere anche nella RAL. Il {{
-                quotaTrasfertista
+                quotaTrasfertista()
               }} si somma all'imponibile e paga INPS, IRPEF e addizionali; il resto è esente. Conta per il TFR, salvo esclusione del contratto collettivo."
               class="flex-[1_1_150px]"
             >
@@ -1294,7 +1365,9 @@
           <app-field
             label="Buoni pasto"
             unit="€ / anno"
-            info="Esenti fino a 4 euro/giorno (cartacei) o 10 euro/giorno (elettronici, dal 2026). Il calcolo assume buoni di pari importo giornaliero, per i giorni di erogazione indicati. L'eccedenza è imponibile."
+            info="Esenti fino a {{ importo(p.buoniPasto.cartacei) }} euro/giorno (cartacei) o {{
+              importo(p.buoniPasto.elettronici)
+            }} euro/giorno (elettronici, dal 2026). Il calcolo assume buoni di pari importo giornaliero, per i giorni di erogazione indicati. L'eccedenza è imponibile."
             class="flex-[2_1_150px]"
           >
             <input appControl type="number" [formField]="form.benefitNonTassati.buoniPasto" />
@@ -1309,8 +1382,12 @@
         </div>
 
         <app-check
-          label="Buoni pasto elettronici (soglia 10 € invece di 4 €)"
-          info="I buoni elettronici hanno soglia di esenzione maggiore (10 euro/giorno dal 2026). Sono tracciabili e preferiti dal fisco."
+          label="Buoni pasto elettronici (soglia {{
+            importo(p.buoniPasto.elettronici)
+          }} € invece di {{ importo(p.buoniPasto.cartacei) }} €)"
+          info="I buoni elettronici hanno soglia di esenzione maggiore ({{
+            importo(p.buoniPasto.elettronici)
+          }} euro/giorno dal 2026). Sono tracciabili e preferiti dal fisco."
           class="mt-1"
         >
           <input
@@ -1324,27 +1401,31 @@
           <app-field
             label="Previdenza da welfare"
             unit="€ / anno"
-            info="Contributi al fondo pensione versati dall'azienda tramite il piano welfare (es. credito welfare convertito in previdenza). Non sono una trattenuta: sono reddito dedotto entro i 5.300 euro/anno, limite condiviso con i contributi di lavoratore e datore. Non riducono i contributi INPS."
+            info="Contributi al fondo pensione versati dall'azienda tramite il piano welfare (es. credito welfare convertito in previdenza). Non sono una trattenuta: sono reddito dedotto entro i {{
+              importo(p.fondi.plafondPrevidenza)
+            }} euro/anno, limite condiviso con i contributi di lavoratore e datore. Non riducono i contributi INPS."
             class="flex-[1_1_150px]"
           >
             <input
               appControl
               type="number"
               [formField]="form.benefitNonTassati.previdenzaComplementare"
-              placeholder="Max 5.300"
+              placeholder="Max {{ importo(p.fondi.plafondPrevidenza) }}"
             />
           </app-field>
           <app-field
             label="Assistenza sanitaria"
             unit="€ / anno"
-            info="Contributi a casse/fondi sanitari integrativi. Esenti fino a 3.615,20 euro/anno."
+            info="Contributi a casse/fondi sanitari integrativi. Esenti fino a {{
+              importo(p.fondi.limiteAssistenzaSanitaria)
+            }} euro/anno."
             class="flex-[1_1_150px]"
           >
             <input
               appControl
               type="number"
               [formField]="form.benefitNonTassati.assistenzaSanitaria"
-              placeholder="Max 3.615,20"
+              placeholder="Max {{ importo(p.fondi.limiteAssistenzaSanitaria) }}"
             />
           </app-field>
           <app-field
@@ -1386,21 +1467,27 @@
       [active]="attive().affittoNeoassunto"
       [toggle]="form.rimborsoAffittoNeoassunto.enabled"
       [summary]="riepilogo.affittoNeoassunto"
-      info="Somme erogate o rimborsate dal datore per canoni di locazione e spese di manutenzione a chi è stato assunto a tempo indeterminato nel 2025 e si è trasferito per lavoro (art. 1, c. 386-389, L. 207/2024). Esenti da IRPEF fino a 5.000 euro per ciascuno dei primi due anni dall'assunzione; l'eccedenza è imponibile. I contributi INPS si pagano sull'intero importo. Misura autonoma: non concorre alla soglia fringe benefit di 1.000/2.000 euro e si cumula con essa."
+      info="Somme erogate o rimborsate dal datore per canoni di locazione e spese di manutenzione a chi è stato assunto a tempo indeterminato nel 2025 e si è trasferito per lavoro (art. 1, c. 386-389, L. 207/2024). Esenti da IRPEF fino a {{
+        importo(p.rimborsoAffittoNeoassunto.limiteEsenzione)
+      }} euro per ciascuno dei primi due anni dall'assunzione; l'eccedenza è imponibile. I contributi INPS si pagano sull'intero importo. Misura autonoma: non concorre alla soglia fringe benefit di {{
+        importo(p.fringeBenefit.sogliaSenzaFigli)
+      }}/{{ importo(p.fringeBenefit.sogliaConFigli) }} euro e si cumula con essa."
     >
       @if (model.rimborsoAffittoNeoassunto.enabled) {
         <div class="flex flex-wrap items-end gap-3">
           <app-field
             label="Rimborso affitto e manutenzione"
             unit="€ / anno"
-            info="Canoni di locazione (da contratto registrato) e spese di manutenzione dell'immobile nel comune di lavoro, rimborsati o pagati dal datore nell'anno. Il limite di 5.000 euro vale per ogni annualità di 12 mesi dall'assunzione ed è una franchigia: solo la parte eccedente è reddito imponibile (Circ. AdE 4/E/2025, par. 2.7)."
+            info="Canoni di locazione (da contratto registrato) e spese di manutenzione dell'immobile nel comune di lavoro, rimborsati o pagati dal datore nell'anno. Il limite di {{
+              importo(p.rimborsoAffittoNeoassunto.limiteEsenzione)
+            }} euro vale per ogni annualità di 12 mesi dall'assunzione ed è una franchigia: solo la parte eccedente è reddito imponibile (Circ. AdE 4/E/2025, par. 2.7)."
             class="flex-[1_1_200px]"
           >
             <input
               appControl
               type="number"
               [formField]="form.rimborsoAffittoNeoassunto.importo"
-              placeholder="Max 5.000 esenti"
+              placeholder="Max {{ importo(p.rimborsoAffittoNeoassunto.limiteEsenzione) }} esenti"
             />
           </app-field>
         </div>
@@ -1469,7 +1556,13 @@
       [toggle]="form.premioRisultato.enabled"
       [summary]="riepilogo.premio"
       description="Premio variabile previsto da un contratto aziendale o territoriale depositato (art. 1, c. 182-190, L. 208/2015). Nel 2026 e 2027 imposta sostitutiva dell'1% entro 5.000 euro (L. 199/2025, art. 1, c. 9)."
-      info="Il premio in denaro è soggetto ai contributi INPS di lavoratore e datore. Al netto dei contributi, entro 5.000 euro l'anno paga un'imposta sostitutiva dell'1% al posto di IRPEF e addizionali e non concorre al reddito complessivo; l'eccedenza è tassata ordinariamente. Richiede un reddito di lavoro dipendente dell'anno precedente non superiore a 80.000 euro. Il premio può essere convertito in welfare o previdenza complementare, esenti da imposte e contributi entro lo stesso limite (Ris. AdE 22/E/2026). Il premio non è conteggiato nel TFR."
+      info="Il premio in denaro è soggetto ai contributi INPS di lavoratore e datore. Al netto dei contributi, entro {{
+        importo(p.premioRisultato.limite)
+      }} euro l'anno paga un'imposta sostitutiva dell'{{
+        aliquota(p.premioRisultato.aliquotaSostitutiva)
+      }} al posto di IRPEF e addizionali e non concorre al reddito complessivo; l'eccedenza è tassata ordinariamente. Richiede un reddito di lavoro dipendente dell'anno precedente non superiore a {{
+        importo(p.premioRisultato.limiteRedditoAnnoPrecedente)
+      }} euro. Il premio può essere convertito in welfare o previdenza complementare, esenti da imposte e contributi entro lo stesso limite (Ris. AdE 22/E/2026). Il premio non è conteggiato nel TFR."
     >
       @if (model.premioRisultato.enabled) {
         <div class="flex flex-wrap items-end gap-3">
@@ -1489,7 +1582,9 @@
           <app-field
             label="Convertito in welfare"
             unit="€ / anno"
-            info="Quota del premio scelta in benefit welfare (buoni acquisto, servizi, rimborsi, art. 51, c. 2 e 3, TUIR) al posto del denaro: esente da imposte e contributi entro il limite di 5.000 euro, conteggiata nel totale percepito. La parte oltre il limite è reddito in natura tassato ordinariamente."
+            info="Quota del premio scelta in benefit welfare (buoni acquisto, servizi, rimborsi, art. 51, c. 2 e 3, TUIR) al posto del denaro: esente da imposte e contributi entro il limite di {{
+              importo(p.premioRisultato.limite)
+            }} euro, conteggiata nel totale percepito. La parte oltre il limite è reddito in natura tassato ordinariamente."
             class="flex-[1_1_150px]"
           >
             <input
@@ -1502,7 +1597,13 @@
           <app-field
             label="Convertito in previdenza"
             unit="€ / anno"
-            info="Quota del premio versata al fondo pensione: esente da imposte e contributi entro il limite di 5.000 euro e non concorre al plafond di deducibilità di 5.300 euro (art. 1, c. 184-bis, L. 208/2015). È accantonata, non percepita; il datore vi versa il contributo di solidarietà del 10%."
+            info="Quota del premio versata al fondo pensione: esente da imposte e contributi entro il limite di {{
+              importo(p.premioRisultato.limite)
+            }} euro e non concorre al plafond di deducibilità di {{
+              importo(p.fondi.plafondPrevidenza)
+            }} euro (art. 1, c. 184-bis, L. 208/2015). È accantonata, non percepita; il datore vi versa il contributo di solidarietà del {{
+              aliquota(p.datore.contributoSolidarieta)
+            }}."
             class="flex-[1_1_150px]"
           >
             <input
@@ -1515,7 +1616,9 @@
         </div>
 
         <app-check
-          label="Reddito di lavoro dipendente dell'anno precedente entro 80.000 €"
+          label="Reddito di lavoro dipendente dell'anno precedente entro {{
+            importo(p.premioRisultato.limiteRedditoAnnoPrecedente)
+          }} €"
           info="Requisito per l'imposta sostitutiva e per la conversione in welfare (art. 1, c. 186, L. 208/2015). Conta il reddito di lavoro dipendente dell'anno prima, compresi eventuali premi detassati. Se superato, il premio è tassato per intero come retribuzione ordinaria."
           class="mt-1"
         >
@@ -1527,7 +1630,13 @@
         </app-check>
         <app-check
           label="Contratto con coinvolgimento paritetico dei lavoratori"
-          info="Se il contratto prevede il coinvolgimento paritetico dei lavoratori nell'organizzazione del lavoro (art. 55 D.L. 50/2017), sui primi 800 euro del premio in denaro il lavoratore non versa contributi INPS e il datore riduce di 20 punti la propria aliquota. Il limite dell'imposta sostitutiva resta di 5.000 euro."
+          info="Se il contratto prevede il coinvolgimento paritetico dei lavoratori nell'organizzazione del lavoro (art. 55 D.L. 50/2017), sui primi {{
+            importo(p.premioRisultato.quotaDecontribuzione)
+          }} euro del premio in denaro il lavoratore non versa contributi INPS e il datore riduce di {{
+            importo(p.datore.riduzioneAliquotaPremioRisultato * 100)
+          }} punti la propria aliquota. Il limite dell'imposta sostitutiva resta di {{
+            importo(p.premioRisultato.limite)
+          }} euro."
         >
           <input
             appControl
@@ -1712,7 +1821,9 @@
       [toggle]="form.borsaDiStudio.enabled"
       [summary]="riepilogo.borsa"
       description="Borse di studio post-laurea assegnate da università italiane, tassate dal 7 giugno 2025 (D.L. 45/2025, L. 79/2025). Soggette a INPS Gestione Separata e cumulo IRPEF."
-      info="Dal 7/6/2025 le borse post-laurea sono redditi assimilati al lavoro dipendente. INPS Gestione Separata 35,03% (1/3 borsista, 2/3 ente). L'imponibile si cumula con la RAL per IRPEF e addizionali."
+      info="Dal 7/6/2025 le borse post-laurea sono redditi assimilati al lavoro dipendente. INPS Gestione Separata {{
+        aliquota(p.gestioneSeparataBorse.aliquotaTotale)
+      }} (1/3 borsista, 2/3 ente). L'imponibile si cumula con la RAL per IRPEF e addizionali."
     >
       @if (model.borsaDiStudio.enabled) {
         <app-field label="Importo annuo lordo" unit="€ / anno" class="max-w-[220px]">
@@ -1727,7 +1838,7 @@
     </app-section>
 
     <!-- Fondi contrattuali, una riga per CCNL -->
-    @for (gruppo of gruppiFondi; track gruppo.id) {
+    @for (gruppo of gruppiFondi(); track gruppo.id) {
       <app-section
         variant="row"
         [heading]="gruppo.heading"
@@ -1750,7 +1861,7 @@
       [active]="attive().fondiPersonalizzati"
       [summary]="riepilogo.fondiPersonalizzati"
       description="Fondi di altri CCNL o piani facoltativi, con i contributi annui del tuo contratto."
-      [info]="infoTrattamenti"
+      [info]="infoTrattamenti()"
     >
       @for (fondo of model.fondiPersonalizzati; track $index) {
         <fieldset class="mb-2 rounded-lg bg-sunken p-2.5 ring-1 ring-hair ring-inset">
@@ -1788,7 +1899,9 @@
             <app-field
               label="Azienda"
               unit="€ / anno"
-              info="Contributo annuo a carico del datore: entra nel costo aziendale e, per previdenza e sanità, nel contributo di solidarietà del 10%."
+              info="Contributo annuo a carico del datore: entra nel costo aziendale e, per previdenza e sanità, nel contributo di solidarietà del {{
+                aliquota(p.datore.contributoSolidarieta)
+              }}."
               class="flex-[1_1_120px]"
             >
               <input
@@ -1803,18 +1916,22 @@
           <div class="mt-2 flex flex-wrap items-end gap-x-2.5 gap-y-2">
             <app-field
               label="Trattamento fiscale"
-              [info]="infoTrattamenti"
+              [info]="infoTrattamenti()"
               class="flex-[2_1_240px]"
             >
               <select appControl [formField]="form.fondiPersonalizzati[$index].trattamento">
-                @for (trattamento of trattamentiFondo; track trattamento.value) {
+                @for (trattamento of trattamentiFondo(); track trattamento.value) {
                   <option [value]="trattamento.value">{{ trattamento.label }}</option>
                 }
               </select>
             </app-field>
             <app-check
               label="Fondo per dirigenti"
-              info="Applica le aliquote INPS a carico del datore previste per i dirigenti (26,54% o 27,24% con CIGS) invece di quelle di operai e impiegati."
+              info="Applica le aliquote INPS a carico del datore previste per i dirigenti ({{
+                aliquota(p.datore.aliquoteInps.dirigente)
+              }} o {{
+                aliquota(p.datore.aliquoteInps.dirigenteConCigs)
+              }} con CIGS) invece di quelle di operai e impiegati."
               class="h-[34px]"
             >
               <input
@@ -1855,7 +1972,11 @@
         <div class="flex flex-wrap items-end gap-3">
           <app-field
             label="Anni di servizio"
-            info="Anni interi di servizio previsti alla cessazione, con la RAL inserita. Determinano le quote accantonate, la rivalutazione e, al fondo pensione, l'anzianità di iscrizione che riduce l'aliquota dal 15% fino al 9%. Il reddito di riferimento della tassazione separata (TFR × 12 / anni) a RAL costante non cambia con gli anni."
+            info="Anni interi di servizio previsti alla cessazione, con la RAL inserita. Determinano le quote accantonate, la rivalutazione e, al fondo pensione, l'anzianità di iscrizione che riduce l'aliquota dal {{
+              aliquota(p.tfr.aliquotaFondoPensione.base)
+            }} fino al {{
+              aliquota(p.tfr.aliquotaFondoPensione.minima)
+            }}. Il reddito di riferimento della tassazione separata (TFR × 12 / anni) a RAL costante non cambia con gli anni."
             class="flex-[1_1_130px]"
           >
             <input appControl type="number" step="1" [formField]="form.tfr.anniServizio" />
@@ -1863,7 +1984,21 @@
           <app-field
             label="Destinazione"
             group
-            info="In azienda (o al Fondo di Tesoreria INPS nelle aziende con almeno 50 dipendenti) il TFR si rivaluta ogni anno dell'1,5% più il 75% dell'inflazione FOI, con imposta sostitutiva del 17% sulla rivalutazione, ed è tassato alla cessazione con l'aliquota media IRPEF del reddito di riferimento (art. 19 TUIR). Al fondo pensione non c'è rivalutazione legale, i rendimenti del fondo non sono stimati e la prestazione è tassata al 15%, ridotto di 0,30 punti per ogni anno di iscrizione oltre il 15°, fino al 9% (art. 11, c. 6, D.Lgs. 252/2005)."
+            info="In azienda (o al Fondo di Tesoreria INPS nelle aziende con almeno 50 dipendenti) il TFR si rivaluta ogni anno dell'{{
+              aliquota(p.tfr.rivalutazione.fissa)
+            }} più il {{
+              aliquota(p.tfr.rivalutazione.quotaInflazione)
+            }} dell'inflazione FOI, con imposta sostitutiva del {{
+              aliquota(p.tfr.impostaSostitutivaRivalutazione)
+            }} sulla rivalutazione, ed è tassato alla cessazione con l'aliquota media IRPEF del reddito di riferimento (art. 19 TUIR). Al fondo pensione non c'è rivalutazione legale, i rendimenti del fondo non sono stimati e la prestazione è tassata al {{
+              aliquota(p.tfr.aliquotaFondoPensione.base)
+            }}, ridotto di {{
+              importo(p.tfr.aliquotaFondoPensione.riduzioneAnnua * 100)
+            }} punti per ogni anno di iscrizione oltre il {{
+              p.tfr.aliquotaFondoPensione.anniPieni
+            }}°, fino al {{
+              aliquota(p.tfr.aliquotaFondoPensione.minima)
+            }} (art. 11, c. 6, D.Lgs. 252/2005)."
             class="flex-[1_1_220px]"
           >
             <app-segmented [formField]="form.tfr.destinazione" [options]="destinazioniTfr" />
@@ -1872,7 +2007,13 @@
             <app-field
               label="Inflazione attesa"
               unit="% / anno"
-              info="Variazione annua attesa dell'indice FOI ISTAT, dicembre su dicembre. Il tasso di rivalutazione del TFR è 1,5% più il 75% di questa variazione (art. 2120 c.c.): nel 2025 l'inflazione FOI è stata 1,08% e il coefficiente 2,311%. Con inflazione negativa resta l'1,5%."
+              info="Variazione annua attesa dell'indice FOI ISTAT, dicembre su dicembre. Il tasso di rivalutazione del TFR è {{
+                aliquota(p.tfr.rivalutazione.fissa)
+              }} più il {{
+                aliquota(p.tfr.rivalutazione.quotaInflazione)
+              }} di questa variazione (art. 2120 c.c.): nel 2025 l'inflazione FOI è stata 1,08% e il coefficiente 2,311%. Con inflazione negativa resta l'{{
+                aliquota(p.tfr.rivalutazione.fissa)
+              }}."
               class="flex-[1_1_130px]"
             >
               <input
@@ -1906,7 +2047,11 @@
             </p>
             <app-check
               label="Azienda fino a 9 dipendenti"
-              info="Nelle aziende fino a 9 dipendenti il contributo del datore per gli apprendisti scende dal 10% all'1,5% il primo anno e al 3% il secondo (art. 1, c. 773, L. 296/2006), più NASpI e formazione: 3,11% e 4,61% invece di 11,61%."
+              info="Nelle aziende fino a 9 dipendenti il contributo del datore per gli apprendisti scende dal 10% all'1,5% il primo anno e al 3% il secondo (art. 1, c. 773, L. 296/2006), più NASpI e formazione: {{
+                aliquota(p.datore.aliquoteInps.apprendistaFinoA9Dipendenti[0])
+              }} e {{ aliquota(p.datore.aliquoteInps.apprendistaFinoA9Dipendenti[1]) }} invece di {{
+                aliquota(p.datore.aliquoteInps.apprendista)
+              }}."
             >
               <input
                 appControl
@@ -1952,7 +2097,9 @@
                 </app-field>
                 <app-field
                   label="Rinnovi del contratto"
-                  info="Il contributo addizionale NASpI dell'1,4% sui contratti a tempo determinato aumenta di 0,5 punti a ogni rinnovo (art. 3, c. 2, D.L. 87/2018). Le proroghe non contano."
+                  info="Il contributo addizionale NASpI dell'{{
+                    aliquota(p.datore.addizionaleNaspi.aliquota)
+                  }} sui contratti a tempo determinato aumenta di 0,5 punti a ogni rinnovo (art. 3, c. 2, D.L. 87/2018). Le proroghe non contano."
                   class="flex-[1_1_130px]"
                 >
                   <input
@@ -1968,9 +2115,9 @@
           }
 
           <div class="flex flex-wrap items-end gap-3">
-            <app-field label="Esonero contributivo" [info]="infoEsoneri" class="flex-[2_1_220px]">
+            <app-field label="Esonero contributivo" [info]="infoEsoneri()" class="flex-[2_1_220px]">
               <select appControl [formField]="form.opzioniDatore.esonero">
-                @for (esonero of esoneri; track esonero.value) {
+                @for (esonero of esoneri(); track esonero.value) {
                   <option [value]="esonero.value">{{ esonero.label }}</option>
                 }
               </select>

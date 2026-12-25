@@ -26,3 +26,15 @@ export function formatNumber(value: number, fractionDigits = 0): string {
     maximumFractionDigits: fractionDigits,
   }).format(value);
 }
+
+/** An amount inside a sentence: cents only when there are any */
+export function formatImporto(value: number): string {
+  return formatNumber(value, Number.isInteger(value) ? 0 : 2);
+}
+
+/** A rate inside a sentence, without trailing zeros */
+export function formatAliquota(value: number): string {
+  return new Intl.NumberFormat('it-IT', { style: 'percent', maximumFractionDigits: 2 }).format(
+    value,
+  );
+}

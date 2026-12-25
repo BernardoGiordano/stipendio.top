@@ -47,7 +47,10 @@ import {
   Trasfertista,
   VittoAlloggioACarico,
 } from '../../../calculator/types';
-import { haAgevolazioneContribuenteDisabile } from '../../../calculator/addizionali/addizionali';
+import {
+  elencoComuni,
+  haAgevolazioneContribuenteDisabile,
+} from '../../../calculator/addizionali/addizionali';
 import {
   autoInRegimeCO2,
   conIndennitaTrasferta,
@@ -59,9 +62,11 @@ import {
   isAnnoFiscaleSupportato,
 } from '../../../calculator/calculator';
 import { FondoPensionePresetId } from '../../../calculator/fondi/fondi';
-import { PARAMETRI_2026 as PARAMETRI } from '../../../calculator/parametri/2026';
-import { parametriFiscali } from '../../../calculator/parametri/registro';
-import type { ParametriComponentiSostitutive } from '../../../calculator/parametri/types';
+import { PARAMETRI_PER_ANNO, parametriFiscali } from '../../../calculator/parametri/registro';
+import type {
+  ParametriComponentiSostitutive,
+  ParametriFiscali,
+} from '../../../calculator/parametri/types';
 import { INFLAZIONE_ATTESA_DEFAULT } from '../../../calculator/tfr/tfr';
 
 export interface AutoAziendaleFormModel {
@@ -515,7 +520,10 @@ export function createDefaultFormModel(): StipendioFormModel {
     genitoreSolo: false,
     cittadinanzaUeSee: true,
     ...(Object.fromEntries(
-      PARAMETRI.fondi.contrattuali.map((fondo) => [fondo.id, false]),
+      PARAMETRI_PER_ANNO.flatMap(({ fondi }) => fondi.contrattuali).map((fondo) => [
+        fondo.id,
+        false,
+      ]),
     ) as Record<FondoContrattualeId, boolean>),
     regimeImpatriati: 'nessuno',
     regimeImpatriatiMinorenni: false,
@@ -787,13 +795,49 @@ function messaggioAnnoNonSupportato(annoFiscale: string): string {
     : `Seleziona un anno fiscale. Anni supportati: ${anni}.`;
 }
 
+/**
+ * I parametri che il modulo mostra per l'anno scelto. Con un anno non supportato il calcolo è
+ * bloccato, e testi ed elenchi usano l'anno predefinito.
+ */
+export function parametriModulo(annoFiscale: string): ParametriFiscali {
+  return (
+    parametriFiscali(Number(annoFiscale)) ??
+    parametriFiscali(annoPredefinito) ??
+    PARAMETRI_PER_ANNO[0]
+  );
+}
+
+/** Azzera le scelte che l'anno del modulo non prevede, così nessun campo resta senza opzione */
+export function adattaAllAnno(model: StipendioFormModel): StipendioFormModel {
+  const { addizionali, datore, fondi } = parametriModulo(model.annoFiscale);
+  const { fondoPensioneIntegrativo: pensione, opzioniDatore } = model;
+  const haComune = elencoComuni(addizionali, model.regione).some(
+    ({ codice }) => codice === model.comune,
+  );
+  const haPreset =
+    pensione.fondo === 'personalizzato' ||
+    fondi.presetPensione.some(({ id }) => id === pensione.fondo);
+  const haEsonero =
+    opzioniDatore.esonero === 'nessuno' ||
+    opzioniDatore.esonero === 'personalizzato' ||
+    datore.esoneri.some(({ id }) => id === opzioniDatore.esonero);
+
+  return {
+    ...model,
+    comune: haComune ? model.comune : 'DEFAULT',
+    fondoPensioneIntegrativo: haPreset ? pensione : { ...pensione, fondo: 'personalizzato' },
+    opzioniDatore: haEsonero ? opzioniDatore : { ...opzioniDatore, esonero: 'nessuno' },
+  };
+}
+
 /** Regimi sostitutivi previsti nell'anno, nessuno se l'anno non è supportato */
 export function regoleComponentiSostitutive(annoFiscale: string): ParametriComponentiSostitutive {
   return parametriFiscali(Number(annoFiscale))?.componentiSostitutive ?? {};
 }
 
 export function mostraAgevolazioniMadri(annoFiscale: string): boolean {
-  return ['2025', '2026'].includes(annoFiscale);
+  const madri = parametriFiscali(Number(annoFiscale))?.lavoratriceMadre;
+  return madri !== undefined && (madri.esoneroTreFigli || madri.bonusMensile !== undefined);
 }
 
 const ascendenteSchema = schema<AscendenteACaricoFormModel>((path) => {
@@ -1141,10 +1185,11 @@ function toRimborsoAffittoNeoassunto(
 
 function toFondoPensioneIntegrativo(
   model: FondoPensioneIntegrativoFormModel,
+  presetPensione: ParametriFiscali['fondi']['presetPensione'],
 ): FondoPensioneIntegrativo | undefined {
   if (!model.enabled || model.contributoLavoratore <= 0) return undefined;
 
-  const preset = PARAMETRI.fondi.presetPensione.find((p) => p.id === model.fondo);
+  const preset = presetPensione.find((p) => p.id === model.fondo);
   return {
     ...(preset && { nome: preset.nome }),
     contributoLavoratore: model.contributoLavoratore,
@@ -1349,9 +1394,10 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
   const oneriDetraibili = model.oneriDetraibili.filter((onere) => onere.spesa > 0);
   const { redditiSostitutivi, altriRedditiSogliaAddizionale = 0 } = model;
   const { enabled: componentiAttive, ...componenti } = model.componentiSostitutive;
-  const regole = regoleComponentiSostitutive(model.annoFiscale);
+  const parametri = parametriModulo(model.annoFiscale);
+  const regole = parametri.componentiSostitutive;
   const agevolazioneVeneto = haAgevolazioneContribuenteDisabile(
-    PARAMETRI.addizionali,
+    parametri.addizionali,
     model.regione,
   );
   return {
@@ -1417,7 +1463,7 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
         },
       }),
     ...Object.fromEntries(
-      PARAMETRI.fondi.contrattuali
+      parametri.fondi.contrattuali
         .filter((fondo) => model[fondo.id])
         .map((fondo) => [fondo.id, true]),
     ),
@@ -1435,7 +1481,10 @@ export function toInputCalcoloStipendio(model: StipendioFormModel): InputCalcolo
       return premioRisultato ? { premioRisultato } : {};
     })(),
     ...(() => {
-      const fondoPensioneIntegrativo = toFondoPensioneIntegrativo(model.fondoPensioneIntegrativo);
+      const fondoPensioneIntegrativo = toFondoPensioneIntegrativo(
+        model.fondoPensioneIntegrativo,
+        parametri.fondi.presetPensione,
+      );
       return fondoPensioneIntegrativo ? { fondoPensioneIntegrativo } : {};
     })(),
     ...(() => {

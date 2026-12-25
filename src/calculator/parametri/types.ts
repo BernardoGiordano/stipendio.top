@@ -119,6 +119,8 @@ export interface ParametriPremioRisultato {
   aliquotaSostitutiva: number;
   /** Limite annuo dell'imponibile agevolabile, conversioni in welfare comprese */
   limite: number;
+  /** Reddito di lavoro dipendente dell'anno precedente oltre il quale il regime non si applica */
+  limiteRedditoAnnoPrecedente: number;
   /**
    * Quota del premio in denaro senza contributi lavoratore e con aliquota IVS datore ridotta, nei
    * contratti con coinvolgimento paritetico dei lavoratori

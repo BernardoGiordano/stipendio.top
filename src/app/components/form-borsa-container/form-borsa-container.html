@@ -1,6 +1,7 @@
 <form autocomplete="off" class="flex flex-col gap-3">
   <h2 class="sr-only">Dati per il calcolo</h2>
   @let form = stipendioForm();
+  @let p = parametri();
 
   <app-section heading="Dati borsa di studio" class="rounded-t-2xl rounded-b-md">
     <div class="flex flex-wrap gap-4">
@@ -20,7 +21,7 @@
         info="Anno di riferimento per il calcolo."
         class="flex-[1_1_120px]"
       >
-        <select appControl [formField]="form.annoFiscale">
+        <select appControl [formField]="form.annoFiscale" (change)="onAnnoFiscaleChange()">
           @for (anno of anniFiscali(); track anno.value) {
             <option [value]="anno.value" [disabled]="anno.disabled">{{ anno.label }}</option>
           }
@@ -31,7 +32,9 @@
     <app-field
       label="Tipo contratto"
       required
-      info="Gli apprendisti hanno un'aliquota INPS ridotta (5,84%). I contratti a tempo determinato hanno una detrazione minima garantita inferiore."
+      info="Gli apprendisti hanno un'aliquota INPS ridotta ({{
+        aliquota(p.contributiInps.apprendista)
+      }}). I contratti a tempo determinato hanno una detrazione minima garantita inferiore."
       class="mt-4"
     >
       <select appControl [formField]="form.tipoContratto">
@@ -45,7 +48,9 @@
   <app-section heading="Opzioni borsa di studio" class="rounded-t-md rounded-b-2xl">
     <app-check
       label="Ho altra copertura pensionistica obbligatoria"
-      info="Se hai un'altra posizione previdenziale obbligatoria (es. iscrizione a una cassa professionale), l'aliquota INPS Gestione Separata si riduce dal 35,03% al 24%."
+      info="Se hai un'altra posizione previdenziale obbligatoria (es. iscrizione a una cassa professionale), l'aliquota INPS Gestione Separata si riduce dal {{
+        aliquota(p.gestioneSeparataBorse.aliquotaTotale)
+      }} al {{ aliquota(p.gestioneSeparataBorse.aliquotaRidotta) }}."
     >
       <input appControl type="checkbox" [formField]="form.altraCoperturaPensionistica" />
     </app-check>

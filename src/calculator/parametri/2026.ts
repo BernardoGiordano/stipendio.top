@@ -170,6 +170,7 @@ export const PARAMETRI_2026: ParametriFiscali = {
   premioRisultato: {
     aliquotaSostitutiva: 0.01,
     limite: 5_000,
+    limiteRedditoAnnoPrecedente: 80_000,
     // Art. 55 D.L. 50/2017
     quotaDecontribuzione: 800,
   },

@@ -24,7 +24,7 @@ import { percepitaAParte } from '../../../calculator/ripartizione';
 import { VOCE_BONUS_MAMME } from '../../../calculator/lavoratrice-madre';
 import { VOCE_TURISMO } from '../../../calculator/componenti-sostitutive';
 import { REGIMI_IMPATRIATI } from '../../../calculator/regime-impatriati';
-import { PARAMETRI_2026 as PARAMETRI } from '../../../calculator/parametri/2026';
+import { parametriModulo } from '../form-container/form-group';
 import { VOCE_INPS_DATORE } from '../../../calculator/datore/datore';
 import { GraphFunnel } from '../graph-funnel/graph-funnel';
 import { GraphProjection } from '../graph-projection/graph-projection';
@@ -32,7 +32,13 @@ import { LedgerCard, LedgerRow, LedgerVoce } from '../ledger/ledger';
 import { Kpi, Stat, Tray } from '../tray/tray';
 import { ripartizioneRal } from '../tray/breakdown';
 import { aumentoNetto } from '../../utils/proiezione';
-import { formatCurrency, formatNumber, formatPercent } from '../../utils/intl';
+import {
+  formatAliquota,
+  formatImporto,
+  formatCurrency,
+  formatNumber,
+  formatPercent,
+} from '../../utils/intl';
 
 type TabId = 'cedolino' | 'flusso' | 'proiezione';
 
@@ -82,12 +88,8 @@ export class Results {
   readonly formatPercent = formatPercent;
   readonly formatCurrency = formatCurrency;
   readonly regimiImpatriati = REGIMI_IMPATRIATI;
-  readonly plafond = PARAMETRI.fondi.plafondPrevidenza;
-  /** Shares of the trasfertista allowance, for the ledger labels */
-  readonly quoteTrasfertista = {
-    esente: formatPercent(1 - PARAMETRI.trasferta.quotaImponibileTrasfertista, 0),
-    tassata: formatPercent(PARAMETRI.trasferta.quotaImponibileTrasfertista, 0),
-  };
+  readonly importo = formatImporto;
+  readonly aliquota = formatAliquota;
   readonly tabs = TABS;
   /** A line of context under a card's rows */
   readonly note = 'pt-0.5 pb-1.5 pl-3.5 text-[13px]/[18px] text-muted';
@@ -106,6 +108,13 @@ export class Results {
   readonly barStuck = signal(false);
 
   readonly result = input<OutputCalcoloStipendio | null>(null);
+  /** Values and rules of the result's year, for limits and labels */
+  readonly parametri = computed(() => parametriModulo(String(this.result()?.annoFiscale ?? '')));
+  /** Shares of the trasfertista allowance, for the ledger labels */
+  readonly quoteTrasfertista = computed(() => {
+    const tassata = this.parametri().trasferta.quotaImponibileTrasfertista;
+    return { esente: formatPercent(1 - tassata, 0), tassata: formatPercent(tassata, 0) };
+  });
   readonly baseInput = input<InputCalcoloStipendio | null>(null);
   /** The selected year, when the registry has no calculator for it */
   readonly annoNonSupportato = input<string | null>(null);
@@ -376,7 +385,7 @@ export class Results {
           ...(d.riduzioneTfr > 0
             ? [
                 {
-                  label: 'Recupero 0,50% IVS',
+                  label: `Recupero ${formatPercent(this.parametri().datore.tfr.contributoAggiuntivoIvs)} IVS`,
                   amount: d.riduzioneTfr,
                   flow: 'reduce',
                   level: 'detail',
@@ -425,7 +434,7 @@ export class Results {
           flow: 'in',
         },
         {
-          label: 'imposta sostitutiva 17%',
+          label: `imposta sostitutiva ${formatAliquota(this.parametri().tfr.impostaSostitutivaRivalutazione)}`,
           amount: tfr.impostaSostitutiva,
           flow: 'out',
           level: 'detail',
@@ -452,12 +461,13 @@ export class Results {
         });
       }
     } else {
-      const base = formatPercent(PARAMETRI.tfr.aliquotaFondoPensione.base, 0);
+      const fondo = this.parametri().tfr.aliquotaFondoPensione;
+      const base = formatAliquota(fondo.base);
       righe.push({
         label:
-          anni > PARAMETRI.tfr.aliquotaFondoPensione.anniPieni
-            ? `${base} meno 0,30 punti per ${anni - PARAMETRI.tfr.aliquotaFondoPensione.anniPieni} anni oltre il 15°`
-            : `${base} fino a 15 anni di iscrizione`,
+          anni > fondo.anniPieni
+            ? `${base} meno ${formatImporto(fondo.riduzioneAnnua * 100)} punti per ${anni - fondo.anniPieni} anni oltre il ${fondo.anniPieni}°`
+            : `${base} fino a ${fondo.anniPieni} anni di iscrizione`,
         percent: tfr.aliquota,
         level: 'detail',
       });
